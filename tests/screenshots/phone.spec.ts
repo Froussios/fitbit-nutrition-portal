@@ -1,0 +1,138 @@
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { fakeBackend } from "./fake-backend";
+
+/**
+ * The app on a phone (DR-23: not a target, but the basics must look normal). Each test checks the layout first, which
+ * holds on any system, then compares a screenshot, which catches what the checks don't describe.
+ */
+
+test.beforeEach(async ({ page }) => {
+  await fakeBackend(page);
+  await page.goto("/");
+  // The diary has loaded, and the totals card has its figures.
+  await expect(page.locator(".diary-card tbody tr").first()).toBeVisible();
+  await expect(page.locator(".day-delta")).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+});
+
+/** Opens the Saved meals tab, once the meals have loaded. */
+async function savedMeals(page: Page): Promise<Locator> {
+  await page.locator("#tab-meals").click();
+  const panel = page.locator("#panel-meals");
+  await expect(panel.locator(".meal").first()).toBeVisible();
+  return panel;
+}
+
+interface LayoutProblem {
+  readonly what: string;
+  readonly problem: string;
+}
+
+/**
+ * What doesn't look normal inside `root`: anything that makes the page scroll sideways or sticks out of the screen
+ * (outside a box that scrolls on purpose, such as the diary table), and text squeezed narrower than it needs, as
+ * when a name gets a sliver of a grid and wraps a word or two to a line.
+ */
+async function layoutProblems(root: Locator): Promise<LayoutProblem[]> {
+  return root.evaluate((rootEl) => {
+    const problems: { what: string; problem: string }[] = [];
+    const viewport = document.documentElement.clientWidth;
+    if (document.documentElement.scrollWidth > viewport + 1) {
+      problems.push({ what: "page", problem: `scrolls sideways: ${document.documentElement.scrollWidth}px wide on a ${viewport}px screen` });
+    }
+    const describe = (e: Element) => {
+      const text = (e.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40);
+      const cls = e.getAttribute("class");
+      return `<${e.tagName.toLowerCase()}${e.id ? `#${e.id}` : ""}${cls ? `.${cls.split(" ").join(".")}` : ""}>${text ? ` "${text}"` : ""}`;
+    };
+    const visible = (e: Element) => {
+      const s = getComputedStyle(e);
+      const r = e.getBoundingClientRect();
+      return s.visibility !== "hidden" && s.display !== "none" && r.width > 0 && r.height > 0 && !e.closest(".visually-hidden");
+    };
+    const inScroller = (e: Element) => {
+      for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) {
+        const o = getComputedStyle(p).overflowX;
+        if (o === "auto" || o === "scroll" || o === "hidden" || o === "clip") return true;
+      }
+      return false;
+    };
+    const canvas = document.createElement("canvas").getContext("2d")!;
+    const ownText = (e: Element) =>
+      [...e.childNodes]
+        .filter((n) => n.nodeType === Node.TEXT_NODE)
+        .map((n) => n.textContent ?? "")
+        .join("")
+        .replace(/\s+/g, " ")
+        .trim();
+
+    for (const e of rootEl.querySelectorAll("*")) {
+      if (!visible(e) || e.closest("svg")) continue;
+      const r = e.getBoundingClientRect();
+      if ((r.right > viewport + 1 || r.left < -1) && !inScroller(e)) {
+        problems.push({ what: describe(e), problem: `sticks out of the screen (${Math.round(r.left)}px to ${Math.round(r.right)}px of ${viewport}px)` });
+      }
+      const text = ownText(e);
+      if (text.length < 2) continue;
+      const s = getComputedStyle(e);
+      canvas.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+      if (s.display === "inline") continue;
+      // The room the text needs: all of it on one line, or 8em when it is longer, so that a few words fit a line.
+      const needed = Math.min(canvas.measureText(text).width, 8 * parseFloat(s.fontSize));
+      const room = e.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+      if (room + 1 < needed) {
+        problems.push({ what: describe(e), problem: `squeezed: ${Math.round(room)}px wide for text that needs ${Math.round(needed)}px` });
+      }
+    }
+    return problems;
+  });
+}
+
+test("the diary page", async ({ page }) => {
+  expect(await layoutProblems(page.locator("main"))).toEqual([]);
+  await expect(page).toHaveScreenshot("diary-page.png", { fullPage: true });
+});
+
+test("the saved meals tab", async ({ page }) => {
+  const panel = await savedMeals(page);
+  await panel.locator(".meal-ingredients summary").first().click();
+  expect(await layoutProblems(page.locator(".entry-card"))).toEqual([]);
+  await expect(page.locator(".entry-card")).toHaveScreenshot("saved-meals.png");
+});
+
+test("editing a saved meal", async ({ page }) => {
+  const panel = await savedMeals(page);
+  await panel.locator(".meal").filter({ hasText: "Chicken burrito bowl" }).getByRole("button", { name: "Edit" }).click();
+  await expect(panel.locator(".prep-builder")).toBeVisible();
+  expect(await layoutProblems(page.locator(".entry-card"))).toEqual([]);
+  await expect(page.locator(".entry-card")).toHaveScreenshot("edit-saved-meal.png");
+});
+
+test("the meal prep tab", async ({ page }) => {
+  await page.locator("#tab-prep").click();
+  await expect(page.locator("#panel-prep .prep").first()).toBeVisible();
+  expect(await layoutProblems(page.locator(".entry-card"))).toEqual([]);
+  await expect(page.locator(".entry-card")).toHaveScreenshot("meal-prep.png");
+});
+
+test("logging a saved meal", async ({ page }) => {
+  const panel = await savedMeals(page);
+  await panel.locator(".meal").filter({ hasText: "Chicken burrito bowl" }).getByRole("button", { name: "Log" }).click();
+  const form = page.locator("#panel-log");
+  await expect(form.locator(".meal-fields")).toBeVisible();
+  // One amount changed and one ingredient left out, as when adjusting the meal for one entry.
+  await form.getByLabel("Rice, white, boiled, amount in g").fill("150");
+  await form.getByRole("button", { name: "Leave out Cheddar cheese, grated" }).click();
+  expect(await layoutProblems(page.locator(".entry-card"))).toEqual([]);
+  await expect(page.locator(".entry-card")).toHaveScreenshot("log-saved-meal.png");
+});
+
+test("logging a food", async ({ page }) => {
+  const food = page.locator("#food");
+  await food.fill("oats");
+  await page.locator(".opt").filter({ hasText: "Rolled oats" }).first().click();
+  await expect(page.locator("#qty")).toBeVisible();
+  await page.locator("#qty").fill("60 g");
+  expect(await layoutProblems(page.locator(".log-area"))).toEqual([]);
+  await expect(page.locator(".log-area")).toHaveScreenshot("log-food.png");
+});
