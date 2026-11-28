@@ -796,9 +796,13 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 @media (max-width: 600px) {
   main { padding: 12px 8px; }
   .card { padding: 12px; }
-  /* The three tabs fit a 360px screen: no dot (the card's stripe has the colour), and less room round each. */
+  /* Tabs that fit the screen: no dot (the card's stripe has the colour), and less room round each. */
   .tabs [role="tab"] { gap: 5px; padding-inline: 7px; font-size: 0.95rem; white-space: nowrap; }
   .tabs [role="tab"]::before { display: none; }
+  /* A meal prep on hand: what is left goes under the name when there is no room beside it. */
+  button.on-hand-item { flex-wrap: wrap; row-gap: 0; text-align: left; }
+  /* Room for a share's percentage in the narrower blocks of the dashboard's bars. */
+  .seg { padding: 0 4px; }
   /* The day bar keeps its line; Refresh goes under it when there is no room beside it. */
   .card-head { flex-wrap: wrap; }
   .day-nav { gap: 6px; }
@@ -815,6 +819,10 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
   /* A batch's buttons get their own line, under what is left of it. */
   .prep-line { grid-template-columns: minmax(3rem, 1fr) auto; }
   .prep-line .actions { grid-column: 1 / -1; }
+}
+/* On the narrowest phones the tabs fit, whatever the font, only without their counts of meal preps and saved meals. */
+@media (max-width: 400px) {
+  .tabs .count { display: none; }
 }
 
 /* Without room for both, the chat covers the diary. */
