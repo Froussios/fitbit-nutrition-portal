@@ -8,3 +8,6 @@ public/food-index/
 food-index-dist/
 # Wrangler's local state, including the local meal prep database.
 .wrangler/
+# Playwright's results and report (tests/screenshots/); its reference images are committed.
+test-results/
+playwright-report/

@@ -242,6 +242,12 @@ that happens to suit phones stays until there is a reason to change it.
 **Consequence.** Barcode lookup ([#36](https://github.com/Froussios/fitbit-nutrition-portal/issues/36)) is manual entry only. Users still need the Google Health phone app once, to link their account:
 that is Google's requirement, not ours.
 **Reopen if.** The owner wants to log from a phone in this app.
+**Amended** (28 November 2026, owner request): a phone UI isn't worth polishing, but the basics should look normal.
+Below 600px the page and cards have less padding, and grids that put a name beside several controls (a saved meal's
+ingredients in the log form, the saved meal and meal prep lists) give the name its own line. Screenshot tests
+(`tests/screenshots/`, `npm run test:screenshots`) run the real app at 360px and 412px with a faked sign-in and diary,
+and fail when the page scrolls sideways, something sticks out of the screen, or text is squeezed into a sliver. The
+diary table still scrolls sideways inside its card.
 
 ### DR-24 Meal prep keeps its recipes in a database, in the food index's Cloudflare project
 **Decision.** One-off meal prep ([#55](https://github.com/Froussios/fitbit-nutrition-portal/issues/55)) stores recipes and what is left of them in a Cloudflare D1 database, behind Pages Functions

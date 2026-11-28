@@ -10,11 +10,13 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.pipeline.json",
     "test": "vitest run",
+    "test:screenshots": "playwright test",
     "build:index": "node --max-old-space-size=6144 --import tsx pipeline/build-index.ts",
     "build:generics": "node --import tsx pipeline/build-generics.ts",
     "build:time-zones": "node --import tsx pipeline/build-time-zones.ts"
   },
   "devDependencies": {
+    "@playwright/test": "1.63.0",
     "@types/node": "^22.20.5",
     "happy-dom": "^21.0.4",
     "tsx": "^4.23.15",

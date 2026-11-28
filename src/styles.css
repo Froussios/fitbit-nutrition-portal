@@ -662,7 +662,8 @@ button.day-pick svg { display: block; width: 1em; height: 1em; }
   .day-card { container-type: normal; overflow: visible; }
   .day-meals { display: flex; }
 }
-.dash-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 24px; }
+/* One column when the card is narrower than a chart's 340px, as on a phone, rather than sticking out of it. */
+.dash-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 24px; }
 .chart { margin: 0 0 16px; min-width: 0; }
 .chart-title { font-size: 0.9rem; font-weight: 600; margin-bottom: 8px; }
 .chart-empty { color: var(--muted); font-size: 0.9rem; margin: 0; }
@@ -787,6 +788,34 @@ body.chat-open main { margin-right: calc(var(--chat-width) + 16px); }
 .proposal-status { margin: 0; color: var(--muted); font-size: 0.9rem; }
 .proposal-status:empty { display: none; }
 button.primary.danger { background: var(--danger); border-color: var(--danger); color: var(--bg); }
+
+/*
+ * On a phone. Not a target (DR-23), but the basics look normal: nothing wider than the screen, and no name squeezed
+ * into a sliver beside its controls. tests/screenshots/ checks this.
+ */
+@media (max-width: 600px) {
+  main { padding: 12px 8px; }
+  .card { padding: 12px; }
+  /* The three tabs fit a 360px screen: no dot (the card's stripe has the colour), and less room round each. */
+  .tabs [role="tab"] { gap: 5px; padding-inline: 7px; font-size: 0.95rem; white-space: nowrap; }
+  .tabs [role="tab"]::before { display: none; }
+  /* The day bar keeps its line; Refresh goes under it when there is no room beside it. */
+  .card-head { flex-wrap: wrap; }
+  .day-nav { gap: 6px; }
+  .day-nav h2 { min-width: 0; }
+  /* The date and time need the whole line, or the field cuts them off. */
+  .field:has(> input[type="datetime-local"]) { flex-basis: 100%; }
+  /* An ingredient's name across the line, and its amount, energy and button under it. */
+  .ingredients li { grid-template-columns: 5.5rem minmax(3rem, 1fr) auto 2.75rem; padding-top: 6px; }
+  .ingredients .ingredient-name { grid-column: 1 / -1; }
+  /* A meal's or a batch's name across the line, and the rest under it. */
+  .meal-line { grid-template-columns: minmax(0, 1fr) auto; }
+  .meal-line .meal-energy { text-align: left; }
+  .meal-line .prep-name, .prep-line .prep-name { grid-column: 1 / -1; }
+  /* A batch's buttons get their own line, under what is left of it. */
+  .prep-line { grid-template-columns: minmax(3rem, 1fr) auto; }
+  .prep-line .actions { grid-column: 1 / -1; }
+}
 
 /* Without room for both, the chat covers the diary. */
 @media (max-width: 900px) {

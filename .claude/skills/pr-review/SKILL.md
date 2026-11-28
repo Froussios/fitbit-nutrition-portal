@@ -116,8 +116,8 @@ An issue **blocks** merging when it is one of these:
 
 Everything else is non-blocking: naming, structure, small simplifications, wording, styling, a
 missing test for an edge case that the PR didn't touch. Phone layout and phone browsers are out
-of scope (DR-23), so don't flag them. Don't flag pre-existing problems unless the PR makes them
-worse. Don't flag what you aren't confident about as blocking. Put it under observations and say
+of scope (DR-23), so don't flag them, beyond what the phone layout checks in `tests/screenshots/`
+cover. Don't flag pre-existing problems unless the PR makes them worse. Don't flag what you aren't confident about as blocking. Put it under observations and say
 what would settle it.
 
 ## Write

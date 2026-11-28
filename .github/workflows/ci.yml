@@ -30,6 +30,29 @@ jobs:
         with:
           path: dist
 
+  # The app on a phone (DR-23): tests/screenshots/ runs it at 360px and 412px with sign-in and Google Health faked.
+  # The layout checks gate the build. The reference images are compared only locally (npm run test:screenshots),
+  # because fonts differ between systems; here the images are taken afresh and kept as an artifact to look at.
+  phone-layout:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:screenshots -- --update-snapshots=all
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phone-screenshots
+          path: |
+            tests/screenshots/__screenshots__/
+            playwright-report/
+          retention-days: 14
+
   deploy:
     needs: build
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

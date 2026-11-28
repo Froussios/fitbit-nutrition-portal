@@ -90,6 +90,7 @@ client ID instead.
 |---|---|
 | `npm run dev` | Dev server on port 5173 |
 | `npm test` | Unit tests (Vitest) |
+| `npm run test:screenshots` | Screenshot tests of the app on a phone (Playwright, Chromium), with sign-in and Google Health faked. Add `-- --update-snapshots` to take new reference images after a deliberate change |
 | `npm run typecheck` | `tsc --noEmit` for the app and the index builder |
 | `npm run build:index -- --input <export.jsonl.gz>` | Build the food index into `public/food-index/` (ignored by git) from an Open Food Facts export, for local development |
 | `npm run build:generics` | Rebuild `src/food/data/generics.json` (committed) from the AFCD and USDA FNDDS downloads |
