@@ -49,7 +49,7 @@ function entry(day: string, time: string, mealType: MealType, food: Food, opts: 
   } as DataPoint;
 }
 
-/** One of this app's IDs (core/ids.ts): logged at `now`, from `source`'s food `food`. */
+/** One of this app's IDs (core/ids.ts): logged at `now`, with `code` for the food's source and `food` for its ID. */
 const ownId = (now: Date, code: string, food: string) => `e-${now.getTime().toString(36)}-ab12-${code}-${food}`;
 
 const OATS: Food = { name: "Rolled oats", kcal: 186, protein: 6, carbs: 29, fat: 4.3 };
