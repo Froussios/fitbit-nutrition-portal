@@ -182,6 +182,8 @@ export function createLogForm(
     id: "meal-add",
     placeholder: "Search foods and saved meals, e.g. sour cream",
     meals: () => (mealState.available ? mealState.meals : []),
+    // Most meals are logged as saved, so the list of ingredients shows and the fields to add one fold away.
+    folded: true,
     onAdd: (added) => {
       const problem = tooManyIngredients(ingredients.size, added.length);
       if (problem) return problem;

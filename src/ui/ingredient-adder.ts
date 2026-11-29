@@ -47,11 +47,17 @@ export interface IngredientAdderOptions {
   readonly meals?: () => readonly SavedMeal[];
   /** Adds the ingredients, or says why they can't be added. `from` is the saved meal they came from. */
   readonly onAdd: (ingredients: PrepIngredient[], from?: SavedMeal) => string | undefined;
+  /**
+   * Starts folded behind "Add an ingredient", for where adding is not the usual path, as when logging a saved meal:
+   * the fields would otherwise take more room than the ingredients. It stays open while ingredients are added, and
+   * reset() folds it again.
+   */
+  readonly folded?: boolean;
 }
 
 export interface IngredientAdder {
   readonly element: HTMLElement;
-  /** Starts the search afresh, so that nothing half-chosen is carried over. */
+  /** Starts the search afresh, so that nothing half-chosen is carried over, and folds it if it folds. */
   reset(): void;
   readonly input: HTMLInputElement;
 }
@@ -143,7 +149,8 @@ export function createIngredientAdder(opts: IngredientAdderOptions): IngredientA
   });
   combobox.input.placeholder = opts.placeholder;
 
-  function reset() {
+  /** Empties the fields, leaving them open: after an ingredient is added, another may follow. */
+  function clear() {
     forget();
     combobox.reset();
     amount.clear();
@@ -179,22 +186,40 @@ export function createIngredientAdder(opts: IngredientAdderOptions): IngredientA
     }
     const problem = opts.onAdd(ingredients, meal);
     if (problem) return say(problem, true);
-    reset();
+    clear();
     say(added);
     combobox.input.focus();
   });
 
+  const label = opts.folded ? (opts.meals ? "Food or saved meal" : "Food") : "Add an ingredient";
+  const fields = [
+    el("div", { class: "field" }, el("span", {}, el("label", { for: `${opts.id}-food` }, label)), combobox.element),
+    el("div", { class: "row" }, field("Amount", amount.input), field("Unit", amount.unitSelect), el("div", { class: "field add-field" }, el("span", { "aria-hidden": "true" }, " "), addButton)),
+    amount.note,
+    status,
+  ];
+  let element: HTMLElement;
+  let fold = () => {};
+  if (opts.folded) {
+    const details = el("details", { class: "ingredient-adder folded" }, el("summary", {}, "Add an ingredient"), ...fields);
+    // Opening it is asking to add one, so the search is ready to type into.
+    details.addEventListener("toggle", () => {
+      if (details.open) combobox.input.focus();
+    });
+    fold = () => {
+      details.open = false;
+    };
+    element = details;
+  } else element = el("div", { class: "ingredient-adder" }, ...fields);
+
   refresh();
   return {
-    element: el(
-      "div",
-      { class: "ingredient-adder" },
-      el("div", { class: "field" }, el("span", {}, el("label", { for: `${opts.id}-food` }, "Add an ingredient")), combobox.element),
-      el("div", { class: "row" }, field("Amount", amount.input), field("Unit", amount.unitSelect), el("div", { class: "field add-field" }, el("span", { "aria-hidden": "true" }, " "), addButton)),
-      amount.note,
-      status,
-    ),
-    reset,
+    element,
+    reset() {
+      clear();
+      say("");
+      fold();
+    },
     input: combobox.input,
   };
 }

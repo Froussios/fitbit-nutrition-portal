@@ -127,6 +127,18 @@ test("logging a saved meal", async ({ page }) => {
   await expect(page.locator(".entry-card")).toHaveScreenshot("log-saved-meal.png");
 });
 
+test("adding an ingredient to a saved meal as it is logged", async ({ page }) => {
+  const panel = await savedMeals(page);
+  await panel.locator(".meal").filter({ hasText: "Chicken burrito bowl" }).getByRole("button", { name: "Log" }).click();
+  const form = page.locator("#panel-log");
+  // Folded until asked for: most meals are logged as saved.
+  await expect(form.locator("#meal-add-food")).toBeHidden();
+  await form.getByText("Add an ingredient", { exact: true }).click();
+  await expect(form.locator("#meal-add-food")).toBeFocused();
+  expect(await layoutProblems(page.locator(".entry-card"))).toEqual([]);
+  await expect(page.locator(".entry-card")).toHaveScreenshot("log-saved-meal-add.png");
+});
+
 test("logging a food", async ({ page }) => {
   const food = page.locator("#food");
   await food.fill("oats");
