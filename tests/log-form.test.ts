@@ -457,6 +457,31 @@ describe("log form, saved meals", () => {
     expect(form.element.textContent).toContain("Added 1 ingredient from Weekday breakfast.");
   });
 
+  it("keeps the fields to add an ingredient folded until asked, and open while adding", async () => {
+    const { form, $ } = setUp(PREPS, MEALS);
+    form.chooseMeal(MEALS[0]!);
+    const adder = $<HTMLDetailsElement>("details.ingredient-adder");
+    expect(adder.open).toBe(false);
+    expect(adder.querySelector("summary")!.textContent).toBe("Add an ingredient");
+    adder.open = true;
+    adder.dispatchEvent(new Event("toggle"));
+    const search = $<HTMLInputElement>("#meal-add-food");
+    expect(document.activeElement).toBe(search);
+    typeInto(search, "breakfast");
+    await vi.advanceTimersByTimeAsync(500);
+    [...form.element.querySelectorAll<HTMLElement>("#meal-add-food-list [role=option]")].find((o) => o.textContent?.includes("Weekday breakfast"))!.click();
+    const servings = $<HTMLInputElement>("#meal-add-qty");
+    typeInto(servings, "1");
+    servings.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", cancelable: true }));
+    expect(adder.open).toBe(true);
+    [...form.element.querySelectorAll("button")].find((b) => b.textContent === "Reset to the saved meal")!.click();
+    expect(adder.open).toBe(false);
+    expect(adder.textContent).not.toContain("Added");
+    adder.open = true;
+    form.chooseMeal(MEALS[1]!);
+    expect(adder.open).toBe(false);
+  });
+
   it("never logs the meal from Enter in the search for another ingredient", () => {
     const { form, $ } = setUp(PREPS, MEALS);
     form.chooseMeal(MEALS[0]!);

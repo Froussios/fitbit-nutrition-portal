@@ -499,6 +499,10 @@ button.on-hand-item { display: flex; align-items: baseline; gap: 8px; padding: 4
 .ingredient-adder .add-field { flex: 0 0 auto; }
 .ingredient-adder .status:empty { display: none; }
 .ingredient-adder .status { margin: -4px 0 12px; }
+/* Folded, it is one line under the ingredients; open, its fields follow. */
+.ingredient-adder.folded { margin-bottom: 12px; }
+.ingredient-adder.folded summary { margin-bottom: 0; font-size: 0.9rem; }
+.ingredient-adder.folded[open] summary { margin-bottom: 8px; }
 /* A saved meal's ingredients: one row each, all open until the meal is saved (DR-43). On a phone, the search takes the first line. */
 .ingredient-rows { list-style: none; padding: 0; margin: 0 0 8px; }
 .ingredient-rows > li { display: grid; grid-template-columns: minmax(0, 1fr) 6.5rem minmax(6rem, 10rem) 5.5rem 2.75rem; align-items: center; gap: 4px 8px; padding: 6px 0; border-bottom: 1px solid var(--border); }
