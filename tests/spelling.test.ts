@@ -101,6 +101,13 @@ describe("Did you mean", () => {
     expect(suggestion.hidden).toBe(true);
   });
 
+  it("goes away on Escape", async () => {
+    const { combo, suggestion, type } = setUp();
+    await type("cappucino");
+    combo.input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    expect(suggestion.hidden).toBe(true);
+  });
+
   it("goes away once a food is chosen", async () => {
     const { combo, suggestion, type } = setUp();
     await type("cappucino");

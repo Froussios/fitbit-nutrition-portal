@@ -301,7 +301,7 @@ typed word must be accounted for, so `1-2 cups` and `about 2 cups` are refused.
 leaves the model typos and odd word order. Chrome 148+ on desktop only, with 22 GB free, and more than 4 GB of VRAM or 16 GB of
 RAM with 4+ cores. Unticking does not delete the model, which Chrome manages. The debug log records each question and answer,
 to judge how well the model does. Not yet tried against the real model. The chat (DR-41) is a separate use of the same
-model and setting, which is told about the diary.
+model and setting, which is told about the diary. The food search sends what was typed to it for spelling (DR-52).
 **Reopen if.** The model turns out too unreliable to be worth keeping, or the header runs out of room for settings (DR-21).
 
 ### DR-27 The diary is ordered by meal and has no time column
@@ -762,7 +762,7 @@ guidance unless they look for it.
 **Decision.** When typing in the log form's food search pauses for half a second, the on-device model (DR-26) is asked
 to fix the spelling of what was typed. If its answer differs, "Did you mean cappuccino?" appears under the search box;
 clicking it searches for that. The search always runs on what was typed. The answer counts only if it is a typing
-mistake away from the text: at most one edit per three letters, ignoring case and spaces, so `coke` cannot become
+mistake away from the text: at most one edit per three letters, ignoring case and extra spaces, so `coke` cannot become
 `cola`. Only the search text is sent. Each check runs in a fresh copy of the model's session, and an answer for text
 the user has since changed is dropped.
 **Why.** Owner request (30 November 2026): `cappucino` finds foods spelt that way, which hide `cappuccino`. A

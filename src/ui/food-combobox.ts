@@ -354,11 +354,9 @@ export function createFoodCombobox(catalog: FoodCatalog, opts: FoodComboboxOptio
           hasChoice = false;
           opts.onEdit();
         }
+        hideSuggestion();
         dispatch({ type: "escape" });
-        if (!state.open && !state.query) {
-          hideSuggestion();
-          search("");
-        }
+        if (!state.open && !state.query) search("");
         break;
     }
   });
