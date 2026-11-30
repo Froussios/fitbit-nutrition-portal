@@ -485,7 +485,7 @@ Each tap is a write and a delete, so the entry's ID changes on every tap.
 **Reopen if.** The step should be chosen (half a portion), the + is wanted on other days, or a minus is wanted too.
 
 ### DR-38 A dashboard charts the viewed day and the 7 days ending on it
-Revised by DR-55: the dashboard charts the week only, the day being in the totals card beside the log; its colours changed, with protein red, carbs green and fat yellow kept.
+Revised by DR-55: the dashboard charts the week only, the day being in the totals card beside the log; its colours changed to Dusk's tones, keeping protein as meat, carbs as vegetables and fat as butter.
 **Decision.** Under the diary, a Dashboard card shows the day the diary shows: its energy, protein, carbs and fat, a bar
 splitting its energy by macronutrient (by the Atwater factors, 4 kcal a gram of protein and carbohydrate and 9 of fat,
 each part labelled with its share and its grams in the legend) and a bar splitting its energy by meal. Below, the 7 days
