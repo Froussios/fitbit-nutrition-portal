@@ -143,7 +143,9 @@ own row, which replaces the entry with a corrected copy under a new ID (DR-22, D
 a deleted one or a meal prep share logs a copy today at the current time, whichever app logged the original (DR-36). On today's entries made by this app, a + button that says what it adds
 (`+35 g`) adds one more of the portion or measure the entry was logged in, or its amount as logged; like an edit, it
 replaces the entry with a corrected copy (DR-37). It shows one day, today unless the
-arrows beside its heading step to another (#19); there is no step past today. A calendar icon
+arrows beside the day in the page header step to another (#19); there is no step past today. The day drives every card
+(the log form, the day's totals, the diary and the dashboard), so its controls and Refresh sit in the header, which stays
+at the top of the screen, and another day than today shows in amber (DR-52). A calendar icon
 button opens the browser's own date picker (`showPicker()` on a hidden date field, `max` today), and a Today button jumps back. The day is
 in the page URL as `?day=YYYY-MM-DD`, a query parameter because GitHub Pages has no fallback for unknown paths. The URL is
 replaced, not pushed, so stepping adds no browser history. Today, a later day or a non-date in it shows today, and it is
