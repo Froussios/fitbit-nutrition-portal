@@ -9,7 +9,8 @@ This is the MVP, a proof of concept (milestone M0):
 1. Sign in with Google and grant Google Health nutrition access (read and write).
 2. Log an entry from a small catalogue of local fake foods (written as Open Food Facts records) or from a
    custom food, in g, ml, household measures or portions. Amounts can be typed with their unit, such as `90 g` or `1 cup`. A setting (behind the gear in the header) lets Chrome's on-device model
-   read what the app's rules refuse, such as a mistyped unit, and you check the result before it is logged. An experimental
+   read what the app's rules refuse, such as a mistyped unit, and you check the result before it is logged. It also
+   suggests a spelling for the food search ("Did you mean cappuccino?"). An experimental
    **Chat** beside the diary, hidden unless "Show the chat" is ticked in the settings, answers questions about your diary
    and proposes logs, changes and deletes, each one shown in full for you to accept or reject (DR-41, DR-50). A button on
    each row opens the chat about that entry.
@@ -158,7 +159,7 @@ src/
   health/    Google Health API types (from the discovery document), client and mapping
   auth/      Google sign-in: popup, checks on Google's answer
   food/      FoodCatalog interface, the static index engine and catalogue, sample foods
-  ai/        the optional on-device model that reads amounts the rules refuse
+  ai/        the optional on-device model that reads amounts the rules refuse and suggests spellings
   ui/        DOM helpers, log form, food search combobox, diary table, dashboard charts, meal prep and saved meal tabs and builder
   prep/      the browser's client for the meal prep and saved meal API
   main.ts    app shell

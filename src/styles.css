@@ -101,7 +101,7 @@ h2 { font-size: 1.15rem; margin-bottom: 12px; }
 /*
  * The header: the app's name, the day shown with its controls, and the account's. The day drives every card, so it is
  * here rather than in one of them, and the header stays at the top of the screen so that the day is always in sight
- * (DR-52). It reaches across main's padding, so that what scrolls under it is hidden edge to edge.
+ * (DR-53). It reaches across main's padding, so that what scrolls under it is hidden edge to edge.
  */
 main { container: page / inline-size; }
 html { scroll-padding-top: calc(var(--top-height, 0px) + 8px); }
@@ -444,6 +444,9 @@ summary { cursor: pointer; color: var(--muted); margin-bottom: 8px; }
 .opt mark { background: none; color: inherit; font-weight: 700; }
 .opt-custom { display: block; color: var(--accent); }
 .opt-note { padding: 8px 12px; color: var(--muted); font-size: 0.85rem; }
+.combo-suggestion { margin: 4px 0 0; font-size: 0.85rem; color: var(--muted); }
+.combo-suggestion[hidden] { display: none; }
+.combo-suggestion button.link { padding: 0; font: inherit; }
 .opt-note.attribution { padding-top: 4px; font-size: 0.75rem; }
 .opt-note.attribution a { color: var(--muted); }
 .visually-hidden {
@@ -577,7 +580,7 @@ button.on-hand-item { display: flex; align-items: baseline; gap: 8px; padding: 4
 /* The day shown, between the arrows that step to the day before and after (#19). */
 .day-nav { display: flex; align-items: center; gap: 8px; }
 .day-nav h2 { margin: 0; min-width: 7em; padding: 4px 12px; border-radius: 999px; text-align: center; }
-/* Another day than today: the amber of the Log button, which logs on this day too (DR-52). */
+/* Another day than today: the amber of the Log button, which logs on this day too (DR-53). */
 .day-nav h2.other-day { background: var(--other-day); color: var(--other-day-text); }
 /*
  * Every button of the day, Refresh included, is one height. The arrows and the calendar are squares of that height,

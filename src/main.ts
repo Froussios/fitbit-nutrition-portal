@@ -210,7 +210,7 @@ class App {
     (day) => this.showDay(day),
   );
   /**
-   * The header stays at the top of the screen (DR-52): its height, kept in `--top-height`, keeps what scrolls into view
+   * The header stays at the top of the screen (DR-53): its height, kept in `--top-height`, keeps what scrolls into view
    * (focus, an alert) clear of it. The header is redrawn with the page, so each new one is watched in its place.
    */
   private readonly headerSize = new ResizeObserver(([entry]) => {
@@ -1632,7 +1632,7 @@ class App {
       signedIn && this.chatSetting.element,
       !isClientIdBuiltIn() && (this.clientIdLink ??= el("button", { type: "button", class: "link", onclick: () => (this.settings.close(), renderSetup(true)) }, "OAuth client ID")),
     ]);
-    // The day drives every card below, so it sits in the header, which stays at the top of the screen (DR-52).
+    // The day drives every card below, so it sits in the header, which stays at the top of the screen (DR-53).
     const header = el(
       "header",
       { class: "top" },

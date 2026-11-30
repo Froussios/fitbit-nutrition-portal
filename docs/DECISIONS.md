@@ -301,7 +301,7 @@ typed word must be accounted for, so `1-2 cups` and `about 2 cups` are refused.
 leaves the model typos and odd word order. Chrome 148+ on desktop only, with 22 GB free, and more than 4 GB of VRAM or 16 GB of
 RAM with 4+ cores. Unticking does not delete the model, which Chrome manages. The debug log records each question and answer,
 to judge how well the model does. Not yet tried against the real model. The chat (DR-41) is a separate use of the same
-model and setting, which is told about the diary.
+model and setting, which is told about the diary. The food search sends what was typed to it for spelling (DR-52).
 **Reopen if.** The model turns out too unreliable to be worth keeping, or the header runs out of room for settings (DR-21).
 
 ### DR-27 The diary is ordered by meal and has no time column
@@ -758,7 +758,20 @@ popup to keep the UI clean.
 guidance unless they look for it.
 **Reopen if.** Users miss something they need to know before acting: then that one line comes back on the page.
 
-### DR-52 The day shown is chosen in the page header, which stays in sight
+### DR-52 With the AI setting on, the food search suggests a spelling, and never changes the search itself
+**Decision.** When typing in the log form's food search pauses for half a second, the on-device model (DR-26) is asked
+to fix the spelling of what was typed. If its answer differs, "Did you mean cappuccino?" appears under the search box;
+clicking it searches for that. The search always runs on what was typed. The answer counts only if it is a typing
+mistake away from the text: at most one edit per three letters, ignoring case and extra spaces, so `coke` cannot become
+`cola`. Only the search text is sent. Each check runs in a fresh copy of the model's session, and an answer for text
+the user has since changed is dropped.
+**Why.** Owner request (30 November 2026): `cappucino` finds foods spelt that way, which hide `cappuccino`. A
+misspelling may be what the user wants to log, so the app only suggests.
+**Consequence.** Only the log form's search has it, not the ingredient searches of meal preps and saved meals. The
+debug log records each question and answer. Not yet tried against the real model.
+**Reopen if.** The suggestions are often wrong, or the ingredient searches need them too.
+
+### DR-53 The day shown is chosen in the page header, which stays in sight
 **Decision.** The day's controls (previous and next day, the calendar, Today) and Refresh are in the page header,
 between the app's name and the account's buttons, instead of the diary card's header. The header sticks to the top of
 the screen, with a shadow once the page has scrolled. Another day than today shows as an amber pill, the colour of the

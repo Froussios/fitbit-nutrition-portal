@@ -62,7 +62,7 @@ flowchart LR
 | Google Health client | `src/health/` | Thin `fetch` wrapper typed from the discovery document. Maps a `LogDraft` to a `DataPoint` and a `DataPoint` to a `DiaryEntry`. |
 | Food data | `src/food/` | `FoodCatalog` interface, implemented in M0 by `LocalFoodCatalog` over fake data (section 6). |
 | Auth | `src/auth/`, `public/auth-callback.*` | Popup sign-in returning an access token and an ID token (section 5). |
-| On-device AI | `src/ai/` | Chrome's built-in model, used only if the user ticks the setting. Its answers about amounts are checked by rules in `src/core/amount-answer.ts` (DR-26). It also runs the chat (section 4.7, DR-41). |
+| On-device AI | `src/ai/` | Chrome's built-in model, used only if the user ticks the setting. Its answers about amounts are checked by rules in `src/core/amount-answer.ts` (DR-26), and its spelling suggestions for the food search by `src/core/spelling-answer.ts` (DR-52). It also runs the chat (section 4.7, DR-41). |
 | UI | `src/ui/`, `src/main.ts` | Plain TypeScript and DOM. Three screens; no framework yet. |
 
 Hosting is the static build (`vite build`), deployed to GitHub Pages by `.github/workflows/ci.yml`.
@@ -145,7 +145,7 @@ a deleted one or a meal prep share logs a copy today at the current time, whiche
 replaces the entry with a corrected copy (DR-37). It shows one day, today unless the
 arrows beside the day in the page header step to another (#19); there is no step past today. The day drives every card
 (the log form, the day's totals, the diary and the dashboard), so its controls and Refresh sit in the header, which stays
-at the top of the screen, and another day than today shows in amber (DR-52). A calendar icon
+at the top of the screen, and another day than today shows in amber (DR-53). A calendar icon
 button opens the browser's own date picker (`showPicker()` on a hidden date field, `max` today), and a Today button jumps back. The day is
 in the page URL as `?day=YYYY-MM-DD`, a query parameter because GitHub Pages has no fallback for unknown paths. The URL is
 replaced, not pushed, so stepping adds no browser history. Today, a later day or a non-date in it shows today, and it is
