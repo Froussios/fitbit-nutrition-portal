@@ -1,9 +1,8 @@
 /**
- * The dashboard's charts, drawn without a library: a segmented bar and a ring (one whole split into parts) and a
- * stacked column chart (one column per day). Colours are CSS custom properties named by the caller, so they follow
- * the light and dark themes. Text goes through textContent, as everywhere else (dom.ts). Each chart can carry a
- * reference figure to set the parts against, such as the calories burnt (DR-46): a marker on the bar or the ring, a line
- * on each column.
+ * The dashboard's charts, drawn without a library: a ring (one whole split into parts) and a stacked column chart (one
+ * column per day). Colours are CSS custom properties named by the caller, so they follow the light and dark themes. Text
+ * goes through textContent, as everywhere else (dom.ts). Each chart can carry a reference figure to set the parts
+ * against, such as the calories burnt (DR-46): a tick on the ring, a line on each column.
  */
 
 import { niceScale } from "../core/dashboard";
@@ -149,8 +148,8 @@ function ringArc(r: number, from: number, to: number): string {
 }
 
 /**
- * One whole split into parts, bent round into a ring: the segmented bar's shape for a square space (DR-49). It has no
- * legend of its own; hover and the accessible name give every part's figures, as the bar's do.
+ * One whole split into parts, bent round into a ring for a square space (DR-49). It has no legend of its own; hover and
+ * the accessible name give every part's figures.
  */
 export function ringChart({ title, series, values, format, reference }: RingOptions): HTMLElement {
   const { total, describe, parts, ref, gap, refText } = wholeOf(series, values, format, reference);

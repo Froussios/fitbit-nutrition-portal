@@ -147,7 +147,7 @@ week or the arrows beside it in the page header pick another (#19, DR-55); there
 every card (the log form, the day's totals, the diary and the dashboard), so its controls and Refresh sit in the header,
 which stays at the top of the screen, and another day than today shows in lilac, today in amber (DR-53, DR-55). The week
 (`renderWeekStrip`) keeps each day's energy eaten and calories burnt from every week listing this session, and draws
-nothing for a day not loaded yet. A calendar icon
+nothing for a day not loaded yet, or for a day outside the week shown that this app has since written to. A calendar icon
 button opens the browser's own date picker (`showPicker()` on a hidden date field, `max` today), and a Today button jumps back. The day is
 in the page URL as `?day=YYYY-MM-DD`, a query parameter because GitHub Pages has no fallback for unknown paths. The URL is
 replaced, not pushed, so stepping adds no browser history. Today, a later day or a non-date in it shows today, and it is

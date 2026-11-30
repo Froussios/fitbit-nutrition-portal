@@ -133,6 +133,20 @@ describe("logging an entry again for today", () => {
     expect(rows().filter((r) => r === "Toast (60 g)")).toHaveLength(1);
   });
 
+  it("drops today's figure from the week in the header, rather than keep it out of date, when a copy goes on it from another week", async () => {
+    await startApp();
+    const todayInStrip = () => document.querySelector<HTMLButtonElement>(".week-day.today")!;
+    expect(todayInStrip().classList.contains("unknown")).toBe(false);
+    // Yesterday's week ends yesterday, so its listings say nothing more of today.
+    button(/^Previous day$/)!.click();
+    await settle();
+    expect(todayInStrip().classList.contains("unknown")).toBe(false);
+    button(/^Log Toast \(60 g\) again today$/)!.click();
+    await settle();
+    expect(todayInStrip().classList.contains("unknown")).toBe(true);
+    expect(todayInStrip().getAttribute("aria-label")).toMatch(/today: not loaded yet$/);
+  });
+
   it("logs another app's entry again as this app's own, without its food reference", async () => {
     const yesterday = addCivilDays(civilDate(new Date()), -1);
     const { diary } = await startApp(yesterday);

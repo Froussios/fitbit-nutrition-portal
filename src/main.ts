@@ -766,6 +766,10 @@ class App {
     const key = idFromName(created.name ?? point.name!);
     this.pending.set(key, created);
     this.pendingSince.set(key, Date.now());
+    // The week in the header forgets that day's figure until a listing covers it again, rather than show it out of date
+    // (a copy logged today, or an entry moved, while another week is shown).
+    const interval = created.nutritionLog?.interval ?? point.nutritionLog?.interval;
+    if (interval) this.forgetStripDay(entryDay(interval));
     return { key, created };
   }
 
@@ -1075,6 +1079,17 @@ class App {
       appLog.error("A change accepted in the chat failed", describeError(e));
       return { ok: false, message: e instanceof SignInRequiredError ? refusalReason(e) : errorMessage(e) };
     }
+  }
+
+  /**
+   * Drops `day`'s figures from the week in the header, which then says it is not loaded yet, unless it is in the week
+   * shown: the next listing of that week brings them back up to date.
+   */
+  private forgetStripDay(day: string) {
+    const shown = this.day();
+    if (day <= shown && day >= addCivilDays(shown, -6)) return;
+    this.stripEaten.delete(day);
+    this.stripBurnt.delete(day);
   }
 
   /** Says that `name` is now on `day`, with a button that shows that day. */
