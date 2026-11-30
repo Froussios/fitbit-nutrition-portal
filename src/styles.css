@@ -98,14 +98,35 @@ h1, h2 { margin: 0; line-height: 1.2; }
 h1 { font-size: 1.5rem; }
 h2 { font-size: 1.15rem; margin-bottom: 12px; }
 
+/*
+ * The header: the app's name, the day shown with its controls, and the account's. The day drives every card, so it is
+ * here rather than in one of them, and the header stays at the top of the screen so that the day is always in sight
+ * (DR-53). It reaches across main's padding, so that what scrolls under it is hidden edge to edge.
+ */
+main { container: page / inline-size; }
+html { scroll-padding-top: calc(var(--top-height, 0px) + 8px); }
 .top {
-  display: flex;
-  flex-wrap: wrap;
+  --top-pad: 16px;
+  position: sticky;
+  top: 0;
+  z-index: 15;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "title day account";
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 16px;
+  gap: 8px 16px;
+  margin: -8px calc(-1 * var(--top-pad)) 16px;
+  padding: 8px var(--top-pad);
+  background: var(--bg);
 }
+/* Once the page has scrolled, a line and a soft shadow set the header apart from what passes under it. */
+@supports (animation-timeline: scroll()) {
+  .top { animation: top-lift linear both; animation-timeline: scroll(root); animation-range: 0 24px; }
+}
+@keyframes top-lift { to { box-shadow: 0 1px 0 var(--border), 0 8px 12px -10px rgb(0 0 0 / 0.3); } }
+.top h1 { grid-area: title; }
+.top .account { grid-area: account; justify-self: end; }
+.day-bar { grid-area: day; justify-self: center; display: flex; align-items: center; gap: 16px; --bar-button: 2.5rem; }
 .account { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; white-space: nowrap; }
 /* The gear, and the panel of settings it opens (DR-40). */
 .settings { position: relative; }
@@ -152,7 +173,7 @@ tr.editing .amount-note { margin: 4px 0 0; min-width: 11em; white-space: normal;
   transition: background-color 0.2s, border-color 0.2s;
 }
 @media (prefers-reduced-motion: reduce) { .card { transition: none; } }
-.card > h2, .card-head h2, .day-card-head h2 { color: color-mix(in srgb, var(--tint) 70%, var(--text)); }
+.card > h2, .day-card-head h2 { color: color-mix(in srgb, var(--tint) 70%, var(--text)); }
 
 /*
  * Subtle colour coding, one hue for each part of the page. The card above the diary takes the hue of its tab, and
@@ -233,7 +254,6 @@ button.icon.info svg { display: block; width: 1em; height: 1em; }
 .info-note { font-size: 1rem; font-weight: normal; }
 .card-title { display: flex; align-items: center; gap: 2px; margin-bottom: 12px; }
 .card-title h2 { margin: 0; color: color-mix(in srgb, var(--tint) 70%, var(--text)); }
-.card-head-end { display: flex; align-items: center; gap: 4px; }
 .builder-head { display: flex; align-items: center; gap: 2px; margin: 0 0 8px; }
 .builder-head h3 { margin: 0; }
 .not-owned svg, button.edit svg, button.repeat svg, button.ask svg { display: block; width: 1em; height: 1em; }
@@ -555,17 +575,30 @@ button.on-hand-item { display: flex; align-items: baseline; gap: 8px; padding: 4
 .meal-amount { white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--muted); }
 .meal-card > .status:empty { display: none; }
 
-/* The diary's header: the day bar, and Refresh on the right. */
-.card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; --bar-button: 2.5rem; }
-/* The diary's day, between the arrows that step to the day before and after (#19). */
+/* The day shown, between the arrows that step to the day before and after (#19). */
 .day-nav { display: flex; align-items: center; gap: 8px; }
-.day-nav h2 { margin: 0; min-width: 7em; text-align: center; }
+.day-nav h2 { margin: 0; min-width: 7em; padding: 4px 12px; border-radius: 999px; text-align: center; }
+/* Another day than today: the amber of the Log button, which logs on this day too (DR-53). */
+.day-nav h2.other-day { background: var(--other-day); color: var(--other-day-text); }
 /*
- * Every button in the diary's header, Refresh included, is one height. The arrows and the calendar are squares
- * of that height, and the buttons in words share one padding, so no button in the row stands out by its size.
+ * Every button of the day, Refresh included, is one height. The arrows and the calendar are squares of that height,
+ * and the buttons in words share one padding, so no button in the row stands out by its size.
  */
-.card-head button { display: inline-flex; align-items: center; justify-content: center; height: var(--bar-button); padding: 0 14px; line-height: 1; }
-.card-head button.day-step, .card-head button.day-pick { width: var(--bar-button); padding: 0; }
+.day-bar button { display: inline-flex; align-items: center; justify-content: center; height: var(--bar-button); padding: 0 14px; line-height: 1; }
+.day-bar button.day-step, .day-bar button.day-pick { width: var(--bar-button); padding: 0; }
+button.day-refresh { gap: 6px; }
+button.day-refresh svg { display: block; width: 1em; height: 1em; }
+/* Today, when today is shown: the rule above would otherwise show it. */
+.day-bar button[hidden] { display: none; }
+/* The date written out; on a phone, its short form (below). */
+.day-label-short { display: none; }
+/* Without the room for one line, the day gets a line of its own under the name, and Refresh goes beside the account's buttons. */
+@container page (max-width: 760px) {
+  .top { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "title refresh account" "day day day"; }
+  .day-bar { display: contents; }
+  .day-nav { grid-area: day; justify-self: start; }
+  .day-refresh { grid-area: refresh; }
+}
 /* The calendar opens the browser's date picker from a field kept out of sight under it. */
 .day-pick-wrap { position: relative; display: inline-flex; }
 button.day-pick svg { display: block; width: 1em; height: 1em; }
@@ -753,7 +786,8 @@ body.chat-open main { margin-right: calc(var(--chat-width) + 16px); }
   top: 0;
   right: 0;
   bottom: 0;
-  z-index: 10;
+  /* Above the sticky header (15), which it covers when it is drawn over the page on a narrow screen. */
+  z-index: 20;
   width: var(--chat-width);
   display: flex;
   flex-direction: column;
@@ -822,10 +856,14 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
   button.on-hand-item { flex-wrap: wrap; row-gap: 0; text-align: left; }
   /* Room for a share's percentage in the narrower blocks of the dashboard's bars. */
   .seg { padding: 0 4px; }
-  /* The day bar keeps its line; Refresh goes under it when there is no room beside it. */
-  .card-head { flex-wrap: wrap; }
+  /* Room for the name, Refresh and the account's buttons on one line of the narrowest phones. */
+  .top { --top-pad: 8px; column-gap: 8px; }
+  .top h1 { font-size: 1.3rem; }
+  .top .day-refresh, .top .account > button:not(.icon) { padding-inline: 10px; }
   .day-nav { gap: 6px; }
-  .day-nav h2 { min-width: 0; }
+  .day-nav h2 { min-width: 0; padding-inline: 8px; font-size: 1.05rem; }
+  .day-label-short { display: inline; }
+  .day-label-long { display: none; }
   /* The date and time need the whole line, or the field cuts them off. */
   .field:has(> input[type="datetime-local"]) { flex-basis: 100%; }
   /* An ingredient's name across the line, and its amount, energy and button under it. */
@@ -842,6 +880,12 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 /* On the narrowest phones the tabs fit, whatever the font, only without their counts of meal preps and saved meals. */
 @media (max-width: 400px) {
   .tabs .count { display: none; }
+  .top { column-gap: 6px; }
+  .top h1 { font-size: 1.2rem; }
+  .top .account > button:not(.icon) { padding-inline: 8px; font-size: 0.9rem; }
+  /* Refresh is its arrow alone, a square like the day's buttons; its aria-label still names it. */
+  .day-bar button.day-refresh { width: var(--bar-button); padding: 0; }
+  .day-refresh-label { display: none; }
 }
 
 /* Without room for both, the chat covers the diary. */

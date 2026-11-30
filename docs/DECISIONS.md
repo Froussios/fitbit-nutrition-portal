@@ -770,3 +770,17 @@ misspelling may be what the user wants to log, so the app only suggests.
 **Consequence.** Only the log form's search has it, not the ingredient searches of meal preps and saved meals. The
 debug log records each question and answer. Not yet tried against the real model.
 **Reopen if.** The suggestions are often wrong, or the ingredient searches need them too.
+
+### DR-53 The day shown is chosen in the page header, which stays in sight
+**Decision.** The day's controls (previous and next day, the calendar, Today) and Refresh are in the page header,
+between the app's name and the account's buttons, instead of the diary card's header. The header sticks to the top of
+the screen, with a shadow once the page has scrolled. Another day than today shows as an amber pill, the colour of the
+Log button that logs on it. The diary card's heading is "Diary", like the Dashboard's. Without room for one line, the
+day takes a line of its own under the name and Refresh moves beside the account's buttons; on a phone the date shows
+short ("16 Nov 2026") and Refresh is its icon alone.
+**Why.** Owner request (30 November 2026): the day control sat in the diary card but changed every card, which was
+misleading; it should be visible however far the page is scrolled. Refresh reloads every card too.
+**Consequence.** The header takes about 56px of the screen on a desktop and 108px on a phone at all times. Each card's
+heading still names the day, so the cards read correctly on their own.
+**Reopen if.** The pinned header crowds the screen, as on a short laptop or a phone, or a part of the page that does not
+follow the day is added under it.

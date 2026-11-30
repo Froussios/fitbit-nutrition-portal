@@ -3,7 +3,7 @@ import { GoogleAuth, SignInRequiredError, SignInSupersededError } from "./auth/g
 import { ACTIVITY_READ_SCOPE, getClientId, isClientIdBuiltIn, NUTRITION_READ_SCOPE, NUTRITION_WRITE_SCOPE, SCOPES, setClientId } from "./config";
 import { canReload, foodLabel } from "./core/food";
 import { copiedEntryId, entryStep, idFromName, newEntryId } from "./core/ids";
-import { addCivilDays, civilDate, dayLabel, onCivilDate } from "./core/time";
+import { addCivilDays, civilDate, dayLabel, formatCivilDate, formatShortDate, onCivilDate } from "./core/time";
 import { userCountry } from "./core/countries";
 import { dayFromUrl, urlWithDay } from "./core/day-url";
 import type { BaseUnit } from "./core/units";
@@ -55,6 +55,22 @@ const root = document.getElementById("app")!;
 const appLog = logger("app");
 installGlobalErrorHandlers();
 void amountAi.start();
+
+/** A circling arrow: load again. The diary's Log again has a plus inside the same arrow, so the two don't read alike. */
+function refreshIcon(): SVGElement {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 16 16");
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("fill", "none");
+  path.setAttribute("stroke", "currentColor");
+  path.setAttribute("stroke-width", "1.75");
+  path.setAttribute("stroke-linecap", "round");
+  path.setAttribute("stroke-linejoin", "round");
+  path.setAttribute("d", "M13.75 8A5.75 5.75 0 1 1 11.6 3.5M12 1.25V3.9H9.35");
+  svg.append(path);
+  return svg;
+}
 
 /** Session details the App adds to the debug log header (never tokens). */
 let sessionInfo: () => Record<string, string> = () => ({});
@@ -193,6 +209,13 @@ class App {
     () => ({ day: this.day(), today: civilDate(new Date()) }),
     (day) => this.showDay(day),
   );
+  /**
+   * The header stays at the top of the screen (DR-53): its height, kept in `--top-height`, keeps what scrolls into view
+   * (focus, an alert) clear of it. The header is redrawn with the page, so each new one is watched in its place.
+   */
+  private readonly headerSize = new ResizeObserver(([entry]) => {
+    if (entry) document.documentElement.style.setProperty("--top-height", `${Math.ceil(entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height)}px`);
+  });
   private readonly diaryStatus = el("p", { class: "status", role: "status" });
   /**
    * Says where an entry went after an edit moved it to another day, or that one was logged again for today while another
@@ -1609,10 +1632,19 @@ class App {
       signedIn && this.chatSetting.element,
       !isClientIdBuiltIn() && (this.clientIdLink ??= el("button", { type: "button", class: "link", onclick: () => (this.settings.close(), renderSetup(true)) }, "OAuth client ID")),
     ]);
+    // The day drives every card below, so it sits in the header, which stays at the top of the screen (DR-53).
     const header = el(
       "header",
       { class: "top" },
       el("h1", {}, "Food Diary"),
+      signedIn &&
+        this.ready &&
+        el(
+          "div",
+          { class: "day-bar" },
+          el("div", { class: "day-nav", role: "group", "aria-label": "Day shown" }, this.previousDayButton, this.dayHeading, this.nextDayButton, this.dayPicker.element, this.todayButton),
+          el("button", { type: "button", class: "day-refresh", "aria-label": "Refresh", title: "Load the day again, in every card", onclick: () => void this.loadDay() }, refreshIcon(), el("span", { class: "day-refresh-label", "aria-hidden": "true" }, "Refresh")),
+        ),
       el(
         "div",
         { class: "account" },
@@ -1622,6 +1654,8 @@ class App {
       ),
     );
     queueMicrotask(() => settingsFocus?.isConnected && settingsFocus.focus());
+    this.headerSize.disconnect();
+    this.headerSize.observe(header);
 
     if (!signedIn) {
       this.stopEditing();
@@ -1693,17 +1727,12 @@ class App {
           { class: "card diary-card" },
           el(
             "div",
-            { class: "card-head" },
-            el("div", { class: "day-nav" }, this.previousDayButton, this.dayHeading, this.nextDayButton, this.dayPicker.element, this.todayButton),
-            el(
-              "div",
-              { class: "card-head-end" },
-              infoTip(
-                "About the diary",
-                "Everything in your Google Health nutrition diary for the day, whichever app logged it. New entries go on the day shown. ",
-                "Any entry but a meal prep share can be logged again for today with the button beside it, and on today, + adds one more of what was logged to this app's entries. Only entries made by this app can be edited or deleted here. A deleted entry stays crossed out, with an undo button, until you reload the page.",
-              ),
-              el("button", { type: "button", onclick: () => void this.loadDay() }, "Refresh"),
+            { class: "card-title" },
+            el("h2", {}, "Diary"),
+            infoTip(
+              "About the diary",
+              "Everything in your Google Health nutrition diary for the day shown at the top, whichever app logged it. New entries go on that day. ",
+              "Any entry but a meal prep share can be logged again for today with the button beside it, and on today, + adds one more of what was logged to this app's entries. Only entries made by this app can be edited or deleted here. A deleted entry stays crossed out, with an undo button, until you reload the page.",
             ),
           ),
           this.diaryStatus,
@@ -1787,7 +1816,15 @@ class App {
     const scrollLeft = this.diary.querySelector(".table-wrap")?.scrollLeft ?? 0;
     const day = this.day();
     const today = civilDate(new Date());
-    this.dayHeading.textContent = dayLabel(day, today);
+    // A date written out takes two lines on a phone, so there it shows short ("16 Nov 2026").
+    const label = dayLabel(day, today);
+    if (label === formatCivilDate(day)) {
+      replaceChildren(this.dayHeading, el("span", { class: "day-label-long" }, label), el("span", { class: "day-label-short" }, formatShortDate(day)));
+    } else {
+      this.dayHeading.textContent = label;
+    }
+    // The same amber as the Log button, which logs on this day too: what is logged and shown is not today's.
+    this.dayHeading.classList.toggle("other-day", day !== today);
     this.nextDayButton.disabled = day >= today;
     this.todayButton.hidden = day >= today;
     this.diaryStatus.textContent = this.loading ? "Loading…" : this.listError;
