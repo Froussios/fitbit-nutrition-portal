@@ -28,12 +28,13 @@
   --glow: rgb(255 181 71 / 0.22);
   /*
    * Data colours (DR-38, DR-55), checked for colour-blind separation on the surface in each theme. Macros keep their
-   * meanings: protein red (meat), carbs green (vegetables), fat yellow (butter). Meals are one lilac, light in the
-   * morning and deep at night; Other, outside the day's order, is sand.
+   * meanings in Dusk's own tones rather than primaries: protein a dusky rose (meat), carbs a sage leaning to the
+   * evening's teal (vegetables), fat the lamplight's amber softened to wheat (butter), each a step lighter than the
+   * last. Meals are one lilac, light in the morning and deep at night; Other, outside the day's order, is sand.
    */
-  --macro-protein: #c62f3e;
-  --macro-carbohydrates: #3cb878;
-  --macro-fat: #e3b400;
+  --macro-protein: #9e3f52;
+  --macro-carbohydrates: #4f9e86;
+  --macro-fat: #dcbd6c;
   --meal-breakfast: #d4cafb;
   --meal-lunch: #a08ef0;
   --meal-dinner: #6c52d8;
@@ -77,9 +78,9 @@
     --other-day: #bcaef7;
     --other-day-text: #1b1440;
     --glow: rgb(255 181 71 / 0.14);
-    --macro-protein: #ef4f5f;
-    --macro-carbohydrates: #72e3a8;
-    --macro-fat: #f5d565;
+    --macro-protein: #b85466;
+    --macro-carbohydrates: #7cc9ae;
+    --macro-fat: #ecd598;
     --meal-breakfast: #f0ebff;
     --meal-lunch: #c4b7f8;
     --meal-dinner: #9682f0;

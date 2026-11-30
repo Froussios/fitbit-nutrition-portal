@@ -812,9 +812,11 @@ host. Colour carries meaning only:
   week in the header and in the dashboard's charts, the dot under each search source that is on, and the glow behind the
   totals card's ring. Another day than today is lilac: the day's pill in the header, its column in the week, and its log
   button, beside an amber "Log for today".
-* Macros keep their meanings, toned to the palette: protein red (meat), carbs green (vegetables), fat yellow (butter).
-  Meals are one lilac, light in the morning and deep at night; Other is sand. Each pair separates by at least ΔE 17
-  under simulated protanopia, deuteranopia and tritanopia (at least 24 for red-green) against the cards in both themes.
+* Macros keep their meanings in Dusk's own tones, not primaries (owner request, 30 November 2026, after a first version
+  in near-primary red, green and yellow): protein a dusky rose (meat), carbs a sage leaning to the evening's teal
+  (vegetables), fat the lamplight's amber softened to wheat (butter), each a step lighter than the last. Meals are one
+  lilac, light in the morning and deep at night; Other is sand. Each pair separates by at least ΔE 17 under simulated
+  protanopia, deuteranopia and tritanopia against the cards in both themes.
 * Cards, tabs and headings have no hue of their own (DR-45 is gone).
 
 Glyphs take the place of labels, each still named for assistive technology and in a tooltip: a meal is a time of day
