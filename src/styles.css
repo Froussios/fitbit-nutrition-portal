@@ -585,6 +585,8 @@ button.on-hand-item { display: flex; align-items: baseline; gap: 8px; padding: 4
  */
 .day-bar button { display: inline-flex; align-items: center; justify-content: center; height: var(--bar-button); padding: 0 14px; line-height: 1; }
 .day-bar button.day-step, .day-bar button.day-pick { width: var(--bar-button); padding: 0; }
+button.day-refresh { gap: 6px; }
+button.day-refresh svg { display: block; width: 1em; height: 1em; }
 /* Today, when today is shown: the rule above would otherwise show it. */
 .day-bar button[hidden] { display: none; }
 /* The date written out; on a phone, its short form (below). */
@@ -858,7 +860,7 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
   .day-nav { gap: 6px; }
   .day-nav h2 { min-width: 0; padding-inline: 8px; font-size: 1.05rem; }
   .day-label-short { display: inline; }
-  .day-label-long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .day-label-long { display: none; }
   /* The date and time need the whole line, or the field cuts them off. */
   .field:has(> input[type="datetime-local"]) { flex-basis: 100%; }
   /* An ingredient's name across the line, and its amount, energy and button under it. */
@@ -875,7 +877,12 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 /* On the narrowest phones the tabs fit, whatever the font, only without their counts of meal preps and saved meals. */
 @media (max-width: 400px) {
   .tabs .count { display: none; }
+  .top { column-gap: 6px; }
   .top h1 { font-size: 1.2rem; }
+  .top .account > button:not(.icon) { padding-inline: 8px; font-size: 0.9rem; }
+  /* Refresh is its arrow alone, a square like the day's buttons; its aria-label still names it. */
+  .day-bar button.day-refresh { width: var(--bar-button); padding: 0; }
+  .day-refresh-label { display: none; }
 }
 
 /* Without room for both, the chat covers the diary. */

@@ -56,6 +56,22 @@ const appLog = logger("app");
 installGlobalErrorHandlers();
 void amountAi.start();
 
+/** A circling arrow: load again. The diary's Log again has a plus inside the same arrow, so the two don't read alike. */
+function refreshIcon(): SVGElement {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 16 16");
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("fill", "none");
+  path.setAttribute("stroke", "currentColor");
+  path.setAttribute("stroke-width", "1.75");
+  path.setAttribute("stroke-linecap", "round");
+  path.setAttribute("stroke-linejoin", "round");
+  path.setAttribute("d", "M13.75 8A5.75 5.75 0 1 1 11.6 3.5M12 1.25V3.9H9.35");
+  svg.append(path);
+  return svg;
+}
+
 /** Session details the App adds to the debug log header (never tokens). */
 let sessionInfo: () => Record<string, string> = () => ({});
 
@@ -1627,7 +1643,7 @@ class App {
           "div",
           { class: "day-bar" },
           el("div", { class: "day-nav", role: "group", "aria-label": "Day shown" }, this.previousDayButton, this.dayHeading, this.nextDayButton, this.dayPicker.element, this.todayButton),
-          el("button", { type: "button", class: "day-refresh", title: "Load the day again, in every card", onclick: () => void this.loadDay() }, "Refresh"),
+          el("button", { type: "button", class: "day-refresh", "aria-label": "Refresh", title: "Load the day again, in every card", onclick: () => void this.loadDay() }, refreshIcon(), el("span", { class: "day-refresh-label", "aria-hidden": "true" }, "Refresh")),
         ),
       el(
         "div",
@@ -1800,10 +1816,10 @@ class App {
     const scrollLeft = this.diary.querySelector(".table-wrap")?.scrollLeft ?? 0;
     const day = this.day();
     const today = civilDate(new Date());
-    // A date written out takes two lines on a phone, so there it shows short ("16 Nov 2026"), and is read in full.
+    // A date written out takes two lines on a phone, so there it shows short ("16 Nov 2026").
     const label = dayLabel(day, today);
     if (label === formatCivilDate(day)) {
-      replaceChildren(this.dayHeading, el("span", { class: "day-label-long" }, label), el("span", { class: "day-label-short", "aria-hidden": "true" }, formatShortDate(day)));
+      replaceChildren(this.dayHeading, el("span", { class: "day-label-long" }, label), el("span", { class: "day-label-short" }, formatShortDate(day)));
     } else {
       this.dayHeading.textContent = label;
     }

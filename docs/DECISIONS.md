@@ -764,7 +764,7 @@ between the app's name and the account's buttons, instead of the diary card's he
 the screen, with a shadow once the page has scrolled. Another day than today shows as an amber pill, the colour of the
 Log button that logs on it. The diary card's heading is "Diary", like the Dashboard's. Without room for one line, the
 day takes a line of its own under the name and Refresh moves beside the account's buttons; on a phone the date shows
-short ("16 Nov 2026") and is read in full.
+short ("16 Nov 2026") and Refresh is its icon alone.
 **Why.** Owner request (30 November 2026): the day control sat in the diary card but changed every card, which was
 misleading; it should be visible however far the page is scrolled. Refresh reloads every card too.
 **Consequence.** The header takes about 56px of the screen on a desktop and 108px on a phone at all times. Each card's
