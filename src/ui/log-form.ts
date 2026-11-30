@@ -204,7 +204,7 @@ export function createLogForm(
     "div",
     { class: "meal-fields", hidden: true },
     el(
-      "p",
+      "div",
       { class: "ingredients-head" },
       "Ingredients, for this entry",
       infoTip("About these ingredients", "Changes here are for this entry only. To change the saved meal, edit it in Saved meals."),

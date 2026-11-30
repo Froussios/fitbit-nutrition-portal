@@ -229,6 +229,8 @@ button.not-owned:not(:disabled):hover { color: var(--text); }
 button.icon.info { display: inline-flex; vertical-align: middle; width: 1.75rem; height: 1.75rem; padding: 0; margin: -0.25rem 0; font-size: 1rem; }
 button.icon.info:not(:disabled):hover { color: var(--accent); }
 button.icon.info svg { display: block; width: 1em; height: 1em; }
+/* The same size and weight wherever it opens from, such as a small label or a heading. */
+.info-note { font-size: 1rem; font-weight: normal; }
 .card-title { display: flex; align-items: center; gap: 2px; margin-bottom: 12px; }
 .card-title h2 { margin: 0; color: color-mix(in srgb, var(--tint) 70%, var(--text)); }
 .card-head-end { display: flex; align-items: center; gap: 4px; }
