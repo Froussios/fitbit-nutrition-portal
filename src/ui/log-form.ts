@@ -570,6 +570,7 @@ export function createLogForm(
     id: "food",
     extras: (query) => [...mealRows(query), ...prepRows(query)],
     searchFoods: searchesFoods,
+    speller: amountAi,
     onChoose: (hit) => {
       clearStatus();
       const mine = ++choice;

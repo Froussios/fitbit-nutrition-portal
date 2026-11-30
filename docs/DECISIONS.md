@@ -757,3 +757,16 @@ popup to keep the UI clean.
 **Consequence.** The page is shorter and calmer, and the explanations take one tap to read. A first-time user sees less
 guidance unless they look for it.
 **Reopen if.** Users miss something they need to know before acting: then that one line comes back on the page.
+
+### DR-52 With the AI setting on, the food search suggests a spelling, and never changes the search itself
+**Decision.** When typing in the log form's food search pauses for half a second, the on-device model (DR-26) is asked
+to fix the spelling of what was typed. If its answer differs, "Did you mean cappuccino?" appears under the search box;
+clicking it searches for that. The search always runs on what was typed. The answer counts only if it is a typing
+mistake away from the text: at most one edit per three letters, ignoring case and spaces, so `coke` cannot become
+`cola`. Only the search text is sent. Each check runs in a fresh copy of the model's session, and an answer for text
+the user has since changed is dropped.
+**Why.** Owner request (30 November 2026): `cappucino` finds foods spelt that way, which hide `cappuccino`. A
+misspelling may be what the user wants to log, so the app only suggests.
+**Consequence.** Only the log form's search has it, not the ingredient searches of meal preps and saved meals. The
+debug log records each question and answer. Not yet tried against the real model.
+**Reopen if.** The suggestions are often wrong, or the ingredient searches need them too.

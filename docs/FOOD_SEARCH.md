@@ -241,7 +241,8 @@ Cheap additions that fit the same index, to consider only if the coverage test o
 
 * **Synonyms** applied to the query (`coke` → `coca cola`, `choc` → `chocolate`), as a small table in the app.
 * **"Did you mean"**: when a word is not in the dictionary, suggest dictionary words one edit away (the
-  client already holds that dictionary shard).
+  client already holds that dictionary shard). With the AI setting on, the on-device model suggests a spelling
+  instead (DR-52), whether or not the misspelling matches something.
 * **Plurals**: index a simple singular form (`biscuits` → `biscuit`). Done on the query side instead, only when
   nothing matches exactly: the loose search (section 4.2, DR-30).
 
