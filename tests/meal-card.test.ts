@@ -43,3 +43,14 @@ describe("Saved meals tab: ingredient quick view", () => {
     expect(card.element.querySelector("details")).toBeNull();
   });
 });
+
+describe("Saved meals tab: explanation", () => {
+  it("is behind an (i) button, not always on the page", () => {
+    const card = setUp();
+    card.update(state());
+    expect(card.element.querySelector(".hint")).toBeNull();
+    const button = card.element.querySelector<HTMLButtonElement>(".prep-card-head button.info")!;
+    expect(button.getAttribute("aria-label")).toBe("About saved meals");
+    expect(document.getElementById(button.getAttribute("popovertarget")!)!.textContent).toContain("Meals you eat often");
+  });
+});

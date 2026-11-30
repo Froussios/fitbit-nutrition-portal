@@ -1,5 +1,6 @@
 import { formatFraction, isFinished, leftOf, type Prep, type PrepPortion } from "../core/prep";
 import { el, replaceChildren } from "./dom";
+import { infoTip } from "./info-tip";
 import { madeAgo, percent } from "./format";
 
 export interface PrepCardState {
@@ -39,7 +40,12 @@ export function createPrepCard(actions: PrepCardActions, builder: HTMLElement) {
   const element = el(
     "div",
     { class: "prep-card" },
-    el("div", { class: "prep-card-head" }, el("p", { class: "hint" }, "A batch you cooked, eaten bit by bit. Each portion is one diary entry, such as “Chili (1/6)”, as a share of the whole batch."), newButton),
+    el(
+      "div",
+      { class: "prep-card-head" },
+      infoTip("About meal prep", "A batch you cooked, eaten bit by bit. Each portion is one diary entry, such as “Chili (1/6)”, as a share of the whole batch."),
+      newButton,
+    ),
     status,
     builder,
     list,

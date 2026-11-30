@@ -21,6 +21,7 @@ import { renderDiaryTable } from "./ui/diary-table";
 import { dayTotalsHeading, renderDashboard, renderDaySummary } from "./ui/dashboard";
 import { el, errorMessage, replaceChildren } from "./ui/dom";
 import { getEnergyUnit, setEnergyUnit, type EnergyUnit } from "./ui/energy-unit";
+import { infoTip } from "./ui/info-tip";
 import { createLogForm, type LogForm, type PrepOutcome } from "./ui/log-form";
 import { createEntryCard, type EntryCard } from "./ui/entry-card";
 import { amountAi } from "./ai/amount-ai";
@@ -1694,34 +1695,40 @@ class App {
             "div",
             { class: "card-head" },
             el("div", { class: "day-nav" }, this.previousDayButton, this.dayHeading, this.nextDayButton, this.dayPicker.element, this.todayButton),
-            el("button", { type: "button", onclick: () => void this.loadDay() }, "Refresh"),
+            el(
+              "div",
+              { class: "card-head-end" },
+              infoTip(
+                "About the diary",
+                "Everything in your Google Health nutrition diary for the day, whichever app logged it. New entries go on the day shown. ",
+                "Any entry but a meal prep share can be logged again for today with the button beside it, and on today, + adds one more of what was logged to this app's entries. Only entries made by this app can be edited or deleted here. A deleted entry stays crossed out, with an undo button, until you reload the page.",
+              ),
+              el("button", { type: "button", onclick: () => void this.loadDay() }, "Refresh"),
+            ),
           ),
           this.diaryStatus,
           this.movedNotice,
           this.rowAlert,
           this.diary,
-          el(
-            "p",
-            { class: "hint" },
-            "Everything in your Google Health nutrition diary for the day, whichever app logged it. New entries go on the day shown. " +
-              "Any entry but a meal prep share can be logged again for today with the button beside it, and on today, + adds one more of what was logged to this app's entries. Only entries made by this app can be edited or deleted here. A deleted entry stays crossed out, with an undo button, until you reload the page.",
-          ),
         ),
       this.ready &&
         el(
           "section",
           { class: "card dashboard-card" },
-          el("h2", {}, "Dashboard"),
-          this.dashboard,
           el(
-            "p",
-            { class: "hint" },
-            "The day shown in the diary and the 7 days ending on it, from every app's entries. Energy by macronutrient " +
-              "counts 4 kcal a gram of protein and of carbs and 9 of fat, so it can differ a little from the energy logged. " +
-              "Snacks include Google Health's snack times (such as afternoon snack); Other is entries with no meal.",
-            this.canReadActivity &&
-              " Calories burnt are Google Health's total for each day, at rest and active, from every source; today's is what was burnt so far, up to the last sync.",
+            "div",
+            { class: "card-title" },
+            el("h2", {}, "Dashboard"),
+            infoTip(
+              "About the dashboard",
+              "The day shown in the diary and the 7 days ending on it, from every app's entries. Energy by macronutrient " +
+                "counts 4 kcal a gram of protein and of carbs and 9 of fat, so it can differ a little from the energy logged. " +
+                "Snacks include Google Health's snack times (such as afternoon snack); Other is entries with no meal.",
+              this.canReadActivity &&
+                " Calories burnt are Google Health's total for each day, at rest and active, from every source; today's is what was burnt so far, up to the last sync.",
+            ),
           ),
+          this.dashboard,
         ),
       debugPanel,
     );

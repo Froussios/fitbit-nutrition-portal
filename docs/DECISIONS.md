@@ -744,3 +744,16 @@ enough, so it stays as it is.
 **Consequence.** Nobody sees the chat unless they ask for it. Its code stays, so it can come back or be removed cleanly
 in one change.
 **Reopen if.** The chat is removed, or Chrome's built-in model becomes capable enough to bring it back by default.
+
+### DR-51 Explanations sit behind an (i) button, not always on the page
+**Decision.** Text that explains a part of the page, rather than reporting what just happened, is behind a small (i)
+button beside that part's heading or buttons. A tap, a click or a key opens it in a popover, and a tap outside or Escape
+closes it. This covers the diary, the dashboard, the Meal prep and Saved meals tabs, their editor (including, when
+editing, that a change applies from now on), and a saved meal's ingredients in the log form. Statuses, errors, empty
+states, the settings' hover titles and the debug log's warning before sharing it (in a panel that is closed by default)
+stay as they are.
+**Why.** Owner request (30 November 2026): verbose explanations should not be permanently visible; move them to an (i)
+popup to keep the UI clean.
+**Consequence.** The page is shorter and calmer, and the explanations take one tap to read. A first-time user sees less
+guidance unless they look for it.
+**Reopen if.** Users miss something they need to know before acting: then that one line comes back on the page.

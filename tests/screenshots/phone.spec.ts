@@ -148,3 +148,16 @@ test("logging a food", async ({ page }) => {
   expect(await layoutProblems(page.locator(".log-area"))).toEqual([]);
   await expect(page.locator(".log-area")).toHaveScreenshot("log-food.png");
 });
+
+test("an explanation opens from its (i) button", async ({ page }) => {
+  await page.getByRole("button", { name: "About the dashboard" }).click();
+  const note = page.locator(".info-note:popover-open");
+  await expect(note).toBeVisible();
+  await expect(note).toContainText("7 days ending on it");
+  const box = (await note.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  await expect(note).toHaveScreenshot("info-note.png");
+  await page.keyboard.press("Escape");
+  await expect(note).toBeHidden();
+});

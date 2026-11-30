@@ -12,6 +12,7 @@ import type { FoodCatalog } from "../food/catalog";
 import { describeError, logger } from "../debug/log";
 import { createAmountField } from "./amount-field";
 import { el, errorMessage, replaceChildren, singleTabStop } from "./dom";
+import { infoTip } from "./info-tip";
 import { createFoodCombobox, type ComboExtra } from "./food-combobox";
 import { field } from "./form-fields";
 import { energyLabel, fmtEnergy, madeAgo, percent, summary } from "./format";
@@ -202,11 +203,15 @@ export function createLogForm(
   const mealFields = el(
     "div",
     { class: "meal-fields", hidden: true },
-    el("p", { class: "ingredients-head" }, "Ingredients, for this entry"),
+    el(
+      "p",
+      { class: "ingredients-head" },
+      "Ingredients, for this entry",
+      infoTip("About these ingredients", "Changes here are for this entry only. To change the saved meal, edit it in Saved meals."),
+    ),
     ingredients.element,
     adder.element,
     adjusted,
-    el("p", { class: "hint" }, "Changes here are for this entry only. To change the saved meal, edit it in Saved meals."),
   );
 
   /** Starts the chosen meal's ingredients again from the meal as saved. */
