@@ -3,6 +3,7 @@ import { sumProfiles } from "../core/nutrients";
 import { byMeal, isSavedMeal, mealLabel, type DiaryEntry } from "../health/mapping";
 import { MACRO_SERIES } from "./dashboard";
 import { el } from "./dom";
+import { mealGlyph } from "./glyphs";
 import { formatAmount } from "../core/units";
 import { amountText, energyLabel, fmtEnergy, fmtGrams } from "./format";
 import type { RowEditor } from "./row-editor";
@@ -117,7 +118,7 @@ function amountCell(e: DiaryEntry): HTMLElement | string {
   return e.amount === undefined && isSavedMeal(e) ? el("span", { class: "from-meal", title: "Logged from a saved meal, as one entry with no amount of its own" }, text) : text;
 }
 
-/** Consecutive entries of the same meal, in the table's order: each meal is a tbody of its own, closed by its stats. */
+/** Consecutive entries of the same meal, in the table's order: each meal is a tbody of its own, headed by its name and figures. */
 function mealGroups(sorted: readonly DiaryEntry[]): DiaryEntry[][] {
   const groups: DiaryEntry[][] = [];
   for (const e of sorted) {
@@ -133,35 +134,37 @@ function macroKcal(p: ReturnType<typeof sumProfiles>): number[] {
   return MACROS.map((m) => (p.nutrients[m] ?? 0) * KCAL_PER_GRAM[m]);
 }
 
-/** "Breakfast", "Before lunch", "No meal": the meal named on its own, as a heading for its stats. */
+/** "Breakfast", "Before lunch", "No meal": the meal named on its own, as the heading of its entries. */
 function mealName(e: DiaryEntry): string {
   const label = e.mealType === "MEAL_TYPE_UNSPECIFIED" ? "no meal" : mealLabel(e.mealType);
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
 /**
- * A meal's summary, under its entries (DR-48): a slim bar of its protein, carbs and fat across Amount to Fat, each block
- * as wide as the energy it gives, and the meal's energy in the column after Fat. Meal and Food are left empty so it reads
- * as a summary of the rows above rather than another row. The bar is as long as the meal's share of `largest`, the most
- * any meal of the day has, so meals compare at a glance; its blocks print nothing, and their tooltips and the bar's
- * accessible name give the grams. The energy keeps its place whatever the bar's length. A meal whose entries are all
- * deleted has none.
+ * A meal's heading, over its entries (DR-55, revising DR-48): the meal's glyph and name, its energy in the energy column,
+ * and across Protein to Fat a slim bar of its protein, carbs and fat, each block as wide as the energy it gives. The bar
+ * is as long as the meal's share of `largest`, the most any meal of the day has, so meals compare at a glance; its blocks
+ * print nothing, and their tooltips and the bar's accessible name give the grams. A meal whose entries are all deleted
+ * keeps its name, with no figures.
  */
-function mealStats(live: readonly DiaryEntry[], sum: ReturnType<typeof sumProfiles>, largest: number): HTMLElement | undefined {
-  if (live.length === 0) return undefined;
+function mealHead(first: DiaryEntry, live: readonly DiaryEntry[], sum: ReturnType<typeof sumProfiles>, largest: number): HTMLElement {
+  const name = mealName(first);
+  const head = el("th", { scope: "rowgroup", colspan: 2 }, el("span", { class: "meal-name" }, mealGlyph(first.mealType), name));
+  if (live.length === 0) return el("tr", { class: "meal-head" }, head, el("td", { colspan: 5 }));
   const values = macroKcal(sum);
   const whole = values.reduce((a, b) => a + b, 0);
   const grams = MACROS.map((m) => fmtGrams(sum.nutrients[m] ?? 0));
   const energy = `${fmtEnergy(sum.energyKcal)} ${energyLabel()}`;
   const parts = MACRO_SERIES.flatMap((s, i) => (values[i]! > 0 ? [i] : []));
-  const label = `${mealName(live[0]!)}: ${energy}; ${MACRO_SERIES.map((s, i) => `${s.name.toLowerCase()} ${grams[i]}`).join(", ")}`;
+  const label = `${name}: ${energy}; ${MACRO_SERIES.map((s, i) => `${s.name.toLowerCase()} ${grams[i]}`).join(", ")}`;
   return el(
     "tr",
-    { class: "meal-stats" },
-    el("td", { colspan: 2 }),
+    { class: "meal-head" },
+    head,
+    el("td", { class: "num meal-sum-energy", title: energy }, fmtEnergy(sum.energyKcal)),
     el(
       "td",
-      { colspan: 5 },
+      { colspan: 3 },
       whole > 0
         ? el(
             "div",
@@ -170,10 +173,9 @@ function mealStats(live: readonly DiaryEntry[], sum: ReturnType<typeof sumProfil
               el("div", { class: "meal-seg", style: `flex-grow: ${values[i]}; background: var(${MACRO_SERIES[i]!.color})`, title: `${MACRO_SERIES[i]!.name} ${grams[i]}` }),
             ),
           )
-        : // The bar's accessible name says which meal it sums; without a bar, a hidden name does.
-          el("span", { class: "meal-none" }, el("span", { class: "visually-hidden" }, `${mealName(live[0]!)}: `), "No protein, carbs or fat recorded"),
+        : el("span", { class: "meal-none" }, "No protein, carbs or fat recorded"),
     ),
-    el("td", {}, el("span", { class: "meal-sum-energy", "aria-hidden": whole > 0 ? "true" : undefined }, energy)),
+    el("td", {}),
   );
 }
 
@@ -191,8 +193,16 @@ export function renderDiaryTable({ entries, pendingIds, deleted, busy, offline, 
   });
   // The meal with the most energy from its macronutrients: its bar is the full width, and every other meal's is to scale.
   const largest = Math.max(0, ...meals.map(({ sum }) => macroKcal(sum).reduce((a, b) => a + b, 0)));
-  // No time column: entries are grouped by meal, and a time that disagrees with its meal only confuses.
-  const head = ["Meal", "Food", "Amount", energyLabel(), "Protein", "Carbs", "Fat", ""];
+  // No time column: entries are grouped by meal, and a time that disagrees with its meal only confuses (DR-27). No meal
+  // column either: each meal heads its own entries (DR-55). The macronutrients' headings are their colours, named for
+  // assistive technology and in a tooltip.
+  const head = [
+    el("th", { scope: "col" }, el("span", { class: "visually-hidden" }, "Food")),
+    el("th", { scope: "col", class: "num" }, el("span", { class: "visually-hidden" }, "Amount")),
+    el("th", { scope: "col", class: "num" }, energyLabel()),
+    ...MACRO_SERIES.map((s) => el("th", { scope: "col", class: "num", title: `${s.name}, g` }, el("span", { class: "macro-key", style: `background: var(${s.color})` }), el("span", { class: "visually-hidden" }, s.name), "g")),
+    el("th", { scope: "col" }, el("span", { class: "visually-hidden" }, "Actions")),
+  ];
 
   return el(
     "div",
@@ -200,11 +210,12 @@ export function renderDiaryTable({ entries, pendingIds, deleted, busy, offline, 
     el(
       "table",
       {},
-      el("thead", {}, el("tr", {}, ...head.map((h, i) => el("th", { scope: "col", class: i >= 2 && i <= 6 ? "num" : undefined }, h)))),
+      el("thead", {}, el("tr", {}, ...head)),
       ...meals.map(({ rows, live, sum }) =>
         el(
           "tbody",
           {},
+          mealHead(rows[0]!, live, sum, largest),
           ...rows.map((e) => {
             const editor = editing?.id === e.id ? editing : undefined;
             // Whether the row has an Edit button (a meal prep share is changed from its batch), and whether it is enabled.
@@ -254,8 +265,8 @@ export function renderDiaryTable({ entries, pendingIds, deleted, busy, offline, 
                     }
                   : undefined,
               },
-              el("td", {}, editor ? el("div", { class: "when-edit" }, editor.meal, editor.day) : mealLabel(e.mealType)),
-              el("td", {}, e.displayName, rowTag(e.id, deletedIds, busy, pendingIds)),
+              // While editing, the meal and the day sit under the food's name, since the meal heads the rows rather than having a column.
+              el("td", { class: "food" }, e.displayName, rowTag(e.id, deletedIds, busy, pendingIds), editor && el("div", { class: "when-edit" }, editor.meal, editor.day)),
               el("td", { class: "num" }, editor ? editor.amount : amountCell(e)),
               el("td", { class: "num" }, editor ? editor.energy : fmtEnergy(e.profile.energyKcal)),
               el("td", { class: "num" }, editor ? editor.protein : fmtGrams(e.profile.nutrients.protein)),
@@ -299,7 +310,6 @@ export function renderDiaryTable({ entries, pendingIds, deleted, busy, offline, 
               ),
             );
           }),
-          mealStats(live, sum, largest),
         ),
       ),
       el(
@@ -308,7 +318,7 @@ export function renderDiaryTable({ entries, pendingIds, deleted, busy, offline, 
         el(
           "tr",
           {},
-          el("th", { scope: "row", colspan: 3 }, `Total (${entries.length} ${entries.length === 1 ? "entry" : "entries"})`),
+          el("th", { scope: "row", colspan: 2 }, `Total (${entries.length} ${entries.length === 1 ? "entry" : "entries"})`),
           el("td", { class: "num" }, fmtEnergy(total.energyKcal)),
           el("td", { class: "num" }, fmtGrams(total.nutrients.protein)),
           el("td", { class: "num" }, fmtGrams(total.nutrients.carbohydrates)),

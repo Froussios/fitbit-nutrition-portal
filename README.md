@@ -15,20 +15,18 @@ This is the MVP, a proof of concept (milestone M0):
    and proposes logs, changes and deletes, each one shown in full for you to accept or reject (DR-41, DR-50). A button on
    each row opens the chat about that entry.
 3. See a day's whole Google Health nutrition diary, whichever app logged each entry, with amounts and
-   totals. Arrows beside the day step back to earlier days, a calendar button jumps to any day, a Today button jumps back, and new entries go on the day shown: the log button turns amber and names the day when it isn't today.
-   Each meal closes with a summary: a slim bar of its protein, carbs and fat, drawn to scale (only the day's largest
-   meal is full length), and its energy.
+   totals. The week in the header picks a day (each day a small column of energy eaten against calories burnt), arrows beside it step a day at a time, a calendar button jumps to any day, a Today button jumps back, and new entries go on the day shown: the log button turns lilac and names the day when it isn't today. Today is amber wherever it shows.
+   Each meal heads its entries with its glyph (sunrise, sun, moon, apple), its energy, and a slim bar of its protein,
+   carbs and fat, drawn to scale (only the day's largest meal is full length).
    The page URL names the day (`?day=2026-11-09`), so a day can be linked to; without it the diary shows today. Entries made by this app can be edited (amount, meal, and day, which moves the entry to another day), with the pencil button or a double-click on the row (Escape or a click outside the row cancels), and deleted. Deleting asks for no confirmation: a
    deleted entry stays crossed out with an undo button until the page is reloaded. Any entry, from any day and any
    app, can be logged again for today with the button beside it (same food, amount and meal, at the current time),
    except a deleted entry or a meal prep share. On today, a + button beside this app's entries adds one more of what was
    logged: a portion or household measure (`+35 g` for a slice), or the amount as logged (`+90 g`).
-4. A **Dashboard** under the diary charts the day shown: its energy and macronutrients, and its energy split by
-   macronutrient and by meal. For the 7 days ending on that day it charts each day's protein, carbs and fat, and each
-   day's energy by meal, with a table of the figures under each chart. If you allow access to your activity data, it
-   sets the energy you ate against the calories you burnt: today's so far, and each day of the week as a line on its
-   column, with that day's surplus or deficit above it. Without that permission the dashboard leaves calories burnt
-   out.
+4. A **Dashboard** under the diary charts the 7 days ending on the day shown: each day's protein, carbs and fat, and
+   each day's energy by meal, with a table of the figures under each chart. If you allow access to your activity data,
+   it sets the energy you ate against the calories you burnt: each day of the week as a line on its column (today's so
+   far), with that day's surplus or deficit above it. Without that permission the dashboard leaves calories burnt out.
    Beside the log, a **totals** card keeps the day in view at every entry, without making the page any taller: the
    difference between the energy eaten and the calories burnt, signed (`−300 kcal deficit`, `+200 kcal surplus`), the
    two figures themselves, a ring of its energy by meal drawn round to the calories burnt, and each macronutrient's grams

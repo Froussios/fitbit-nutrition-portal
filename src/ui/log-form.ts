@@ -11,6 +11,7 @@ import type { MealType } from "../health/types";
 import type { FoodCatalog } from "../food/catalog";
 import { describeError, logger } from "../debug/log";
 import { createAmountField } from "./amount-field";
+import { glyph, mealGlyph, mealGroupGlyph } from "./glyphs";
 import { el, errorMessage, replaceChildren, singleTabStop } from "./dom";
 import { infoTip } from "./info-tip";
 import { createFoodCombobox, type ComboExtra } from "./food-combobox";
@@ -223,12 +224,24 @@ export function createLogForm(
     if (focus) combobox.input.focus();
   };
 
-  const mealSelect = el(
-    "select",
-    { id: "meal" },
-    el("option", { value: "" }, "No meal"),
-    ...MEAL_TYPES.map((m) => el("option", { value: m.value }, m.label)),
+  // The meal as glyphs, a time of day each (DR-55): no meal (DR-17's default), then breakfast, lunch, dinner and snack.
+  // Radio buttons, so the arrow keys move between them; each is named, and the one chosen is also named beside them.
+  const mealChoices = [{ value: "", label: "No meal" }, ...MEAL_TYPES];
+  const mealRadios = mealChoices.map(({ value }) =>
+    el("input", { type: "radio", name: "log-meal", id: `meal-${value ? value.toLowerCase() : "none"}`, value, checked: value === "", onchange: () => showMeal() }),
   );
+  const mealChosen = el("span", { class: "meal-chosen", "aria-hidden": "true" });
+  const mealPicker = el(
+    "fieldset",
+    { id: "meal", class: "meal-picker" },
+    el("legend", { class: "visually-hidden" }, "Meal"),
+    ...mealChoices.map(({ value, label }, i) => el("label", { class: "meal-choice", title: label }, mealRadios[i]!, value ? mealGlyph(value) : mealGroupGlyph("other"), el("span", { class: "visually-hidden" }, label))),
+    mealChosen,
+  );
+  /** The meal chosen, or "" for no meal. */
+  const mealValue = () => mealRadios.find((r) => r.checked)?.value ?? "";
+  const showMeal = () => (mealChosen.textContent = mealChoices.find((m) => m.value === mealValue())?.label ?? "");
+  showMeal();
   const time = el("input", { id: "time", type: "datetime-local", value: toDateTimeLocalValue(defaultTime()), required: true });
   singleTabStop(time);
   const preview = el("p", { class: "preview", "aria-live": "polite" });
@@ -243,15 +256,16 @@ export function createLogForm(
   const offlineNote = el("p", { class: "status error", hidden: true }, "Logging needs a connection.");
 
   const sourceChips = {
-    foods: el("button", { type: "button", class: "chip", onclick: () => toggleSource("foods") }, "Foods"),
-    preps: el("button", { type: "button", class: "chip", onclick: () => toggleSource("preps") }, "Meal prep"),
-    meals: el("button", { type: "button", class: "chip", onclick: () => toggleSource("meals") }, "Saved meals"),
+    // Each source is its glyph (DR-55); its name stays for assistive technology and in a tooltip.
+    foods: el("button", { type: "button", class: "chip source", title: "Search foods", onclick: () => toggleSource("foods") }, glyph("leaf"), el("span", { class: "chip-label visually-hidden" }, "Foods")),
+    preps: el("button", { type: "button", class: "chip source", title: "Search meal preps", onclick: () => toggleSource("preps") }, glyph("pot"), el("span", { class: "chip-label visually-hidden" }, "Meal prep")),
+    meals: el("button", { type: "button", class: "chip source", title: "Search saved meals", onclick: () => toggleSource("meals") }, glyph("bookmark"), el("span", { class: "chip-label visually-hidden" }, "Saved meals")),
   };
-  const sourceBar = el("div", { class: "sources", role: "group", "aria-label": "Search in", hidden: true }, el("span", {}, "Search in"), sourceChips.foods, sourceChips.preps, sourceChips.meals);
+  const sourceBar = el("div", { class: "sources", role: "group", "aria-label": "Search in", hidden: true }, el("span", { class: "visually-hidden" }, "Search in"), sourceChips.foods, sourceChips.preps, sourceChips.meals);
   const onHandList = el("ul", {});
-  const onHandPreps = el("div", { class: "on-hand-group" }, el("p", { class: "on-hand-head" }, "Meal prep on hand"), onHandList);
+  const onHandPreps = el("div", { class: "on-hand-group" }, el("p", { class: "on-hand-head visually-hidden" }, "Meal prep on hand"), onHandList);
   const mealsOnHandList = el("ul", {});
-  const onHandMeals = el("div", { class: "on-hand-group" }, el("p", { class: "on-hand-head" }, "Saved meals"), mealsOnHandList);
+  const onHandMeals = el("div", { class: "on-hand-group" }, el("p", { class: "on-hand-head visually-hidden" }, "Saved meals"), mealsOnHandList);
   const onHand = el("div", { class: "on-hand", hidden: true }, onHandPreps, onHandMeals);
 
   /** Everything after the search, shown once something is chosen. */
@@ -262,7 +276,7 @@ export function createLogForm(
     foodFields,
     prepFields,
     mealFields,
-    el("div", { class: "row" }, field("Meal", mealSelect), field("Time", time)),
+    el("div", { class: "row when-row" }, mealPicker, field("Time", time)),
     preview,
     el("div", { class: "actions" }, submit, submitToday, prepButtons),
   );
@@ -434,6 +448,7 @@ export function createLogForm(
           el(
             "button",
             { type: "button", class: "on-hand-item", onclick: () => chooseMeal(m) },
+            glyph("bookmark"),
             el("span", { class: "on-hand-name" }, m.name),
             el("span", { class: "on-hand-detail" }, `${fmtEnergy(batchProfile(m.ingredients).energyKcal)} ${energyLabel()}`),
           ),
@@ -450,6 +465,8 @@ export function createLogForm(
           el(
             "button",
             { type: "button", class: "on-hand-item", onclick: () => choosePrep(p) },
+            // How much of the batch is left, as a level (DR-55); the detail says it in words.
+            el("span", { class: "level", "aria-hidden": "true", style: `--level: ${(leftOf(p.portions) * 100).toFixed(0)}%` }),
             el("span", { class: "on-hand-name" }, p.name),
             el("span", { class: "on-hand-detail" }, `${percent(leftOf(p.portions))} left · ${madeAgo(p.createdAt, now)}`),
           ),
@@ -670,7 +687,7 @@ export function createLogForm(
     syncSubmit();
     say("Saving to Google Health…", false);
     try {
-      const outcome = await prepActions.eat(p, fraction, (mealSelect.value || undefined) as MealType | undefined, when);
+      const outcome = await prepActions.eat(p, fraction, (mealValue() || undefined) as MealType | undefined, when);
       say(outcome.text, outcome.error);
       if (outcome.eaten) {
         // After an error the prep stays chosen, so the message keeps its context; the portion goes, so it isn't eaten twice.
@@ -714,7 +731,7 @@ export function createLogForm(
     syncSubmit();
     say("Saving to Google Health…", false);
     try {
-      await logMeal(m, read.ingredients, (mealSelect.value || undefined) as MealType | undefined, when);
+      await logMeal(m, read.ingredients, (mealValue() || undefined) as MealType | undefined, when);
       say(`Logged ${m.name}.`, false);
       if (meal?.id === m.id) clearLogged();
       resetTime();
@@ -730,8 +747,9 @@ export function createLogForm(
     "form",
     // Every field is checked below: the browser's own check would stop Enter before the form can say why.
     { class: "log-form", novalidate: true },
-    sourceBar,
-    el("div", { class: "field" }, el("span", {}, el("label", { for: "food" }, "Food")), combobox.element),
+    // The sources sit in the search field, at its end (DR-55); the field's name is for assistive technology, the
+    // placeholder says what to type.
+    el("div", { class: "field food-field" }, el("span", { class: "visually-hidden" }, el("label", { for: "food" }, "Food")), combobox.element, sourceBar),
     onHand,
     entryFields,
     offlineNote,
@@ -770,7 +788,7 @@ export function createLogForm(
     say("Saving to Google Health…", false);
     const mine = choice;
     try {
-      await onSubmit({ food, quantity: read.quantity, unit: read.unit, ...(mealSelect.value ? { mealType: mealSelect.value as MealType } : {}), time: when });
+      await onSubmit({ food, quantity: read.quantity, unit: read.unit, ...(mealValue() ? { mealType: mealValue() as MealType } : {}), time: when });
       say(`Logged ${food.name}.`, false);
       // Unless the user already moved on to another food while this one was saving.
       if (mine === choice) clearLogged();

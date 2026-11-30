@@ -1,18 +1,18 @@
 /**
- * The dashboard: the viewed day's totals by macronutrient and by meal, and the 7 days ending on it, each day's
- * macronutrients and each day's energy by meal (DR-38). The day's totals are also summed up for the card beside the log,
- * so that they are seen at every entry (DR-47). With the activity scope, the calories burnt are set against
- * the energy eaten: under the day's energy, on its bar by meal, and as a line on each day's column (DR-46). The card beside
- * the log shows more as it grows taller with the log card: a ring by meal and the macronutrients' shares, then the ring's
- * legend, then the week (DR-49).
+ * The dashboard: the 7 days ending on the viewed day, each day's macronutrients and each day's energy by meal (DR-38).
+ * The day itself is summed up in the card beside the log, so that it is seen at every entry (DR-47, DR-55). With the
+ * activity scope, the calories burnt are set against the energy eaten: in that card's ring, and as a line on each day's
+ * column (DR-46). The card beside the log shows more as it grows taller with the log card: a ring by meal and the
+ * macronutrients' shares, then the ring's legend, then the week (DR-49).
  */
 
 import { averageBurnt, averageEnergy, byMealGroup, dailyTotals, macroEnergy, MACROS, MEAL_GROUPS, totals, type DashboardEntry, type Macro, type MealGroup, type Totals } from "../core/dashboard";
 import { kcalToKj } from "../core/nutrients";
-import { addCivilDays, dayLabel, formatCivilDate } from "../core/time";
+import { addCivilDays, formatCivilDate } from "../core/time";
 import { formatNumber } from "../core/units";
-import { ringChart, segmentedBar, signed, stackedColumns, type Column, type Series } from "./charts";
+import { ringChart, signed, stackedColumns, type Column, type Series } from "./charts";
 import { el } from "./dom";
+import { glyph, mealGroupGlyph } from "./glyphs";
 import { getEnergyUnit } from "./energy-unit";
 import { energyLabel, fmtEnergy } from "./format";
 
@@ -20,7 +20,7 @@ const MACRO_NAMES: Record<Macro, string> = { protein: "Protein", carbohydrates: 
 const MEAL_NAMES: Record<MealGroup, string> = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", snacks: "Snacks", other: "Other" };
 
 export const MACRO_SERIES: readonly Series[] = MACROS.map((m) => ({ key: m, name: MACRO_NAMES[m], color: `--macro-${m}` }));
-export const MEAL_SERIES: readonly Series[] = MEAL_GROUPS.map((g) => ({ key: g, name: MEAL_NAMES[g], color: `--meal-${g}` }));
+export const MEAL_SERIES: readonly Series[] = MEAL_GROUPS.map((g) => ({ key: g, name: MEAL_NAMES[g], color: `--meal-${g}`, glyph: () => mealGroupGlyph(g) }));
 
 export interface DashboardOptions {
   /** The day the diary shows (YYYY-MM-DD). */
@@ -50,11 +50,6 @@ const energyValue = (kcal: number) => (getEnergyUnit() === "kj" ? kcalToKj(kcal)
 const energy = (kcal: number) => `${fmtEnergy(kcal)} ${energyLabel()}`;
 const energyShown = (value: number) => `${formatNumber(value, 0)} ${energyLabel()}`;
 
-/** `tint`: the tile's colour, the same as its series in the charts. `note`: a line under the value. */
-function stat(label: string, value: string, tint: string, note?: string): HTMLElement {
-  return el("div", { class: `stat stat-${tint}` }, el("div", { class: "stat-label" }, label), el("div", { class: "stat-value" }, value), note && el("div", { class: "stat-note" }, note));
-}
-
 
 /** Civil date `day` in parts, as `formatCivilDate` writes it: "Thursday", "19", "Nov", "2026". */
 function dateParts(day: string): { weekday: string; date: string; month: string; year: string } {
@@ -67,45 +62,6 @@ function dateParts(day: string): { weekday: string; date: string; month: string;
 function shortDay(day: string): string {
   const { weekday, date } = dateParts(day);
   return `${weekday.slice(0, 3)} ${date}`;
-}
-
-function daySection(day: string, today: string, entries: readonly DashboardEntry[] | undefined, burnt: number | undefined): HTMLElement {
-  const heading = el("h3", {}, dayLabel(day, today));
-  if (!entries) return el("section", { class: "dash-day" }, heading, el("p", { class: "status" }, "Loading…"));
-  if (entries.length === 0)
-    return el(
-      "section",
-      { class: "dash-day" },
-      heading,
-      el("p", { class: "empty" }, day === today ? "Nothing logged today yet." : "Nothing logged on this day.", burnt !== undefined && ` ${energy(burnt)} burnt.`),
-    );
-  const t = totals(entries);
-  const fromMacros = macroEnergy(t);
-  const meals = byMealGroup(entries);
-  return el(
-    "section",
-    { class: "dash-day" },
-    heading,
-    el("div", { class: "stats" }, stat("Energy", energy(t.energyKcal), "energy", burnt !== undefined ? `of ${energy(burnt)} burnt` : undefined), ...MACROS.map((m) => stat(MACRO_NAMES[m], grams(t.grams[m]), m))),
-    segmentedBar({
-      title: "Energy by macronutrient",
-      series: MACRO_SERIES,
-      values: MACROS.map((m) => fromMacros[m]),
-      // The legend gives grams, the unit the diary uses; the blocks give each one's share of the energy.
-      format: (_, i) => grams(t.grams[MACROS[i]!]),
-      emptyText: "No protein, carbs or fat logged.",
-    }),
-    segmentedBar({
-      title: "Energy by meal",
-      series: MEAL_SERIES,
-      values: MEAL_GROUPS.map((g) => meals[g].energyKcal),
-      format: (kcal) => energy(kcal),
-      emptyText: "No energy logged.",
-      ...(burnt !== undefined
-        ? { reference: { name: "Burnt", color: BURNT_COLOR, value: burnt, format: energy, above: "more than eaten", below: "less than eaten" } }
-        : {}),
-    }),
-  );
 }
 
 function weekSection(day: string, today: string, entries: readonly DashboardEntry[] | undefined, status: string, burnt: ReadonlyMap<string, number> | undefined, burntStatus: string): HTMLElement {
@@ -123,6 +79,7 @@ function weekSection(day: string, today: string, entries: readonly DashboardEntr
     values,
     ...(note ? { note } : {}),
     current: d.day === day,
+    today: d.day === today,
   });
   return el(
     "section",
@@ -233,9 +190,16 @@ function mealLegend(meals: Record<MealGroup, Totals>, burnt: boolean): HTMLEleme
     { class: "day-meals" },
     ...MEAL_SERIES.filter((s) => s.key !== "other" || meals.other.energyKcal > 0).map((s) => {
       const kcal = meals[s.key as MealGroup].energyKcal;
-      return el("li", {}, el("span", { class: "chart-key", style: `background: var(${s.color})` }), `${s.name} `, el("strong", {}, kcal > 0 ? fmtEnergy(kcal) : "–"));
+      // The meal's glyph in its colour names it; its name is in the tooltip and for assistive technology.
+      return el(
+        "li",
+        { title: s.name, class: kcal > 0 ? undefined : "none" },
+        el("span", { class: "chart-glyph", style: `color: var(${s.color})` }, mealGroupGlyph(s.key as MealGroup)),
+        el("span", { class: "visually-hidden" }, `${s.name} `),
+        el("strong", {}, kcal > 0 ? fmtEnergy(kcal) : "–"),
+      );
     }),
-    burnt && el("li", {}, el("span", { class: "chart-marker-key", style: `background: var(${BURNT_COLOR})` }), "Burnt"),
+    burnt && el("li", { title: "Burnt" }, glyph("flame"), el("span", { class: "chart-marker-key", style: `background: var(${BURNT_COLOR})` }), el("span", { class: "visually-hidden" }, "Burnt")),
   );
 }
 
@@ -334,8 +298,9 @@ export function renderDaySummary({
         el(
           "dl",
           { class: "day-inout" },
-          el("div", {}, el("dt", {}, "Eaten"), el("dd", {}, energy(t.energyKcal))),
-          el("div", {}, el("dt", {}, "Burnt"), el("dd", {}, energy(kcal))),
+          // A fork and a flame for eaten and burnt (DR-55), named for assistive technology and in a tooltip.
+          el("div", { title: "Eaten" }, el("dt", {}, glyph("fork"), el("span", { class: "visually-hidden" }, "Eaten")), el("dd", {}, energy(t.energyKcal))),
+          el("div", { title: "Burnt" }, el("dt", {}, glyph("flame"), el("span", { class: "visually-hidden" }, "Burnt")), el("dd", {}, energy(kcal))),
         ),
     ),
     el(
@@ -359,5 +324,6 @@ export function renderDaySummary({
 }
 
 export function renderDashboard({ day, today, dayEntries, weekEntries, weekStatus, burnt, burntStatus = "" }: DashboardOptions): HTMLElement {
-  return el("div", { class: "dashboard" }, daySection(day, today, dayEntries, burnt?.get(day)), weekSection(day, today, weekEntries, weekStatus, burnt, burntStatus));
+  // The day itself is summed up in the card beside the log (DR-47, DR-49); the dashboard keeps the week (DR-55).
+  return el("div", { class: "dashboard" }, weekSection(day, today, weekEntries, weekStatus, burnt, burntStatus));
 }

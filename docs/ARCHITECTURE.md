@@ -143,9 +143,11 @@ own row, which replaces the entry with a corrected copy under a new ID (DR-22, D
 a deleted one or a meal prep share logs a copy today at the current time, whichever app logged the original (DR-36). On today's entries made by this app, a + button that says what it adds
 (`+35 g`) adds one more of the portion or measure the entry was logged in, or its amount as logged; like an edit, it
 replaces the entry with a corrected copy (DR-37). It shows one day, today unless the
-arrows beside the day in the page header step to another (#19); there is no step past today. The day drives every card
-(the log form, the day's totals, the diary and the dashboard), so its controls and Refresh sit in the header, which stays
-at the top of the screen, and another day than today shows in amber (DR-53). A calendar icon
+week or the arrows beside it in the page header pick another (#19, DR-55); there is no step past today. The day drives
+every card (the log form, the day's totals, the diary and the dashboard), so its controls and Refresh sit in the header,
+which stays at the top of the screen, and another day than today shows in lilac, today in amber (DR-53, DR-55). The week
+(`renderWeekStrip`) keeps each day's energy eaten and calories burnt from every week listing this session, and draws
+nothing for a day not loaded yet. A calendar icon
 button opens the browser's own date picker (`showPicker()` on a hidden date field, `max` today), and a Today button jumps back. The day is
 in the page URL as `?day=YYYY-MM-DD`, a query parameter because GitHub Pages has no fallback for unknown paths. The URL is
 replaced, not pushed, so stepping adds no browser history. Today, a later day or a non-date in it shows today, and it is
@@ -153,14 +155,14 @@ taken out. The form logs on the day shown, at the
 current clock time unless a time is picked, and polling refreshes that day. If the user unticks the read permission on Google's consent screen, the
 app falls back to its own entries and says so.
 
-A Dashboard card under the diary charts the day shown (energy and macronutrient totals, energy by macronutrient and by
-meal) and the 7 days ending on it (macronutrients and energy by meal per day), from one listing of those 7 days made after
-each diary load; the day shown takes its figures from the diary's own listing (DR-38).
+A Dashboard card under the diary charts the 7 days ending on the day shown (macronutrients and energy by meal per day),
+from one listing of those 7 days made after each diary load; the day shown takes its figures from the diary's own
+listing (DR-38). The day itself is in the totals card beside the log (DR-55).
 
 With the optional activity scope, the dashboard also rolls up `total-calories` over the same 7 days
 (`dataPoints:dailyRollUp`, one request per week listing, so polling refreshes it) and sets each day's calories burnt
-against the energy eaten: a note under the day's energy, a marker on its bar by meal and a line on each day's energy
-column, with the day's surplus or deficit above it. The viewed day is today's up to the current local time. Without
+against the energy eaten: the totals card's ring and a line on each day's energy column, with the day's surplus or
+deficit above it. The viewed day is today's up to the current local time. Without
 the scope no request is made and the dashboard draws as before (DR-46).
 
 Beside the log card, a totals card sums up the same day (`renderDaySummary`): the signed difference between the energy

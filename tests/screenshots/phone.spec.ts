@@ -57,7 +57,16 @@ async function layoutProblems(root: Locator): Promise<LayoutProblem[]> {
       }
       return false;
     };
-    const canvas = document.createElement("canvas").getContext("2d")!;
+    // Text is measured as the page sets it, in a hidden span with the element's font: a canvas would leave out its
+    // numeric variant (tabular figures, which differ in width from the default ones) and its letter spacing.
+    const probe = document.createElement("span");
+    probe.style.cssText = "position: absolute; visibility: hidden; white-space: pre; left: 0; top: 0";
+    document.body.append(probe);
+    const measure = (text: string, s: CSSStyleDeclaration) => {
+      for (const p of ["fontFamily", "fontSize", "fontStyle", "fontWeight", "fontStretch", "fontVariantNumeric", "fontFeatureSettings", "fontVariationSettings", "letterSpacing"] as const) probe.style[p] = s[p];
+      probe.textContent = text;
+      return probe.getBoundingClientRect().width;
+    };
     const ownText = (e: Element) =>
       [...e.childNodes]
         .filter((n) => n.nodeType === Node.TEXT_NODE)
@@ -75,15 +84,15 @@ async function layoutProblems(root: Locator): Promise<LayoutProblem[]> {
       const text = ownText(e);
       if (text.length < 2) continue;
       const s = getComputedStyle(e);
-      canvas.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
       if (s.display === "inline") continue;
       // The room the text needs: all of it on one line, or 8em when it is longer, so that a few words fit a line.
-      const needed = Math.min(canvas.measureText(text).width, 8 * parseFloat(s.fontSize));
+      const needed = Math.min(measure(text, s), 8 * parseFloat(s.fontSize));
       const room = e.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
       if (room + 1 < needed) {
         problems.push({ what: describe(e), problem: `squeezed: ${Math.round(room)}px wide for text that needs ${Math.round(needed)}px` });
       }
     }
+    probe.remove();
     return problems;
   });
 }

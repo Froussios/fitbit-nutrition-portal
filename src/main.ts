@@ -1,3 +1,6 @@
+// Dusk's typefaces (DR-55), served with the app rather than from a font host.
+import "@fontsource-variable/instrument-sans/wght.css";
+import "@fontsource-variable/unbounded/wght.css";
 import "./styles.css";
 import { GoogleAuth, SignInRequiredError, SignInSupersededError } from "./auth/google-auth";
 import { ACTIVITY_READ_SCOPE, getClientId, isClientIdBuiltIn, NUTRITION_READ_SCOPE, NUTRITION_WRITE_SCOPE, SCOPES, setClientId } from "./config";
@@ -18,6 +21,9 @@ import { LoggedFoodsCatalog } from "./food/logged-catalog";
 import { buildNutritionLogPoint, buildPortionPoint, byTime, copyNutritionLogPoint, countedStep, incrementedNutritionLogPoint, stepAfterEdit, NUTRITION_LOG_PARENT, editedNutritionLogPoint, entryDay, findServingUnits, reconcilePending, repeatedNutritionLogPoint, toDiaryEntries, toDiaryEntry, toLoggedFoods, withoutEntries, type DiaryEntry, type DiaryContext, type EntryEdit, type LogDraft } from "./health/mapping";
 import type { DataPoint } from "./health/types";
 import { renderDiaryTable } from "./ui/diary-table";
+import { glyph } from "./ui/glyphs";
+import { renderWeekStrip } from "./ui/week-strip";
+import { dailyTotals, totals } from "./core/dashboard";
 import { dayTotalsHeading, renderDashboard, renderDaySummary } from "./ui/dashboard";
 import { el, errorMessage, replaceChildren } from "./ui/dom";
 import { getEnergyUnit, setEnergyUnit, type EnergyUnit } from "./ui/energy-unit";
@@ -202,8 +208,13 @@ class App {
   /** Counts requests for calories burnt: only the latest one's answer is kept. */
   private burntRequest = 0;
   private readonly dayHeading = el("h2", { "aria-live": "polite" });
-  private readonly previousDayButton = el("button", { type: "button", class: "day-step", "aria-label": "Previous day", title: "Previous day", onclick: () => this.stepDay(-1) }, "←");
-  private readonly nextDayButton = el("button", { type: "button", class: "day-step", "aria-label": "Next day", title: "Next day", onclick: () => this.stepDay(1) }, "→");
+  private readonly previousDayButton = el("button", { type: "button", class: "day-step", "aria-label": "Previous day", title: "Previous day", onclick: () => this.stepDay(-1) }, glyph("chevronLeft"));
+  private readonly nextDayButton = el("button", { type: "button", class: "day-step", "aria-label": "Next day", title: "Next day", onclick: () => this.stepDay(1) }, glyph("chevronRight"));
+  /** The week in the header, a way to choose the day (DR-55), drawn with the dashboard from the figures loaded so far. */
+  private readonly weekStrip = el("div", { class: "week-strip-slot", role: "group", "aria-label": "Days of the week" });
+  /** Energy eaten and calories burnt by day, from every listing this session, for the week in the header. */
+  private readonly stripEaten = new Map<string, number>();
+  private readonly stripBurnt = new Map<string, number>();
   private readonly todayButton = el("button", { type: "button", onclick: () => this.showDay(undefined) }, "Today");
   private readonly dayPicker = createDayPicker(
     () => ({ day: this.day(), today: civilDate(new Date()) }),
@@ -1600,6 +1611,8 @@ class App {
     this.burntDay = undefined;
     this.burntError = "";
     this.burntRequest++;
+    this.stripEaten.clear();
+    this.stripBurnt.clear();
     this.notice = "";
     this.connectError = "";
     this.accountCheck = undefined;
@@ -1642,7 +1655,7 @@ class App {
         el(
           "div",
           { class: "day-bar" },
-          el("div", { class: "day-nav", role: "group", "aria-label": "Day shown" }, this.previousDayButton, this.dayHeading, this.nextDayButton, this.dayPicker.element, this.todayButton),
+          el("div", { class: "day-nav", role: "group", "aria-label": "Day shown" }, this.previousDayButton, this.weekStrip, this.nextDayButton, this.dayHeading, this.dayPicker.element, this.todayButton),
           el("button", { type: "button", class: "day-refresh", "aria-label": "Refresh", title: "Load the day again, in every card", onclick: () => void this.loadDay() }, refreshIcon(), el("span", { class: "day-refresh-label", "aria-hidden": "true" }, "Refresh")),
         ),
       el(
@@ -1825,7 +1838,7 @@ class App {
     } else {
       this.dayHeading.textContent = label;
     }
-    // The same amber as the Log button, which logs on this day too: what is logged and shown is not today's.
+    // The same lilac as the Log button, which logs on this day too: what is logged and shown is not today's (DR-55).
     this.dayHeading.classList.toggle("other-day", day !== today);
     this.nextDayButton.disabled = day >= today;
     this.todayButton.hidden = day >= today;
@@ -1889,6 +1902,11 @@ class App {
       burntStatus: this.burntError,
     };
     this.daySummaryTitle.textContent = dayTotalsHeading(day, today);
+    // The week in the header keeps what each listing said, so that days outside the latest week still show theirs.
+    if (weekEntries) for (const d of dailyTotals(weekEntries, day, 7)) this.stripEaten.set(d.day, d.total.energyKcal);
+    else if (dayEntries) this.stripEaten.set(day, totals(dayEntries).energyKcal);
+    for (const [d, kcal] of options.burnt ?? []) this.stripBurnt.set(d, kcal);
+    replaceChildren(this.weekStrip, renderWeekStrip({ day, today, eaten: this.stripEaten, burnt: this.stripBurnt, onPick: (d) => this.showDay(d) }));
     // The diary says why in full; the card beside the log only that the figures are missing.
     replaceChildren(this.daySummary, renderDaySummary({ ...options, dayStatus: this.listError && !dayEntries ? "The day could not be loaded." : "" }));
     replaceChildren(this.dashboard, renderDashboard(options));

@@ -25,7 +25,8 @@ function render(e: DiaryEntry, options: Partial<DiaryTableOptions> = {}) {
   const onRepeat = vi.fn();
   const table = renderDiaryTable({ entries: [e], pendingIds: new Set(), deleted: [], busy: new Map(), offline: false, onEdit, onDelete: vi.fn(), onUndo: vi.fn(), onRepeat, ...options });
   document.body.replaceChildren(table);
-  const row = table.querySelector("tbody tr")!;
+  // The first entry's row, under its meal's heading (DR-55).
+  const row = table.querySelector("tbody tr:not(.meal-head)")!;
   return { onEdit, onRepeat, row };
 }
 
@@ -35,7 +36,7 @@ describe("diary table double-click", () => {
   it("opens an entry this app logged for editing", () => {
     const e = entry();
     const { onEdit, row } = render(e);
-    dblclick(row.querySelectorAll("td")[1]!);
+    dblclick(row.querySelector("td.food")!);
     expect(onEdit).toHaveBeenCalledWith(e);
   });
 
@@ -55,7 +56,7 @@ describe("diary table double-click", () => {
     ];
     for (const options of cases) {
       const { onEdit, row } = render(e, options);
-      dblclick(row.querySelectorAll("td")[1]!);
+      dblclick(row.querySelector("td.food")!);
       expect(onEdit).not.toHaveBeenCalled();
     }
   });
@@ -64,14 +65,14 @@ describe("diary table double-click", () => {
     const e: DiaryEntry = { ...entry(), ref: { source: "prep", id: "p1" } };
     const { onEdit, row } = render(e);
     expect(row.querySelector("[data-entry-edit]")).toBeNull();
-    dblclick(row.querySelectorAll("td")[1]!);
+    dblclick(row.querySelector("td.food")!);
     expect(onEdit).not.toHaveBeenCalled();
   });
 
   it("does nothing on an entry from another app", () => {
     const e = { ...entry(), own: false };
     const { onEdit, row } = render(e);
-    dblclick(row.querySelectorAll("td")[1]!);
+    dblclick(row.querySelector("td.food")!);
     expect(onEdit).not.toHaveBeenCalled();
   });
 });
@@ -141,7 +142,7 @@ describe("diary table + button", () => {
 });
 
 describe("diary table Amount", () => {
-  const amountCell = (row: Element) => row.querySelectorAll("td")[2]!;
+  const amountCell = (row: Element) => row.querySelectorAll("td")[1]!;
   const savedMeal = () => {
     const id = newEntryId({ source: "meal", id: "m1" });
     const point = buildPortionPoint({ name: "Porridge", profile: { energyKcal: 300, nutrients: { protein: 10 } }, time: new Date("2026-11-07T01:00:00Z") }, id);
@@ -173,7 +174,7 @@ describe("diary table Amount", () => {
   });
 });
 
-describe("diary table meal stats", () => {
+describe("diary table meal headings", () => {
   const meal = (id: string, mealType: DiaryEntry["mealType"], protein: number, carbohydrates: number, fat: number, energyKcal = 300): DiaryEntry => ({
     ...entry(`e-abc-ab12-off-${id}`),
     mealType,
@@ -185,65 +186,76 @@ describe("diary table meal stats", () => {
     document.body.replaceChildren(t);
     return t;
   }
-  const stats = (t: HTMLElement) => [...t.querySelectorAll<HTMLTableRowElement>("tr.meal-stats")];
+  const heads = (t: HTMLElement) => [...t.querySelectorAll<HTMLTableRowElement>("tr.meal-head")];
   const share = (row: Element) => row.querySelector<HTMLElement>(".meal-bar")?.style.width;
-  const named = (row: Element) => row.querySelector(".meal-bar")?.getAttribute("aria-label")?.split(":")[0];
+  const named = (row: Element) => row.querySelector(".meal-name")?.textContent;
 
-  it("closes each meal's entries with a bar under Amount to Fat and the energy after it, without the meal's name", () => {
+  it("heads each meal's entries with its glyph and name, its energy, and a bar under Protein to Fat", () => {
     const t = table([meal("1", "BREAKFAST", 10, 60, 5), meal("2", "LUNCH", 20, 30, 10, 400), meal("3", "BREAKFAST", 5, 10, 2, 100)]);
     const bodies = [...t.querySelectorAll("tbody")];
     expect(bodies).toHaveLength(2);
-    // Breakfast's two entries, then its summary; lunch's one, then its summary.
-    expect([...bodies[0]!.children].map((r) => r.classList.contains("meal-stats"))).toEqual([false, false, true]);
-    expect([...bodies[1]!.children].map((r) => r.classList.contains("meal-stats"))).toEqual([false, true]);
-    const [breakfast] = stats(t);
+    // Breakfast's heading, then its two entries; lunch's heading, then its one.
+    expect([...bodies[0]!.children].map((r) => r.classList.contains("meal-head"))).toEqual([true, false, false]);
+    expect([...bodies[1]!.children].map((r) => r.classList.contains("meal-head"))).toEqual([true, false]);
+    const [breakfast] = heads(t);
     const cells = [...breakfast!.children];
-    // Meal and Food empty, then the bar across Amount, energy, Protein, Carbs and Fat, then the energy in the last column.
-    expect(cells.map((c) => c.getAttribute("colspan"))).toEqual(["2", "5", null]);
-    expect(cells[0]!.textContent).toBe("");
-    expect(breakfast!.textContent).not.toContain("Breakfast");
-    expect(cells[1]!.querySelector(".meal-bar")).not.toBeNull();
-    expect(cells[2]!.querySelector(".meal-sum-energy")!.textContent).toBe("400 kcal");
+    // The name across Food and Amount, as the heading of its rows; the energy under the energy column; the bar under
+    // Protein to Fat; nothing under the buttons.
+    expect(cells.map((c) => c.getAttribute("colspan"))).toEqual(["2", null, "3", null]);
+    expect(cells[0]!.tagName).toBe("TH");
+    expect(cells[0]!.getAttribute("scope")).toBe("rowgroup");
+    expect(cells[0]!.textContent).toBe("Breakfast");
+    expect(cells[0]!.querySelector("svg.meal-glyph-breakfast")).not.toBeNull();
+    expect(cells[1]!.textContent).toBe("400");
+    expect(cells[1]!.getAttribute("title")).toBe("400 kcal");
+    expect(cells[2]!.querySelector(".meal-bar")).not.toBeNull();
     // Nothing printed in the bar: the grams are in the blocks' tooltips.
     expect([...breakfast!.querySelectorAll(".meal-seg")].map((s) => s.textContent)).toEqual(["", "", ""]);
     expect([...breakfast!.querySelectorAll<HTMLElement>(".meal-seg")].map((s) => s.title)).toEqual(["Protein 15 g", "Carbs 70 g", "Fat 7 g"]);
     expect(breakfast!.querySelector(".meal-bar")!.getAttribute("aria-label")).toBe("Breakfast: 400 kcal; protein 15 g, carbs 70 g, fat 7 g");
   });
 
+  it("has no Meal column: the table's columns are the food, its amount, energy, protein, carbs, fat and buttons", () => {
+    const t = table([meal("1", "BREAKFAST", 10, 60, 5)]);
+    expect([...t.querySelectorAll("thead th")].map((th) => th.textContent)).toEqual(["Food", "Amount", "kcal", "Proteing", "Carbsg", "Fatg", "Actions"]);
+    expect(t.querySelector("tbody tr:not(.meal-head)")!.children).toHaveLength(7);
+  });
+
   it("scales each meal's macronutrient bar to the largest meal, which alone fills the width", () => {
     // Breakfast: 10 g protein, 60 g carbs, 5 g fat = 40 + 240 + 45 = 325 kcal. Lunch twice that, dinner a fifth of lunch.
     const t = table([meal("1", "BREAKFAST", 10, 60, 5), meal("2", "LUNCH", 20, 120, 10), meal("3", "DINNER", 8, 20, 2)]);
-    expect(stats(t).map(share)).toEqual(["50%", "100%", "20%"]);
-    const segments = [...stats(t)[0]!.querySelectorAll<HTMLElement>(".meal-seg")];
+    expect(heads(t).map(share)).toEqual(["50%", "100%", "20%"]);
+    const segments = [...heads(t)[0]!.querySelectorAll<HTMLElement>(".meal-seg")];
     expect(segments.map((s) => s.style.flexGrow)).toEqual(["40", "240", "45"]);
   });
 
-  it("leaves deleted entries out of the stats, and a meal with only deleted entries has none", () => {
+  it("leaves deleted entries out of a meal's figures, and a meal with only deleted entries keeps its name with none", () => {
     const deleted = [meal("4", "LUNCH", 100, 100, 100), meal("5", "DINNER", 1, 1, 1)];
     const t = table([meal("1", "BREAKFAST", 10, 60, 5), meal("2", "LUNCH", 20, 120, 10)], deleted);
-    expect(stats(t).map(named)).toEqual(["Breakfast", "Lunch"]);
-    expect(stats(t).map(share)).toEqual(["50%", "100%"]);
+    expect(heads(t).map(named)).toEqual(["Breakfast", "Lunch", "Dinner"]);
+    expect(heads(t).map(share)).toEqual(["50%", "100%", undefined]);
+    expect(heads(t)[2]!.querySelector(".meal-sum-energy")).toBeNull();
     expect(t.querySelectorAll("tbody")).toHaveLength(3);
   });
 
   it("says when a meal recorded no macronutrients, without a bar", () => {
     const t = table([meal("1", "BREAKFAST", 10, 60, 5), { ...meal("2", "MEAL_TYPE_UNSPECIFIED", 0, 0, 0), profile: { energyKcal: 120, nutrients: {} } }]);
-    const none = stats(t)[1]!;
+    const none = heads(t)[1]!;
+    expect(named(none)).toBe("No meal");
+    expect(none.querySelector("svg.meal-glyph-other")).not.toBeNull();
     expect(none.querySelector(".meal-bar")).toBeNull();
-    // The meal's name, hidden but for screen readers: with no bar, nothing else in the row says which meal it sums.
-    expect(none.querySelector(".meal-none")!.textContent).toBe("No meal: No protein, carbs or fat recorded");
-    expect(none.querySelector(".meal-none .visually-hidden")!.textContent).toBe("No meal: ");
-    expect(none.querySelector(".meal-sum-energy")!.textContent).toBe("120 kcal");
-    expect(share(stats(t)[0]!)).toBe("100%");
+    expect(none.querySelector(".meal-none")!.textContent).toBe("No protein, carbs or fat recorded");
+    expect(none.querySelector(".meal-sum-energy")!.textContent).toBe("120");
+    expect(share(heads(t)[0]!)).toBe("100%");
   });
 });
 
-describe("diary table meal stats with meal types the API adds later", () => {
-  it("keeps each unknown meal type's entries together, under one summary", () => {
+describe("diary table meal headings with meal types the API adds later", () => {
+  it("keeps each unknown meal type's entries together, under one heading", () => {
     const at = (id: string, mealType: string, iso: string): DiaryEntry => ({ ...entry(`e-abc-ab12-off-${id}`), mealType: mealType as DiaryEntry["mealType"], start: new Date(iso) });
     const entries = [at("1", "BRUNCH", "2026-11-07T10:00:00Z"), at("2", "SUPPER", "2026-11-07T11:00:00Z"), at("3", "BRUNCH", "2026-11-07T12:00:00Z")];
     const t = renderDiaryTable({ entries, pendingIds: new Set(), deleted: [], busy: new Map(), offline: false, onEdit: vi.fn(), onDelete: vi.fn(), onUndo: vi.fn(), onRepeat: vi.fn() });
     expect(t.querySelectorAll("tbody")).toHaveLength(2);
-    expect([...t.querySelectorAll(".meal-stats .meal-bar")].map((b) => b.getAttribute("aria-label")!.split(":")[0])).toEqual(["Brunch", "Supper"]);
+    expect([...t.querySelectorAll(".meal-head .meal-name")].map((n) => n.textContent)).toEqual(["Brunch", "Supper"]);
   });
 });

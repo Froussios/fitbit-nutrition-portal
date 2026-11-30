@@ -148,6 +148,7 @@ Only the Australian foods have few serving measures until AUSNUT is added.
 ([#38](https://github.com/Froussios/fitbit-nutrition-portal/issues/38)), or the file grows enough to matter.
 
 ### DR-17 An entry has no meal unless the user picks one
+Amended by DR-55: the log form picks the meal with glyphs, "No meal" first and picked; the behaviour is unchanged.
 **Decision.** The form preselects "No meal" and the app then leaves `mealType` out of the entry. Breakfast, lunch,
 dinner and snack stay available. The meal picked stays picked for the next entry, until the user changes it or
 reloads the page, since consecutive entries are usually from the same meal. Everything else empties once an entry is
@@ -305,6 +306,7 @@ model and setting, which is told about the diary. The food search sends what was
 **Reopen if.** The model turns out too unreliable to be worth keeping, or the header runs out of room for settings (DR-21).
 
 ### DR-27 The diary is ordered by meal and has no time column
+Amended by DR-55: the Meal column has gone too; each meal heads its own entries.
 **Decision.** The diary's rows are grouped by meal, in the order of the day (breakfast, lunch, dinner, then snack), and
 by the time eaten within a meal. Entries with no meal come last. The diary does not show the time.
 **Why.** Owner decision (7 November 2026): the time and the meal say the same thing, and conflict when they disagree,
@@ -383,6 +385,7 @@ beyond that.
 **Reopen if.** Ranking takes the user's region into account, so a regional name could map to its local meaning.
 
 ### DR-33 The log button names a day other than today, and an edit can move an entry to another day
+Amended by DR-55: the log button for another day turns lilac, not amber; amber marks today.
 **Decision.** When an entry would go on another day than today (the day shown, or a time typed for another day), the log
 button turns amber and names the day: "Log for yesterday", "Log meal for 16 Nov 2026". Beside it, "Log for today" ("Log
 portion for today", "Log meal for today") logs the entry for today instead, at the same clock time, which can be later
@@ -482,6 +485,7 @@ Each tap is a write and a delete, so the entry's ID changes on every tap.
 **Reopen if.** The step should be chosen (half a portion), the + is wanted on other days, or a minus is wanted too.
 
 ### DR-38 A dashboard charts the viewed day and the 7 days ending on it
+Revised by DR-55: the dashboard charts the week only, the day being in the totals card beside the log; its colours changed, with protein red, carbs green and fat yellow kept.
 **Decision.** Under the diary, a Dashboard card shows the day the diary shows: its energy, protein, carbs and fat, a bar
 splitting its energy by macronutrient (by the Atwater factors, 4 kcal a gram of protein and carbohydrate and 9 of fat,
 each part labelled with its share and its grams in the legend) and a bar splitting its energy by meal. Below, the 7 days
@@ -615,6 +619,7 @@ many servings an entry holds after it was scaled.
 **Reopen if.** The owner wants meal prep shares marked too, or a scaled meal to show its multiple.
 
 ### DR-45 Each part of the page has a colour of its own
+Superseded by DR-55: cards have no colour of their own; colour is kept for data, the accent and the day.
 **Decision.** Each card has a hue (`--tint` in `src/styles.css`). It shows as a stripe along the card's top, in its
 heading, as a faint wash behind it, and in its alternate rows, chips and hovers. Log food is green, Meal prep teal and
 Saved meals violet: the card above the diary takes the hue of the tab shown, and each tab has a dot in its own. The
@@ -654,6 +659,7 @@ The roll-up leaves out time a wearable was not worn; whether a day without one h
 owner wants the time of the last sync shown, a target derived from the calories burnt, or a longer range than 14 days.
 
 ### DR-47 The day's totals sit beside the log, without making the page taller
+Amended by DR-55: the dashboard no longer repeats the day, so the totals card is where its figures are.
 **Decision.** A totals card sits to the right of the log card (38% of the row, at least 270px), headed "Today's totals",
 "Yesterday's totals" or "Totals for Tue 17 Nov" after the day shown. It sums the day up in three lines: the difference
 between the calories burnt and the energy eaten as its strongest figure ("340 kcal deficit", "200 kcal surplus" or
@@ -676,6 +682,7 @@ summary on a phone above the log or hidden, or targets are added (DR-38).
 slim bar, and a signed difference.
 
 ### DR-48 Each meal's summary closes its entries in the diary, with a bar of its macronutrients to scale
+Revised by DR-55: the summary heads its meal's entries, with the meal's glyph and name, and has its energy in the energy column.
 **Decision.** The diary's entries stay grouped by meal type, in the table's meal order, and each meal is now a
 `tbody` of its own, closed by a summary row that reads as a summary of the rows above rather than another row: no meal
 name and nothing under Meal or Food, below the same line as every entry has. Across Amount to Fat it has a slim
@@ -772,6 +779,7 @@ debug log records each question and answer. Not yet tried against the real model
 **Reopen if.** The suggestions are often wrong, or the ingredient searches need them too.
 
 ### DR-53 The day shown is chosen in the page header, which stays in sight
+Amended by DR-55: the week sits between the arrows as a way to pick a day; another day is lilac, and Refresh is its icon alone.
 **Decision.** The day's controls (previous and next day, the calendar, Today) and Refresh are in the page header,
 between the app's name and the account's buttons, instead of the diary card's header. The header sticks to the top of
 the screen, with a shadow once the page has scrolled. Another day than today shows as an amber pill, the colour of the
@@ -794,3 +802,52 @@ structured format where several points are explained.
 **Consequence.** Some detail is gone from the explanations, for example the examples of snack times and the mention of
 the undo button. Each point now reads on its own.
 **Reopen if.** A point needs more than a sentence to be understood: then it belongs in the docs, not the popup.
+
+### DR-55 The Dusk look: colour for data and the day, glyphs in place of labels
+**Decision.** The page takes the Dusk design the owner chose from three proposals. A morning-sky ground in light mode and
+an evening one in dark (`--bg` to `--bg-deep`), cards told apart by space and a soft shadow, Instrument Sans for text and
+Unbounded for the day's balance and the ring's figure, both served with the app (`@fontsource-variable`), not from a font
+host. Colour carries meaning only:
+* Amber is the accent and today's colour: the Log button, a dot beside "Today" in the header, today's column in the
+  week in the header and in the dashboard's charts, the dot under each search source that is on, and the glow behind the
+  totals card's ring. Another day than today is lilac: the day's pill in the header, its column in the week, and its log
+  button, beside an amber "Log for today".
+* Macros keep their meanings, toned to the palette: protein red (meat), carbs green (vegetables), fat yellow (butter).
+  Meals are one lilac, light in the morning and deep at night; Other is sand. Each pair separates by at least ΔE 17
+  under simulated protanopia, deuteranopia and tritanopia (at least 24 for red-green) against the cards in both themes.
+* Cards, tabs and headings have no hue of their own (DR-45 is gone).
+
+Glyphs take the place of labels, each still named for assistive technology and in a tooltip: a meal is a time of day
+(sunrise, sun, moon, an apple for a snack and its snack times, an open circle for no meal or Other); the energy eaten and
+burnt are a fork and a flame; the search sources are a leaf, a pot and a bookmark at the end of the search field; a
+meal prep on hand shows what is left as a level; the tabs are a plus, a pot and a bookmark, named beside the glyph only
+when chosen; and a macronutrient's column heading is its colour. Refresh is its icon alone.
+
+Four changes of layout came with it, each approved by the owner (30 November 2026):
+* **The week in the header** picks the day: seven days between the arrows, each a small column of the energy eaten with a
+  line at the calories burnt, its weekday's initial and its date. It ends on today while the day shown is in the last
+  7 days, so stepping through the week does not move it; further back it ends on the day shown. Its figures are kept
+  from every week listing this session, and a day not loaded yet says so. The arrows, the date, the calendar and Today
+  stay; under 560px for the page the week gives way to them.
+* **The dashboard charts the week only**: the day's energy, protein, carbs and fat tiles and its bars by macronutrient
+  and by meal are gone, as the totals card beside the log has them.
+* **Each meal heads its entries** (revising DR-48): its glyph and name, its energy under the energy column and its bar
+  under Protein to Fat, scaled to the day's largest meal as before. There is no Meal column; while a row is edited, its
+  meal and day sit under the food's name.
+* **The log form's meal is five glyph buttons** (radio buttons), "No meal" first and picked, and the one picked is named
+  beside them. DR-17 is unchanged: the meal picked stays for the next entry.
+
+A diary row's buttons show on the row pointed at or tabbed into, and always on a touch screen; a deleted entry's Undo, a
+row being edited and a row with something under way keep theirs in view.
+**Why.** Owner request (30 November 2026): the UI was ugly, especially in dark mode; it asked for a cleaner, more
+modern and atmospheric design, a visual language rather than text, fewer words, subtler colour coding (the tabs' colours
+were easy to miss yet strong enough to be noise), and a distinct, bold but professional typeface and accent. Of three
+mocked-up directions, the owner chose Dusk, with no user journey or function lost. Where Dusk conflicted with a
+decision, the owner chose: lilac for another day, since the accent is amber; today clearly marked wherever days are
+shown; macros in the colours of their meanings; and the four layout changes above.
+**Consequence.** The page loads two web fonts (about 80 KB for Latin text). Row buttons are less discoverable with a
+mouse until a row is pointed at. The week is drawn three times on a wide screen (header, totals card, dashboard). The
+phone layout checks (`tests/screenshots/`) measure text in a hidden span with the element's own font rather than on a
+canvas, which ignored tabular figures and letter spacing.
+**Reopen if.** The owner misses a label a glyph replaced, the week in the header is not used, or the fonts cost too much
+on a slow connection.
