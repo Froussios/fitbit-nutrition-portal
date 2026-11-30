@@ -422,6 +422,9 @@ summary { cursor: pointer; color: var(--muted); margin-bottom: 8px; }
 .opt mark { background: none; color: inherit; font-weight: 700; }
 .opt-custom { display: block; color: var(--accent); }
 .opt-note { padding: 8px 12px; color: var(--muted); font-size: 0.85rem; }
+.combo-suggestion { margin: 4px 0 0; font-size: 0.85rem; color: var(--muted); }
+.combo-suggestion[hidden] { display: none; }
+.combo-suggestion button.link { padding: 0; font: inherit; }
 .opt-note.attribution { padding-top: 4px; font-size: 0.75rem; }
 .opt-note.attribution a { color: var(--muted); }
 .visually-hidden {

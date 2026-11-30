@@ -1,4 +1,5 @@
 import { AMOUNT_INSTRUCTIONS, amountPrompt, amountSchema, checkAnswer } from "../core/amount-answer";
+import { checkSpelling, SPELLING_INSTRUCTIONS, SPELLING_SCHEMA, spellingPrompt } from "../core/spelling-answer";
 import type { Measurable } from "../core/units";
 import { describeError, logger } from "../debug/log";
 
@@ -51,7 +52,13 @@ export interface AmountInterpreter {
   interpret(text: string, food: Measurable, signal: AbortSignal): Promise<Interpretation | "refused" | "no-answer">;
 }
 
-export interface AmountAi extends AmountInterpreter {
+export interface Speller {
+  isOn(): boolean;
+  /** A correction of the spelling to suggest, or undefined when there is none, or the model failed or was cancelled. Never rejects. */
+  spell(text: string, signal: AbortSignal): Promise<string | undefined>;
+}
+
+export interface AmountAi extends AmountInterpreter, Speller {
   /** Finds out what this browser can do. */
   start(): Promise<void>;
   getState(): AiState;
@@ -81,6 +88,8 @@ function until<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
 export function createAmountAi(api: LanguageModelApi | undefined, storage: Pick<Storage, "getItem" | "setItem"> | undefined): AmountAi {
   let state: AiState = { kind: api ? "off" : "unsupported" };
   let session: Promise<ModelSession> | undefined;
+  /** Spelling has its own instructions, so its own session. Only opened once the model is ready. */
+  let spelling: Promise<ModelSession> | undefined;
   /** Ends a download or start-up that the user has since turned off. */
   let starting: AbortController | undefined;
   const listeners: (() => void)[] = [];
@@ -161,12 +170,14 @@ export function createAmountAi(api: LanguageModelApi | undefined, storage: Pick<
       store(false);
       starting?.abort();
       starting = undefined;
-      const closing = session;
+      for (const closing of [session, spelling]) {
+        closing?.then(
+          (s) => s.destroy(),
+          () => {},
+        );
+      }
       session = undefined;
-      closing?.then(
-        (s) => s.destroy(),
-        () => {},
-      );
+      spelling = undefined;
       setState({ kind: "off" });
     },
     onChange(listener) {
@@ -189,6 +200,30 @@ export function createAmountAi(api: LanguageModelApi | undefined, storage: Pick<
       } catch (error) {
         if (!signal.aborted) log.warn("The on-device model gave no usable answer", { text, error: describeError(error) });
         return "no-answer";
+      } finally {
+        reading?.destroy();
+      }
+    },
+    async spell(text, signal) {
+      if (state.kind !== "ready" || signal.aborted) return undefined;
+      const limited = AbortSignal.any([signal, AbortSignal.timeout(ANSWER_TIMEOUT_MS)]);
+      let reading: ModelSession | undefined;
+      try {
+        if (!spelling) {
+          const opening = (spelling = api!.create({ ...ENGLISH, initialPrompts: SPELLING_INSTRUCTIONS }));
+          opening.catch(() => {
+            if (spelling === opening) spelling = undefined;
+          });
+        }
+        // Each search is asked afresh, with no memory of the last one.
+        reading = await (await until(spelling, limited)).clone({ signal: limited });
+        const reply = await reading.prompt(spellingPrompt(text), { responseConstraint: SPELLING_SCHEMA, signal: limited });
+        const suggestion = checkSpelling(text, JSON.parse(reply));
+        log.info("On-device model checked spelling", { text, reply, suggestion });
+        return suggestion;
+      } catch (error) {
+        if (!signal.aborted) log.warn("The on-device model could not check spelling", { text, error: describeError(error) });
+        return undefined;
       } finally {
         reading?.destroy();
       }

@@ -1,3 +1,4 @@
+import type { Speller } from "../ai/amount-ai";
 import { countryName, flagEmoji, foodCountries, shownCountry, userCountry } from "../core/countries";
 import { foodLabel, isGenericSource, SOURCE_TAGS } from "../core/food";
 import type { FoodSummary } from "../core/food-summary";
@@ -24,6 +25,8 @@ export interface FoodComboboxOptions {
   readonly extras?: (query: string) => readonly ComboExtra[];
   /** Whether to search the food catalogue and offer a custom food. Always, unless this says otherwise. */
   readonly searchFoods?: () => boolean;
+  /** Suggests a spelling once the user stops typing (DR-52). Only offered, because a misspelling may be meant. */
+  readonly speller?: Speller;
 }
 
 /** A row that is not a food search hit, such as a meal prep. */
@@ -55,6 +58,8 @@ export interface FoodCombobox {
 
 /** Shows a "Searching…" hint only when a search takes longer than this. */
 const SLOW_MS = 300;
+/** The spelling is checked when typing pauses this long, so the model is not asked about every keystroke. */
+const SPELL_PAUSE_MS = 500;
 
 /** The label written into the field for a hit, e.g. "Weet-Bix (Sanitarium)". */
 export function hitLabel(hit: FoodSearchHit): string {
@@ -119,7 +124,9 @@ export function createFoodCombobox(catalog: FoodCatalog, opts: FoodComboboxOptio
   });
   const list = el("ul", { id: listId, role: "listbox", class: "combo-list", hidden: true, "aria-label": "Matching foods" });
   const live = el("p", { class: "visually-hidden", "aria-live": "polite" });
-  const element = el("div", { class: "combo" }, input, list, live);
+  const suggestion = el("p", { class: "combo-suggestion", role: "status", hidden: true });
+  // Under the field, so the list opens below it.
+  const element = el("div", { class: "combo" }, input, suggestion, list, live);
 
   let state: ComboState = INITIAL;
   let hits: readonly FoodSearchHit[] = [];
@@ -132,6 +139,44 @@ export function createFoodCombobox(catalog: FoodCatalog, opts: FoodComboboxOptio
   let composing = false;
 
   const optionId = (row: number) => `${opts.id}-opt-${row}`;
+
+  let spellTimer: ReturnType<typeof setTimeout> | undefined;
+  let spelling: AbortController | undefined;
+
+  const hideSuggestion = () => {
+    clearTimeout(spellTimer);
+    spelling?.abort();
+    spelling = undefined;
+    suggestion.hidden = true;
+    replaceChildren(suggestion);
+  };
+
+  /** Searches for `text` as if the user had typed it. */
+  const useSpelling = (text: string) => {
+    input.value = text;
+    input.focus();
+    input.dispatchEvent(new Event("input"));
+  };
+
+  const checkSpelling = (text: string) => {
+    hideSuggestion();
+    const { speller } = opts;
+    if (!speller?.isOn() || !foods() || !searchable(text) || !/\p{L}/u.test(text)) return;
+    spellTimer = setTimeout(() => {
+      const mine = (spelling = new AbortController());
+      void speller.spell(text, mine.signal).then((fixed) => {
+        if (mine !== spelling || !fixed) return; // The user has moved on, or it is spelt right.
+        spelling = undefined;
+        replaceChildren(
+          suggestion,
+          "Did you mean ",
+          el("button", { type: "button", class: "link", onmousedown: (ev: Event) => ev.preventDefault(), onclick: () => useSpelling(fixed) }, fixed),
+          "?",
+        );
+        suggestion.hidden = false;
+      });
+    }, SPELL_PAUSE_MS);
+  };
 
   const render = () => {
     // Assign only on change, so the caret stays where the user is typing.
@@ -243,16 +288,19 @@ export function createFoodCombobox(catalog: FoodCatalog, opts: FoodComboboxOptio
     if (row < extras.length) {
       const extra = extras[row]!;
       hasChoice = true;
+      hideSuggestion();
       dispatch({ type: "chosen", text: extra.name });
       extra.choose();
     } else if (row < extras.length + hits.length) {
       const hit = hits[row - extras.length]!;
       hasChoice = true;
+      hideSuggestion();
       dispatch({ type: "chosen", text: hitLabel(hit) });
       opts.onChoose(hit);
     } else if (foods()) {
       const query = state.query.trim();
       hasChoice = true;
+      hideSuggestion();
       dispatch({ type: "chosen", text: state.query });
       opts.onCustom(query);
     }
@@ -272,6 +320,7 @@ export function createFoodCombobox(catalog: FoodCatalog, opts: FoodComboboxOptio
     const text = input.value;
     state = reduce(state, { type: "input", text });
     search(text);
+    checkSpelling(text);
   });
   input.addEventListener("focus", () => dispatch({ type: "focus" }));
   input.addEventListener("blur", () => dispatch({ type: "close" }));
@@ -305,6 +354,7 @@ export function createFoodCombobox(catalog: FoodCatalog, opts: FoodComboboxOptio
           hasChoice = false;
           opts.onEdit();
         }
+        hideSuggestion();
         dispatch({ type: "escape" });
         if (!state.open && !state.query) search("");
         break;
@@ -328,18 +378,21 @@ export function createFoodCombobox(catalog: FoodCatalog, opts: FoodComboboxOptio
     reset() {
       hasChoice = false;
       input.value = "";
+      hideSuggestion();
       state = reduce(state, { type: "input", text: "" });
       search("");
       dispatch({ type: "close" });
     },
     showChoice(text) {
       hasChoice = true;
+      hideSuggestion();
       dispatch({ type: "chosen", text });
     },
     refresh() {
       if (!hasChoice) search(state.query);
     },
     dispose() {
+      hideSuggestion();
       unfollow?.();
     },
   };

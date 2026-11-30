@@ -14,6 +14,7 @@ function fakeAi(start: AiState) {
     onChange: (l) => void listeners.push(l),
     isOn: () => state.kind === "ready",
     interpret: async () => "no-answer",
+    spell: async () => undefined,
   };
   return { ai, set: (next: AiState) => ((state = next), listeners.forEach((l) => l())) };
 }

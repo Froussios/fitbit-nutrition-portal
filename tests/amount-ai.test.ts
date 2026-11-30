@@ -230,3 +230,28 @@ describe("reading an amount", () => {
     }
   });
 });
+
+describe("checking spelling", () => {
+  it("suggests a checked correction, from its own session, and asks nothing while off", async () => {
+    const { api, prompt, create } = fakeApi("available", '{"corrected":"cappuccino"}');
+    const ai = createAmountAi(api, fakeStorage({ "foodDiary.aiInput": "on" }));
+    expect(await ai.spell("cappucino", signal())).toBeUndefined(); // Not started yet.
+    await ai.start();
+    expect(await ai.spell("cappucino", signal())).toBe("cappuccino");
+    expect(prompt).toHaveBeenCalledWith('"cappucino"', expect.anything());
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(await ai.spell("cappucino", signal())).toBe("cappuccino");
+    expect(create).toHaveBeenCalledTimes(1); // The session is kept.
+  });
+
+  it("suggests nothing when the model fails or answers badly", async () => {
+    const failing = fakeApi("available", () => Promise.reject(new Error("boom")));
+    const ai = createAmountAi(failing.api, fakeStorage({ "foodDiary.aiInput": "on" }));
+    await ai.start();
+    expect(await ai.spell("cappucino", signal())).toBeUndefined();
+
+    const far = createAmountAi(fakeApi("available", '{"corrected":"flat white"}').api, fakeStorage({ "foodDiary.aiInput": "on" }));
+    await far.start();
+    expect(await far.spell("cappucino", signal())).toBeUndefined();
+  });
+});

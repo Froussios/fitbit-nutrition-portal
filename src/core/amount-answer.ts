@@ -74,7 +74,7 @@ const refuse = (reason: string): AnswerCheck => ({ ok: false, reason });
 const clean = (text: string) => text.trim().toLowerCase().replace(/\s+/g, " ");
 
 /** Edits to turn one word into the other, where swapping two neighbours counts as one. */
-function editDistance(a: string, b: string): number {
+export function editDistance(a: string, b: string): number {
   const rows = Array.from({ length: a.length + 1 }, (_, i) => [i, ...new Array<number>(b.length).fill(0)]);
   for (let j = 1; j <= b.length; j++) rows[0]![j] = j;
   for (let i = 1; i <= a.length; i++) {
