@@ -120,6 +120,8 @@ Mouse hover highlights a row but does not write into the field; a click or tap c
   Facts lists no country, which doesn't mean the product isn't sold here (section 5). Flags are emoji, which Windows
   draws as two letters (`AU`). Right: energy per serving when the product has a serving size, e.g. `107 kcal / 2 biscuits (30 g)`.
   A serving that Open Food Facts writes as only a weight or volume shows as one: `4 kcal / serving (354.9mL)` (DR-31).
+* **Width:** the name keeps at least 14rem, or half the list when the list is narrower, as on a phone. The energy
+  and serving take what they need from the rest, and a long serving label wraps there instead.
 * **Energy check (DR-42):** an Open Food Facts product whose energy disagrees with its own fat, carbohydrate and
   protein ends line 2 with **⚠ Energy doesn't add up**. The tooltip gives the energy the macros imply ("Its fat, carbs
   and protein add up to 352 kcal / 100 g, not 46"). Section 5.3 has the rule. Generic foods are not checked.
