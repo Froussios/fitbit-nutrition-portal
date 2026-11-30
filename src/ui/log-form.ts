@@ -230,6 +230,12 @@ export function createLogForm(
   const mealChoices = MEAL_TYPES;
   /** The meal chosen before the click being handled: a click fires before the radio's change. */
   let mealBefore = "";
+  /** The radio Space last unpicked: a browser may still click it on the key's release, which must not pick it. */
+  let spaceUnpicked: HTMLInputElement | undefined;
+  const unpick = (radio: HTMLInputElement) => {
+    radio.checked = false;
+    showMeal();
+  };
   const mealRadios = mealChoices.map(({ value }) =>
     el("input", {
       type: "radio",
@@ -238,18 +244,22 @@ export function createLogForm(
       value,
       onclick: (e: Event) => {
         const radio = e.currentTarget as HTMLInputElement;
-        if (radio.value !== mealBefore) return;
-        radio.checked = false;
-        showMeal();
+        if (radio === spaceUnpicked || radio.value === mealBefore) unpick(radio);
       },
-      // Chromium fires no click for Space on a picked radio, so Space unpicks it here, and nothing else acts on it.
+      // Chromium fires no click for Space on a picked radio, so Space unpicks it here. Held down, its repeats do nothing.
       onkeydown: (e: Event) => {
         const radio = e.currentTarget as HTMLInputElement;
-        if ((e as KeyboardEvent).key !== " " || !radio.checked) return;
+        const key = e as KeyboardEvent;
+        if (key.key === " " && key.repeat && radio === spaceUnpicked) return e.preventDefault();
+        spaceUnpicked = undefined;
+        if (key.key !== " " || !radio.checked) return;
         e.preventDefault();
-        radio.checked = false;
-        showMeal();
+        spaceUnpicked = radio;
+        unpick(radio);
       },
+      // The next key or pointer press is not the one that unpicked it. (A timer is no good: Chromium runs input first.)
+      onpointerdown: () => (spaceUnpicked = undefined),
+      onblur: () => (spaceUnpicked = undefined),
       onchange: () => showMeal(),
     }),
   );

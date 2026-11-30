@@ -332,6 +332,21 @@ describe("log form", () => {
     expect(space.defaultPrevented).toBe(true);
     expect(mealPicked($)).toBe("");
     expect($(".meal-chosen").textContent).toBe("");
+    // Held down, its repeats don't pick it again, nor does a click a browser may send on release.
+    const repeat = new KeyboardEvent("keydown", { key: " ", repeat: true, cancelable: true });
+    $<HTMLInputElement>("#meal-breakfast").dispatchEvent(repeat);
+    expect(repeat.defaultPrevented).toBe(true);
+    $<HTMLInputElement>("#meal-breakfast").click();
+    expect(mealPicked($)).toBe("");
+    // The next press picks it: a key's, or a pointer's.
+    $<HTMLInputElement>("#meal-breakfast").dispatchEvent(new KeyboardEvent("keydown", { key: " " }));
+    $<HTMLInputElement>("#meal-breakfast").click();
+    expect(mealPicked($)).toBe("BREAKFAST");
+    $<HTMLInputElement>("#meal-breakfast").dispatchEvent(new KeyboardEvent("keydown", { key: " ", cancelable: true }));
+    expect(mealPicked($)).toBe("");
+    $<HTMLInputElement>("#meal-breakfast").dispatchEvent(new Event("pointerdown"));
+    $<HTMLInputElement>("#meal-breakfast").click();
+    expect(mealPicked($)).toBe("BREAKFAST");
   });
 
   it("leaves the time with one Tab either way, rather than one per part of the date", () => {

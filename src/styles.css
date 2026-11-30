@@ -210,7 +210,6 @@ tr.editing .amount-note { margin: 4px 0 0; min-width: 11em; white-space: normal;
 .meal-choice:has(input:checked) .meal-glyph-lunch { color: color-mix(in srgb, var(--meal-lunch), var(--text) var(--glyph-ink)); }
 .meal-choice:has(input:checked) .meal-glyph-dinner { color: color-mix(in srgb, var(--meal-dinner), var(--text) var(--glyph-ink)); }
 .meal-choice:has(input:checked) .meal-glyph-snacks { color: color-mix(in srgb, var(--meal-snacks), var(--text) var(--glyph-ink)); }
-.meal-choice:has(input:checked) .meal-glyph-other { color: var(--text); }
 .meal-choice:has(input:focus-visible) { outline: 2px solid var(--accent-fg); outline-offset: 1px; }
 .meal-chosen { min-width: 4.5em; padding: 0 8px 0 6px; color: var(--muted); font-size: 0.85rem; white-space: nowrap; }
 .row[hidden] { display: none; }

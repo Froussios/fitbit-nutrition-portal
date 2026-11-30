@@ -860,6 +860,7 @@ Clicking the meal picked, or pressing Space on it, unpicks it, which leaves the 
 named beside the glyphs while none is picked. With none picked, Tab stops on the first glyph. The diary, the chat and
 the row editor still say "No meal" for an entry without one.
 **Why.** Owner request (30 November 2026): the "No meal" option was redundant, since selecting nothing covers it.
-**Consequence.** Radio buttons can't be unpicked natively, so the form does it itself; Chromium fires no click for
-Space on a picked radio, so Space is handled on its own.
+**Consequence.** Radio buttons can't be unpicked natively, so the form does it itself. Chromium fires no click for
+Space on a picked radio, so Space unpicks it on the key going down; a click a browser may still send on release, and the
+key's repeats while held, leave it unpicked. Only Chromium was tried; Firefox and Safari were not.
 **Reopen if.** Unpicking a meal is hard to discover, or the owner wants a meal always picked.
