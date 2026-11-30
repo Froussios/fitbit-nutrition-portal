@@ -2,6 +2,7 @@ import { tooManyIngredients, type SavedMeal } from "../core/meal";
 import { MAX_NAME, batchProfile, type PrepIngredient } from "../core/prep";
 import type { FoodCatalog } from "../food/catalog";
 import { el, errorMessage } from "./dom";
+import { infoTip } from "./info-tip";
 import { field } from "./form-fields";
 import { summary } from "./format";
 import { createIngredientAdder } from "./ingredient-adder";
@@ -54,6 +55,7 @@ const WORDS = {
     save: "Save prep",
     editing: "Changes apply to portions eaten from now on.",
     total: "Whole batch",
+    about: "About this prep",
     hint: "Add what goes in, as it goes in. This is kept on this device until you save it. Nothing is logged until you eat some.",
   },
   meal: {
@@ -62,6 +64,7 @@ const WORDS = {
     save: "Save meal",
     editing: "Changes apply to meals logged from now on.",
     total: "Whole meal",
+    about: "About this meal",
     hint: "Kept on this device until you save it. Entries already in the diary keep their values.",
   },
 } as const;
@@ -133,6 +136,9 @@ export function createPrepBuilder(opts: PrepBuilderOptions): PrepBuilder {
   const save = el("button", { type: "button", class: "primary" }, words.save);
   const cancel = el("button", { type: "button" }, "Cancel");
   const status = el("p", { class: "status", role: "status" });
+  // What the builder is for, and, when editing, what a change does: behind (i), not always on show (DR-51).
+  const about = infoTip(words.about, words.hint);
+  const aboutNote = about.querySelector<HTMLElement>(".info-note")!;
 
   function setStatus(text: string, error = false) {
     status.textContent = text;
@@ -216,14 +222,13 @@ export function createPrepBuilder(opts: PrepBuilderOptions): PrepBuilder {
   const element = el(
     "div",
     { class: "prep-builder", hidden: true },
-    heading,
+    el("div", { class: "builder-head" }, heading, about),
     field("Name", name),
     el("p", { class: "ingredients-head" }, "Ingredients"),
     ingredients.element,
     total,
     el("div", { class: "actions" }, save, cancel),
     status,
-    el("p", { class: "hint" }, words.hint),
   );
 
   function close() {
@@ -252,8 +257,8 @@ export function createPrepBuilder(opts: PrepBuilderOptions): PrepBuilder {
       heading.textContent = recipe ? `Edit ${recipe.name}` : words.new;
       name.value = start.name;
       ingredients.set(start.ingredients);
-      const restored = draft ? "Restored your unsaved changes. " : "";
-      setStatus(`${restored}${recipe ? words.editing : ""}`.trim());
+      aboutNote.textContent = recipe ? `${words.editing} ${words.hint}` : words.hint;
+      setStatus(draft ? "Restored your unsaved changes." : "");
       showTotal();
       name.focus();
     },

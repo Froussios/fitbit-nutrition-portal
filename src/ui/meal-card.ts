@@ -2,6 +2,7 @@ import { byName, type SavedMeal } from "../core/meal";
 import { batchProfile, type PrepIngredient } from "../core/prep";
 import { describeAmount } from "../core/units";
 import { el, replaceChildren } from "./dom";
+import { infoTip } from "./info-tip";
 import { energyLabel, fmtEnergy } from "./format";
 
 export interface MealCardState {
@@ -40,7 +41,12 @@ export function createMealCard(actions: MealCardActions, builder: HTMLElement) {
   const element = el(
     "div",
     { class: "meal-card" },
-    el("div", { class: "prep-card-head" }, el("p", { class: "hint" }, "Meals you eat often, saved as their ingredients. Each one you log is one diary entry under the meal's name."), newButton),
+    el(
+      "div",
+      { class: "prep-card-head" },
+      infoTip("About saved meals", "Meals you eat often, saved as their ingredients. Each one you log is one diary entry under the meal's name."),
+      newButton,
+    ),
     status,
     builder,
     list,

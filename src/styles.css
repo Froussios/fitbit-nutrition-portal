@@ -222,6 +222,20 @@ button.icon:focus-visible { outline-offset: -2px; }
 button.icon:not(:disabled):hover { color: var(--danger); }
 button.icon.undo:not(:disabled):hover, button.icon.edit:not(:disabled):hover, button.icon.repeat:not(:disabled):hover, button.icon.ask:not(:disabled):hover { color: var(--accent); }
 button.not-owned:not(:disabled):hover { color: var(--text); }
+/*
+ * (i) beside a heading or a button opens an explanation (DR-51). Smaller than a row's icons, since it sits in a line
+ * of text; its tap area reaches past it, without moving what is around it.
+ */
+button.icon.info { display: inline-flex; vertical-align: middle; width: 1.75rem; height: 1.75rem; padding: 0; margin: -0.25rem 0; font-size: 1rem; }
+button.icon.info:not(:disabled):hover { color: var(--accent); }
+button.icon.info svg { display: block; width: 1em; height: 1em; }
+/* The same size and weight wherever it opens from, such as a small label or a heading. */
+.info-note { font-size: 1rem; font-weight: normal; }
+.card-title { display: flex; align-items: center; gap: 2px; margin-bottom: 12px; }
+.card-title h2 { margin: 0; color: color-mix(in srgb, var(--tint) 70%, var(--text)); }
+.card-head-end { display: flex; align-items: center; gap: 4px; }
+.builder-head { display: flex; align-items: center; gap: 2px; margin: 0 0 8px; }
+.builder-head h3 { margin: 0; }
 .not-owned svg, button.edit svg, button.repeat svg, button.ask svg { display: block; width: 1em; height: 1em; }
 /*
  * Room for three icons on every row (Log again, Edit, Delete), with Delete on the right: Undo and the lock take its
@@ -231,7 +245,7 @@ button.not-owned:not(:disabled):hover { color: var(--text); }
 /* The + button says what it adds ("+250 ml"), so it is as wide as its text, on today's rows only. */
 button.icon.increment { width: auto; min-width: 2.75rem; padding: 0 6px; font-size: 0.85rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
 button.icon.increment:not(:disabled):hover { color: var(--accent); }
-.not-owned-note {
+.not-owned-note, .info-note {
   max-width: min(22em, calc(100vw - 32px));
   padding: 10px 14px;
   border: 1px solid var(--border);
@@ -463,8 +477,7 @@ button.on-hand-item { display: flex; align-items: baseline; gap: 8px; padding: 4
 .prep-age { color: var(--muted); font-size: 0.85rem; }
 
 /* The Meal prep tab: one line per batch. */
-.prep-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.prep-card-head .hint { margin: 0; }
+.prep-card-head { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
 .prep-card .prep-list { display: grid; margin-top: 12px; }
 .prep { border-top: 1px solid var(--border); padding: 8px 0; }
 .prep:first-child { border-top: none; }
@@ -518,7 +531,6 @@ button.on-hand-item { display: flex; align-items: baseline; gap: 8px; padding: 4
 }
 .meal-fields { margin-bottom: 12px; }
 .meal-fields[hidden] { display: none; }
-.meal-fields .hint { margin-top: 0; }
 .adjusted { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 0 0 8px; font-size: 0.9rem; color: var(--muted); }
 .adjusted[hidden] { display: none; }
 

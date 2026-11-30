@@ -392,6 +392,9 @@ describe("log form, saved meals", () => {
     expect($("[type=submit]").textContent).toBe("Log meal");
     expect($(".preview").textContent).toContain("350 kcal");
     expect($(".adjusted").hidden).toBe(true);
+    // Which changes stay with this entry is behind (i), not always on show.
+    expect(form.element.querySelector(".meal-fields .hint")).toBeNull();
+    expect($(".meal-fields .ingredients-head .info-note").textContent).toBe("Changes here are for this entry only. To change the saved meal, edit it in Saved meals.");
 
     const [rice] = amounts(form.element);
     typeInto(rice!, "100");
@@ -618,6 +621,18 @@ describe("saved meal builder", () => {
     await save();
     expect(onSave).toHaveBeenCalledWith({ name: "Big lunch", ingredients: [expect.objectContaining({ label: "Rice", quantity: 75 }), expect.objectContaining({ label: "Chicken", quantity: 50, profile: { energyKcal: 100, nutrients: { protein: 10 } } })] });
     expect(MEALS[0]!.ingredients.map((i) => i.quantity)).toEqual([150, 100]);
+  });
+
+  it("explains itself behind (i), saying when editing that a change applies to meals logged from now on", () => {
+    const { builder, root } = build();
+    const about = () => root.querySelector(".builder-head .info-note")!.textContent;
+    builder.open();
+    expect(root.querySelector(".hint")).toBeNull();
+    expect(about()).toBe("Kept on this device until you save it. Entries already in the diary keep their values.");
+    builder.close();
+    builder.open({ ...MEALS[0]!, updatedAt: 1 });
+    expect(about()).toMatch(/^Changes apply to meals logged from now on\. Kept on this device/);
+    expect(root.querySelector(".status")!.textContent).toBe("");
   });
 
   it("opens a saved meal with a row per ingredient, which scales its saved nutrients to another amount or unit", async () => {
