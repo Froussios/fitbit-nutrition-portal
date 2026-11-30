@@ -148,8 +148,8 @@ Only the Australian foods have few serving measures until AUSNUT is added.
 ([#38](https://github.com/Froussios/fitbit-nutrition-portal/issues/38)), or the file grows enough to matter.
 
 ### DR-17 An entry has no meal unless the user picks one
-Amended by DR-55: the log form picks the meal with glyphs, "No meal" first and picked; the behaviour is unchanged.
-**Decision.** The form preselects "No meal" and the app then leaves `mealType` out of the entry. Breakfast, lunch,
+Amended by DR-55: the log form picks the meal with glyphs. Amended by DR-56: no meal is nothing picked, not a choice of its own.
+**Decision.** The form starts with no meal picked, and the app then leaves `mealType` out of the entry. Breakfast, lunch,
 dinner and snack stay available. The meal picked stays picked for the next entry, until the user changes it or
 reloads the page, since consecutive entries are usually from the same meal. Everything else empties once an entry is
 logged: the food, amount and custom food (but for its energy unit, which stays too), the portion and prep, or the
@@ -836,8 +836,8 @@ Four changes of layout came with it, each approved by the owner (30 November 202
 * **Each meal heads its entries** (revising DR-48): its glyph and name, its energy under the energy column and its bar
   under Protein to Fat, scaled to the day's largest meal as before. There is no Meal column; while a row is edited, its
   meal and day sit under the food's name.
-* **The log form's meal is five glyph buttons** (radio buttons), "No meal" first and picked, and the one picked is named
-  beside them. DR-17 is unchanged: the meal picked stays for the next entry.
+* **The log form's meal is glyph buttons** (radio buttons), and the one picked is named beside them. DR-17 is unchanged:
+  the meal picked stays for the next entry. (Revised by DR-56: no "No meal" button; nothing picked is no meal.)
 
 A diary row's buttons show on the row pointed at or tabbed into, and always on a touch screen; a deleted entry's Undo, a
 row being edited and a row with something under way keep theirs in view.
@@ -853,3 +853,13 @@ phone layout checks (`tests/screenshots/`) measure text in a hidden span with th
 canvas, which ignored tabular figures and letter spacing.
 **Reopen if.** The owner misses a label a glyph replaced, the week in the header is not used, or the fonts cost too much
 on a slow connection.
+
+### DR-56 In the log form, no meal is nothing picked
+**Decision.** The log form's meal picker offers breakfast, lunch, dinner and snack only, with none picked at first.
+Clicking the meal picked, or pressing Space on it, unpicks it, which leaves the entry with no meal (DR-17). Nothing is
+named beside the glyphs while none is picked. With none picked, Tab stops on the first glyph. The diary, the chat and
+the row editor still say "No meal" for an entry without one.
+**Why.** Owner request (30 November 2026): the "No meal" option was redundant, since selecting nothing covers it.
+**Consequence.** Radio buttons can't be unpicked natively, so the form does it itself; Chromium fires no click for
+Space on a picked radio, so Space is handled on its own.
+**Reopen if.** Unpicking a meal is hard to discover, or the owner wants a meal always picked.

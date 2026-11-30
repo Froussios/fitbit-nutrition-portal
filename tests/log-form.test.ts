@@ -72,7 +72,9 @@ function pickMeal($: <T extends HTMLElement>(selector: string) => T, value: stri
   radio.dispatchEvent(new Event("change"));
 }
 /** The meal picked in the log form, "" for no meal. */
-const mealPicked = ($: <T extends HTMLElement>(selector: string) => T) => $<HTMLInputElement>('input[name="log-meal"]:checked').value;
+// Not ":checked": happy-dom can answer that selector from a cache that a click doesn't clear.
+const mealPicked = ($: <T extends HTMLElement>(selector: string) => T) =>
+  [...$("#meal").querySelectorAll<HTMLInputElement>('input[name="log-meal"]')].find((r) => r.checked)?.value ?? "";
 
 describe("log form", () => {
   it("shows only the search until a food is chosen", async () => {
@@ -283,19 +285,17 @@ describe("log form", () => {
     ]);
   });
 
-  it("offers the meal as glyphs, no meal first and picked, each named, and names the one picked beside them", () => {
+  it("offers the meal as glyphs, none picked, each named, and names the one picked beside them", () => {
     const { form, $ } = setUp();
     form.choosePrep(PREPS[0]!);
     const radios = [...form.element.querySelectorAll<HTMLInputElement>('input[name="log-meal"]')];
     expect(radios.map((r) => [r.value, r.closest("label")!.textContent, r.closest("label")!.title])).toEqual([
-      ["", "No meal", "No meal"],
       ["BREAKFAST", "Breakfast", "Breakfast"],
       ["LUNCH", "Lunch", "Lunch"],
       ["DINNER", "Dinner", "Dinner"],
       ["SNACK", "Snack", "Snack"],
     ]);
     expect(radios.map((r) => r.closest("label")!.querySelector("svg")!.getAttribute("class"))).toEqual([
-      "glyph meal-glyph meal-glyph-other",
       "glyph meal-glyph meal-glyph-breakfast",
       "glyph meal-glyph meal-glyph-lunch",
       "glyph meal-glyph meal-glyph-dinner",
@@ -303,9 +303,35 @@ describe("log form", () => {
     ]);
     expect(mealPicked($)).toBe("");
     expect($("#meal legend").textContent).toBe("Meal");
-    expect($(".meal-chosen").textContent).toBe("No meal");
+    expect($(".meal-chosen").textContent).toBe("");
     pickMeal($, "DINNER");
     expect($(".meal-chosen").textContent).toBe("Dinner");
+  });
+
+  it("unpicks the meal picked when it is picked again, for no meal (DR-56)", () => {
+    const { form, $ } = setUp();
+    form.choosePrep(PREPS[0]!);
+    $<HTMLInputElement>("#meal-lunch").click();
+    expect(mealPicked($)).toBe("LUNCH");
+    expect($(".meal-chosen").textContent).toBe("Lunch");
+    $<HTMLInputElement>("#meal-dinner").click();
+    expect(mealPicked($)).toBe("DINNER");
+    $<HTMLInputElement>("#meal-dinner").click();
+    expect(mealPicked($)).toBe("");
+    expect($(".meal-chosen").textContent).toBe("");
+    $<HTMLInputElement>("#meal-dinner").click();
+    expect(mealPicked($)).toBe("DINNER");
+    // Picked with the keyboard, then unpicked by clicking it.
+    pickMeal($, "SNACK");
+    $<HTMLInputElement>("#meal-snack").click();
+    expect(mealPicked($)).toBe("");
+    // Space on the one picked unpicks it too: Chromium fires no click for it.
+    pickMeal($, "BREAKFAST");
+    const space = new KeyboardEvent("keydown", { key: " ", cancelable: true });
+    $<HTMLInputElement>("#meal-breakfast").dispatchEvent(space);
+    expect(space.defaultPrevented).toBe(true);
+    expect(mealPicked($)).toBe("");
+    expect($(".meal-chosen").textContent).toBe("");
   });
 
   it("leaves the time with one Tab either way, rather than one per part of the date", () => {
@@ -320,8 +346,10 @@ describe("log form", () => {
       return document.activeElement;
     };
     expect(tab(false)).toBe($("button[type=submit]"));
-    // Back to the meal: its chosen glyph, as one stop for the group (DR-55).
-    expect(tab(true)).toBe($("#meal-none"));
+    // Back to the meal: with none picked, its first glyph, as one stop for the group (DR-55, DR-56).
+    expect(tab(true)).toBe($("#meal-breakfast"));
+    pickMeal($, "DINNER");
+    expect(tab(true)).toBe($("#meal-dinner"));
     // Disabled and hidden controls are passed over; with nothing after the time, it lets go of focus.
     const eatRest = [...form.element.querySelectorAll("button")].find((b) => b.textContent === "Eat the rest")!;
     $<HTMLButtonElement>("button[type=submit]").disabled = true;
