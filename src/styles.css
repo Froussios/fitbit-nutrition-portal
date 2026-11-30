@@ -127,7 +127,6 @@ html { scroll-padding-top: calc(var(--top-height, 0px) + 8px); }
 .top h1 { grid-area: title; }
 .top .account { grid-area: account; justify-self: end; }
 .day-bar { grid-area: day; justify-self: center; display: flex; align-items: center; gap: 16px; --bar-button: 2.5rem; }
-.day-refresh { grid-area: refresh; }
 .account { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; white-space: nowrap; }
 /* The gear, and the panel of settings it opens (DR-40). */
 .settings { position: relative; }
@@ -255,7 +254,6 @@ button.icon.info svg { display: block; width: 1em; height: 1em; }
 .info-note { font-size: 1rem; font-weight: normal; }
 .card-title { display: flex; align-items: center; gap: 2px; margin-bottom: 12px; }
 .card-title h2 { margin: 0; color: color-mix(in srgb, var(--tint) 70%, var(--text)); }
-.card-head-end { display: flex; align-items: center; gap: 4px; }
 .builder-head { display: flex; align-items: center; gap: 2px; margin: 0 0 8px; }
 .builder-head h3 { margin: 0; }
 .not-owned svg, button.edit svg, button.repeat svg, button.ask svg { display: block; width: 1em; height: 1em; }
@@ -599,6 +597,7 @@ button.day-refresh svg { display: block; width: 1em; height: 1em; }
   .top { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "title refresh account" "day day day"; }
   .day-bar { display: contents; }
   .day-nav { grid-area: day; justify-self: start; }
+  .day-refresh { grid-area: refresh; }
 }
 /* The calendar opens the browser's date picker from a field kept out of sight under it. */
 .day-pick-wrap { position: relative; display: inline-flex; }
@@ -787,7 +786,8 @@ body.chat-open main { margin-right: calc(var(--chat-width) + 16px); }
   top: 0;
   right: 0;
   bottom: 0;
-  z-index: 10;
+  /* Above the sticky header (15), which it covers when it is drawn over the page on a narrow screen. */
+  z-index: 20;
   width: var(--chat-width);
   display: flex;
   flex-direction: column;
