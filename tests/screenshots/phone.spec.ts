@@ -48,7 +48,8 @@ async function layoutProblems(root: Locator): Promise<LayoutProblem[]> {
     const visible = (e: Element) => {
       const s = getComputedStyle(e);
       const r = e.getBoundingClientRect();
-      return s.visibility !== "hidden" && s.display !== "none" && r.width > 0 && r.height > 0 && !e.closest(".visually-hidden");
+      // Either side may be 0: a name squeezed to no width at all, its letters stacked one a line, is the worst case.
+      return s.visibility !== "hidden" && s.display !== "none" && (r.width > 0 || r.height > 0) && !e.closest(".visually-hidden");
     };
     const inScroller = (e: Element) => {
       for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) {
@@ -158,7 +159,17 @@ test("logging a food", async ({ page }) => {
   await expect(page.locator(".log-area")).toHaveScreenshot("log-food.png");
 });
 
-test("an explanation opens from its (i) button", async ({ page }) => {
+test("searching for a food", async ({ page }) => {
+  // Generic foods whose serving labels are long: the name keeps its room, and the serving wraps beside it.
+  await page.locator("#food").fill("turkey drumstick");
+  const list = page.getByRole("listbox", { name: "Matching foods" });
+  await expect(list.locator(".opt").filter({ hasText: "1 small drumstick" }).first()).toBeVisible();
+  expect(await layoutProblems(list)).toEqual([]);
+  // The list hangs below the form, over the diary: the screen as a whole shows it.
+  await expect(page).toHaveScreenshot("search-food.png");
+});
+
+test("an explanation opens from its (i) button",async ({ page }) => {
   await page.getByRole("button", { name: "About the dashboard" }).click();
   const note = page.locator(".info-note:popover-open");
   await expect(note).toBeVisible();

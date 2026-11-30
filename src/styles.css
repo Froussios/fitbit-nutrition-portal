@@ -461,9 +461,14 @@ summary { cursor: pointer; color: var(--muted); margin-bottom: 8px; }
   border-radius: var(--radius);
   box-shadow: 0 6px 20px rgb(0 0 0 / 0.15);
 }
+/*
+ * The name keeps at least 14rem (half of a narrow list): the energy and serving column takes what it needs from the
+ * rest, and a long serving label ("1 small drumstick (from hen, …)") wraps there instead of squeezing the name to a
+ * letter a line on a phone.
+ */
 .opt {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(min(14rem, 50%), 1fr) auto;
   gap: 0 12px;
   align-items: baseline;
   min-height: 44px;
@@ -481,7 +486,7 @@ summary { cursor: pointer; color: var(--muted); margin-bottom: 8px; }
 .opt-country { margin-left: 6px; font-size: 0.7rem; opacity: 0.75; white-space: nowrap; }
 .opt-warning { display: inline-block; margin-left: 8px; padding: 0 5px; border: 1px solid var(--notice-border); border-radius: 3px; background: var(--notice-bg); color: var(--text); font-size: 0.7rem; white-space: nowrap; }
 .opt-flag { font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; font-size: 0.95rem; vertical-align: -1px; }
-.opt-serving { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.opt-serving { text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .opt mark { background: none; color: inherit; font-weight: 700; }
 .opt-custom { display: block; color: var(--accent-fg); }
 .opt-note { padding: 8px 12px; color: var(--muted); font-size: 0.85rem; }
