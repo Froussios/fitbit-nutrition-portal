@@ -207,7 +207,7 @@ export function createLogForm(
       "div",
       { class: "ingredients-head" },
       "Ingredients, for this entry",
-      infoTip("About these ingredients", "Changes here are for this entry only. To change the saved meal, edit it in Saved meals."),
+      infoTip("About these ingredients", "Changes here are for this entry only.", "To change the saved meal itself, edit it in Saved meals."),
     ),
     ingredients.element,
     adder.element,

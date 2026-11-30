@@ -394,7 +394,10 @@ describe("log form, saved meals", () => {
     expect($(".adjusted").hidden).toBe(true);
     // Which changes stay with this entry is behind (i), not always on show.
     expect(form.element.querySelector(".meal-fields .hint")).toBeNull();
-    expect($(".meal-fields .ingredients-head .info-note").textContent).toBe("Changes here are for this entry only. To change the saved meal, edit it in Saved meals.");
+    expect([...form.element.querySelectorAll(".meal-fields .ingredients-head .info-note li")].map((li) => li.textContent)).toEqual([
+      "Changes here are for this entry only.",
+      "To change the saved meal itself, edit it in Saved meals.",
+    ]);
 
     const [rice] = amounts(form.element);
     typeInto(rice!, "100");
@@ -625,13 +628,13 @@ describe("saved meal builder", () => {
 
   it("explains itself behind (i), saying when editing that a change applies to meals logged from now on", () => {
     const { builder, root } = build();
-    const about = () => root.querySelector(".builder-head .info-note")!.textContent;
+    const about = () => [...root.querySelectorAll(".builder-head .info-note li")].map((li) => li.textContent);
     builder.open();
     expect(root.querySelector(".hint")).toBeNull();
-    expect(about()).toBe("Kept on this device until you save it. Entries already in the diary keep their values.");
+    expect(about()).toEqual(["Kept on this device until you save it.", "Entries already in the diary keep their values."]);
     builder.close();
     builder.open({ ...MEALS[0]!, updatedAt: 1 });
-    expect(about()).toMatch(/^Changes apply to meals logged from now on\. Kept on this device/);
+    expect(about()).toEqual(["Changes apply to meals logged from now on.", "Kept on this device until you save it.", "Entries already in the diary keep their values."]);
     expect(root.querySelector(".status")!.textContent).toBe("");
   });
 

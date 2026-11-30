@@ -1731,8 +1731,11 @@ class App {
             el("h2", {}, "Diary"),
             infoTip(
               "About the diary",
-              "Everything in your Google Health nutrition diary for the day shown at the top, whichever app logged it. New entries go on that day. ",
-              "Any entry but a meal prep share can be logged again for today with the button beside it, and on today, + adds one more of what was logged to this app's entries. Only entries made by this app can be edited or deleted here. A deleted entry stays crossed out, with an undo button, until you reload the page.",
+              "Every app's entries for the day at the top. New entries go on that day.",
+              "The circling arrow logs an entry again today, except meal prep portions.",
+              "On today, + adds one more of an entry from this app.",
+              "Only this app's entries can be edited or deleted.",
+              "A deleted entry can be undone until you reload the page.",
             ),
           ),
           this.diaryStatus,
@@ -1750,11 +1753,10 @@ class App {
             el("h2", {}, "Dashboard"),
             infoTip(
               "About the dashboard",
-              "The day shown in the diary and the 7 days ending on it, from every app's entries. Energy by macronutrient " +
-                "counts 4 kcal a gram of protein and of carbs and 9 of fat, so it can differ a little from the energy logged. " +
-                "Snacks include Google Health's snack times (such as afternoon snack); Other is entries with no meal.",
-              this.canReadActivity &&
-                " Calories burnt are Google Health's total for each day, at rest and active, from every source; today's is what was burnt so far, up to the last sync.",
+              "The diary's day and the 7 days to it, from every app.",
+              "Energy by macronutrient: 4 kcal per gram of protein or carbs, 9 of fat. It can differ a little from the energy logged.",
+              "Snacks include every snack time. Other is entries with no meal.",
+              this.canReadActivity && "Burnt is Google Health's daily total, at rest and active. Today's is so far, as of the last sync.",
             ),
           ),
           this.dashboard,

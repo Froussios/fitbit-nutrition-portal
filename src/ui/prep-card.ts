@@ -43,7 +43,7 @@ export function createPrepCard(actions: PrepCardActions, builder: HTMLElement) {
     el(
       "div",
       { class: "prep-card-head" },
-      infoTip("About meal prep", "A batch you cooked, eaten bit by bit. Each portion is one diary entry, such as “Chili (1/6)”, as a share of the whole batch."),
+      infoTip("About meal prep", "A batch you cook once and eat over several meals.", "Each portion is one diary entry, such as “Chili (1/6)”."),
       newButton,
     ),
     status,

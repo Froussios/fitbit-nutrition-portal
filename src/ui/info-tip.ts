@@ -21,17 +21,25 @@ function infoIcon(): SVGElement {
 
 let next = 0;
 
+/** One short point of an explanation; false or undefined leaves it out. */
+export type InfoPoint = string | false | undefined;
+
+/** Puts an explanation in its note: one point as a line, several as a list, so a longer one is quick to scan. */
+export function fillInfoNote(note: HTMLElement, points: readonly InfoPoint[]): void {
+  const shown = points.filter((p): p is string => !!p);
+  note.replaceChildren(shown.length === 1 ? el("p", {}, shown[0]) : el("ul", {}, shown.map((p) => el("li", {}, p))));
+}
+
 /**
  * An (i) button that opens an explanation in a popover, so that the explanation is not always on the page (DR-51).
  * A tap or a key opens it, and a tap outside or Escape closes it, since a title alone never shows on a touch screen.
+ * Keep each point to one short sentence (DR-54).
  */
-export function infoTip(label: string, ...text: (string | false | undefined)[]): DocumentFragment {
+export function infoTip(label: string, ...points: InfoPoint[]): DocumentFragment {
   const id = `info-${++next}`;
-  const note = text.filter((t): t is string => !!t).join("");
+  const note = el("div", { id, class: "info-note", popover: "auto" });
+  fillInfoNote(note, points);
   const tip = document.createDocumentFragment();
-  tip.append(
-    el("button", { type: "button", class: "icon info", "aria-label": label, title: label, popovertarget: id }, infoIcon()),
-    el("div", { id, class: "info-note", popover: "auto" }, note),
-  );
+  tip.append(el("button", { type: "button", class: "icon info", "aria-label": label, title: label, popovertarget: id }, infoIcon()), note);
   return tip;
 }

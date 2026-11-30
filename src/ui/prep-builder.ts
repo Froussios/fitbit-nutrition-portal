@@ -2,7 +2,7 @@ import { tooManyIngredients, type SavedMeal } from "../core/meal";
 import { MAX_NAME, batchProfile, type PrepIngredient } from "../core/prep";
 import type { FoodCatalog } from "../food/catalog";
 import { el, errorMessage } from "./dom";
-import { infoTip } from "./info-tip";
+import { fillInfoNote, infoTip } from "./info-tip";
 import { field } from "./form-fields";
 import { summary } from "./format";
 import { createIngredientAdder } from "./ingredient-adder";
@@ -56,7 +56,7 @@ const WORDS = {
     editing: "Changes apply to portions eaten from now on.",
     total: "Whole batch",
     about: "About this prep",
-    hint: "Add what goes in, as it goes in. This is kept on this device until you save it. Nothing is logged until you eat some.",
+    hint: ["Add ingredients as they go in.", "Kept on this device until you save it.", "Nothing is logged until you eat some."],
   },
   meal: {
     new: "New saved meal",
@@ -65,7 +65,7 @@ const WORDS = {
     editing: "Changes apply to meals logged from now on.",
     total: "Whole meal",
     about: "About this meal",
-    hint: "Kept on this device until you save it. Entries already in the diary keep their values.",
+    hint: ["Kept on this device until you save it.", "Entries already in the diary keep their values."],
   },
 } as const;
 
@@ -137,7 +137,7 @@ export function createPrepBuilder(opts: PrepBuilderOptions): PrepBuilder {
   const cancel = el("button", { type: "button" }, "Cancel");
   const status = el("p", { class: "status", role: "status" });
   // What the builder is for, and, when editing, what a change does: behind (i), not always on show (DR-51).
-  const about = infoTip(words.about, words.hint);
+  const about = infoTip(words.about, ...words.hint);
   const aboutNote = about.querySelector<HTMLElement>(".info-note")!;
 
   function setStatus(text: string, error = false) {
@@ -257,7 +257,7 @@ export function createPrepBuilder(opts: PrepBuilderOptions): PrepBuilder {
       heading.textContent = recipe ? `Edit ${recipe.name}` : words.new;
       name.value = start.name;
       ingredients.set(start.ingredients);
-      aboutNote.textContent = recipe ? `${words.editing} ${words.hint}` : words.hint;
+      fillInfoNote(aboutNote, [recipe && words.editing, ...words.hint]);
       setStatus(draft ? "Restored your unsaved changes." : "");
       showTotal();
       name.focus();

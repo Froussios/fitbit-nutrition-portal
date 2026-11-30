@@ -784,3 +784,13 @@ misleading; it should be visible however far the page is scrolled. Refresh reloa
 heading still names the day, so the cards read correctly on their own.
 **Reopen if.** The pinned header crowds the screen, as on a short laptop or a phone, or a part of the page that does not
 follow the day is added under it.
+
+### DR-54 An (i) explanation is a few short points, listed
+**Decision.** Each (i) explanation (DR-51) is one short sentence per point. Several points show as a bulleted list, and a
+single point as one line. Points that don't apply are left out, such as calories burnt without the activity permission,
+or "Changes apply … from now on" when making a new prep or meal.
+**Why.** Owner request (30 November 2026): the popups dumped a lot of text on the user; make them concise, and use a more
+structured format where several points are explained.
+**Consequence.** Some detail is gone from the explanations, for example the examples of snack times and the mention of
+the undo button. Each point now reads on its own.
+**Reopen if.** A point needs more than a sentence to be understood: then it belongs in the docs, not the popup.

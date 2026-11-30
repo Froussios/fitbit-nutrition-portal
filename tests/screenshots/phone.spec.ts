@@ -153,7 +153,8 @@ test("an explanation opens from its (i) button", async ({ page }) => {
   await page.getByRole("button", { name: "About the dashboard" }).click();
   const note = page.locator(".info-note:popover-open");
   await expect(note).toBeVisible();
-  await expect(note).toContainText("7 days ending on it");
+  await expect(note.locator("li")).toHaveCount(4);
+  await expect(note).toContainText("7 days to it");
   const box = (await note.boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
