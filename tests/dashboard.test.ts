@@ -260,6 +260,8 @@ describe("dashboard view", () => {
       setEnergyUnit("kcal");
       const view = renderDaySummary({ day, today: day, dayEntries });
       expect(view.querySelector(".day-delta")?.textContent).toBe("1,200 kcal eaten");
+      // Only the figure is large; its unit goes with the words after it.
+      expect(view.querySelector(".day-delta strong")?.textContent).toBe("1,200");
       expect(view.querySelector(".day-inout")).toBeNull();
       // A part per meal with something in it; hover and the accessible name give every figure.
       expect([...ring(view).querySelectorAll(".ring-part")].map((c) => c.getAttribute("class"))).toEqual(["ring-part ring-breakfast", "ring-part ring-dinner"]);
@@ -271,6 +273,7 @@ describe("dashboard view", () => {
     it("leads with the signed difference, with eaten and burnt beside it alike", () => {
       const view = renderDaySummary({ day, today: day, dayEntries, burnt });
       expect(view.querySelector(".day-delta")?.textContent).toBe("−300 kcal deficit");
+      expect(view.querySelector(".day-delta strong")?.textContent).toBe("−300");
       expect([...view.querySelectorAll(".day-inout > div")].map((d) => d.textContent)).toEqual(["Eaten1,200 kcal", "Burnt1,500 kcal"]);
       expect(view.textContent).not.toContain("so far");
     });

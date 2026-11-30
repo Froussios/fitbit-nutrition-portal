@@ -1,6 +1,5 @@
-// Dusk's typefaces (DR-55), served with the app rather than from a font host.
+// Dusk's typeface (DR-55), served with the app rather than from a font host.
 import "@fontsource-variable/instrument-sans/wght.css";
-import "@fontsource-variable/unbounded/wght.css";
 import "./styles.css";
 import { GoogleAuth, SignInRequiredError, SignInSupersededError } from "./auth/google-auth";
 import { ACTIVITY_READ_SCOPE, getClientId, isClientIdBuiltIn, NUTRITION_READ_SCOPE, NUTRITION_WRITE_SCOPE, SCOPES, setClientId } from "./config";

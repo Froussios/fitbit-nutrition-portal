@@ -805,9 +805,10 @@ the undo button. Each point now reads on its own.
 
 ### DR-55 The Dusk look: colour for data and the day, glyphs in place of labels
 **Decision.** The page takes the Dusk design the owner chose from three proposals. A morning-sky ground in light mode and
-an evening one in dark (`--bg` to `--bg-deep`), cards told apart by space and a soft shadow, Instrument Sans for text and
-Unbounded for the day's balance and the ring's figure, both served with the app (`@fontsource-variable`), not from a font
-host. Colour carries meaning only:
+an evening one in dark (`--bg` to `--bg-deep`), cards told apart by space and a soft shadow, and Instrument Sans throughout, served with the app
+(`@fontsource-variable`), not from a font host. The day's balance and the ring's figure stand out by size and weight
+alone, with the balance's unit in the smaller words after it (owner request, 30 November 2026, after a first version in
+Unbounded, a wide display face that read as apart from the rest of the card). Colour carries meaning only:
 * Amber is the accent and today's colour: the Log button, a dot beside "Today" in the header, today's column in the
   week in the header and in the dashboard's charts, the dot under each search source that is on, and the glow behind the
   totals card's ring. Another day than today is lilac: the day's pill in the header, its column in the week, and its log
