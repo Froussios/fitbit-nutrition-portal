@@ -44,7 +44,7 @@ export function createMealCard(actions: MealCardActions, builder: HTMLElement) {
     el(
       "div",
       { class: "prep-card-head" },
-      infoTip("About saved meals", "Meals you eat often, saved as their ingredients. Each one you log is one diary entry under the meal's name."),
+      infoTip("About saved meals", "Meals you eat often, saved as their ingredients.", "Logging one adds a single diary entry under its name."),
       newButton,
     ),
     status,

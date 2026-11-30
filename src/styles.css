@@ -252,6 +252,9 @@ button.icon.info:not(:disabled):hover { color: var(--accent); }
 button.icon.info svg { display: block; width: 1em; height: 1em; }
 /* The same size and weight wherever it opens from, such as a small label or a heading. */
 .info-note { font-size: 1rem; font-weight: normal; }
+.info-note p, .info-note ul { margin: 0; }
+.info-note ul { padding-left: 1.1em; }
+.info-note li + li { margin-top: 4px; }
 .card-title { display: flex; align-items: center; gap: 2px; margin-bottom: 12px; }
 .card-title h2 { margin: 0; color: color-mix(in srgb, var(--tint) 70%, var(--text)); }
 .builder-head { display: flex; align-items: center; gap: 2px; margin: 0 0 8px; }
