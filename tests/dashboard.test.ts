@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { averageBurnt, averageEnergy, byMealGroup, dailyTotals, macroEnergy, mealGroup, niceScale, totals, type DashboardEntry } from "../src/core/dashboard";
 import { nutritionDaysFilter } from "../src/core/time";
-import { markerLeft, stackedColumns } from "../src/ui/charts";
+import { stackedColumns } from "../src/ui/charts";
 import { dayTotalsHeading, renderDashboard, renderDaySummary } from "../src/ui/dashboard";
 import { setEnergyUnit } from "../src/ui/energy-unit";
 
@@ -92,16 +92,25 @@ describe("dashboard view", () => {
   const dayEntries = [entry(day, "BREAKFAST", 400, 20, 50, 10), entry(day, "DINNER", 800, 40, 60, 30)];
   const week = [...dayEntries, entry("2026-11-15", "LUNCH", 600, 30, 40, 20)];
 
-  it("shows the day's totals and its shares by macronutrient and by meal", () => {
+  it("leaves the day itself to the card beside the log, and charts the week (DR-55)", () => {
     setEnergyUnit("kcal");
     const view = renderDashboard({ day, today: day, dayEntries, weekEntries: week, weekStatus: "" });
-    expect([...view.querySelectorAll(".stat-value")].map((s) => s.textContent)).toEqual(["1,200 kcal", "60 g", "110 g", "40 g"]);
-    const [macros, meals] = view.querySelectorAll(".seg-bar");
-    // 240 kcal of protein, 440 of carbs and 360 of fat.
-    expect([...macros!.querySelectorAll(".seg")].map((s) => s.textContent)).toEqual(["23%", "42%", "35%"]);
-    // Meals with nothing logged draw no block.
-    expect([...meals!.querySelectorAll(".seg")].map((s) => s.className)).toEqual(["seg seg-breakfast", "seg seg-dinner"]);
-    expect(meals!.getAttribute("aria-label")).toBe("Energy by meal: Breakfast 400 kcal, 33%; Dinner 800 kcal, 67%");
+    expect(view.querySelector(".stat, .stats, .seg-bar, .dash-day")).toBeNull();
+    expect(view.querySelectorAll(".chart.columns")).toHaveLength(2);
+    expect(view.querySelector("h3")?.textContent).toBe("7 days to today");
+  });
+
+  it("marks today's column in every chart, wherever it falls in the week", () => {
+    const view = renderDashboard({ day, today: day, dayEntries, weekEntries: week, weekStatus: "" });
+    for (const chart of view.querySelectorAll(".chart.columns")) {
+      const today = [...chart.querySelectorAll(".chart-column")].map((c) => c.classList.contains("today"));
+      expect(today).toEqual([false, false, false, false, false, false, true]);
+      expect(chart.querySelectorAll(".chart-column.today circle.chart-today")).toHaveLength(1);
+    }
+    // Viewing a past week that ends before today: no column is today, and the day shown is still drawn as current.
+    const past = renderDashboard({ day: "2026-11-15", today: day, dayEntries: [], weekEntries: [entry("2026-11-15", "LUNCH", 600, 30, 40, 20)], weekStatus: "" });
+    expect(past.querySelector(".chart-column.today, .chart-today")).toBeNull();
+    expect(past.querySelector(".chart-column.current .chart-day")?.textContent).toBe("Sun 15");
   });
 
   it("draws a column per day with a table of the same figures", () => {
@@ -120,7 +129,6 @@ describe("dashboard view", () => {
   it("charts energy in kJ when that is the chosen unit", () => {
     setEnergyUnit("kj");
     const view = renderDashboard({ day, today: day, dayEntries, weekEntries: week, weekStatus: "" });
-    expect(view.querySelector(".stat-value")?.textContent).toBe("5,021 kJ");
     expect(view.querySelectorAll(".chart.columns")[1]!.querySelector(".chart-title")?.textContent).toBe("Energy per day by meal (kJ)");
     setEnergyUnit("kcal");
   });
@@ -138,11 +146,10 @@ describe("dashboard view", () => {
     expect(tip.hidden).toBe(true);
   });
 
-  it("says what is missing while the day or the week loads, or when nothing is logged", () => {
+  it("says what is missing while the week loads, or why it could not be", () => {
     const loading = renderDashboard({ day, today: day, dayEntries: undefined, weekEntries: undefined, weekStatus: "" });
-    expect(loading.querySelectorAll(".status")).toHaveLength(2);
+    expect([...loading.querySelectorAll(".status")].map((p) => p.textContent)).toEqual(["Loading…"]);
     const failed = renderDashboard({ day, today: day, dayEntries: [], weekEntries: undefined, weekStatus: "The week could not be loaded." });
-    expect(failed.textContent).toContain("Nothing logged today yet.");
     expect(failed.textContent).toContain("The week could not be loaded.");
   });
 
@@ -152,29 +159,6 @@ describe("dashboard view", () => {
       ["2026-11-18", 2500],
       [day, 1500],
     ]);
-
-    it("sets today's energy against what was burnt, on the tile and the bar by meal", () => {
-      setEnergyUnit("kcal");
-      const view = renderDashboard({ day, today: day, dayEntries, weekEntries: week, weekStatus: "", burnt });
-      expect(view.querySelector(".stat-energy .stat-note")?.textContent).toBe("of 1,500 kcal burnt");
-      const meals = view.querySelectorAll(".seg-bar")[1]!;
-      // 1,200 eaten of 1,500 burnt: an outlined gap of 300 up to the marker at the bar's end.
-      expect(meals.querySelector<HTMLElement>(".seg-rest")?.style.flexGrow).toBe("300");
-      expect(meals.querySelector<HTMLElement>(".seg-marker")?.style.left).toBe("100%");
-      expect(meals.getAttribute("aria-label")).toBe("Energy by meal: Breakfast 400 kcal, 33%; Dinner 800 kcal, 67%; Burnt 1,500 kcal, 300 kcal more than eaten");
-      // The macronutrient bar is in grams' shares and has no reference.
-      expect(view.querySelectorAll(".seg-bar")[0]!.querySelector(".seg-marker")).toBeNull();
-    });
-
-    it("marks where the calories burnt fall when more was eaten", () => {
-      const view = renderDashboard({ day, today: "2026-11-20", dayEntries, weekEntries: week, weekStatus: "", burnt: new Map([[day, 1000]]) });
-      expect(view.querySelector(".stat-energy .stat-note")?.textContent).toBe("of 1,000 kcal burnt");
-      const meals = view.querySelectorAll(".seg-bar")[1]!;
-      expect(meals.querySelector(".seg-rest")).toBeNull();
-      // Past breakfast's block and the gap after it: 1000 of 1200, less its share of the one gap, plus that gap.
-      expect(meals.querySelector<HTMLElement>(".seg-marker")?.style.left).toBe(`calc(${(1000 / 1200) * 100}% + ${Number((2 - (1000 / 1200) * 2).toFixed(3))}px)`);
-      expect(meals.getAttribute("aria-label")).toContain("; Burnt 1,000 kcal, 200 kcal less than eaten");
-    });
 
     it("signs each column's difference from its line, and says even when the figures as shown are equal", () => {
       const fmt = (v: number) => `${Math.round(v).toLocaleString("en")} kcal`;
@@ -196,15 +180,6 @@ describe("dashboard view", () => {
         ["0", "chart-diff"],
       ]);
       expect([...chart.querySelectorAll("tbody tr")].map((r) => r.lastElementChild?.textContent)).toEqual(["200 kcal surplus", "Even", "–"]);
-    });
-
-    it("places the bar's marker allowing for the gaps between blocks", () => {
-      expect(markerLeft(1500, [400, 800, 300])).toBe("100%");
-      expect(markerLeft(100, [400, 800])).toBe("calc(8.333333333333332% - 0.167px)");
-      // On a boundary reached by a sum of floats (0.1 + 0.2 is not 0.3): still the middle of the gap.
-      expect(markerLeft(0.3, [0.1, 0.2, 0.3])).toMatch(/ \+ 1px\)$/);
-      // On the boundary between two blocks: the middle of the gap.
-      expect(markerLeft(400, [400, 800])).toBe(`calc(${(400 / 1200) * 100}% + ${Number((1 - (400 / 1200) * 2).toFixed(3))}px)`);
     });
 
     it("draws a line on each day's energy column that has a figure, with the figure in the tooltip and the table", () => {
@@ -245,16 +220,15 @@ describe("dashboard view", () => {
     it("charts calories burnt in kJ when that is the chosen unit", () => {
       setEnergyUnit("kj");
       const view = renderDashboard({ day, today: day, dayEntries, weekEntries: week, weekStatus: "", burnt });
-      expect(view.querySelector(".stat-energy .stat-note")?.textContent).toBe("of 6,276 kJ burnt");
       const rows = [...view.querySelectorAll(".chart.columns")[1]!.querySelectorAll("tbody tr")].map((r) => [...r.children].map((c) => c.textContent).slice(-2));
       // 5,021 kJ eaten, 6,276 kJ burnt: the difference is worked out in kJ from the figures as shown.
       expect(rows[6]).toEqual(["6,276 kJ", "1,255 kJ deficit"]);
       setEnergyUnit("kcal");
     });
 
-    it("says what was burnt on a day with nothing logged", () => {
-      const view = renderDashboard({ day, today: day, dayEntries: [], weekEntries: [], weekStatus: "", burnt });
-      expect(view.querySelector(".dash-day .empty")?.textContent).toBe("Nothing logged today yet. 1,500 kcal burnt.");
+    it("says what was burnt on a day with nothing logged, in the card beside the log", () => {
+      const view = renderDaySummary({ day, today: day, dayEntries: [], burnt });
+      expect(view.querySelector(".empty")?.textContent).toBe("Nothing logged today yet. 1,500 kcal burnt.");
     });
 
     it("leaves calories burnt out entirely without them, and says when they failed", () => {

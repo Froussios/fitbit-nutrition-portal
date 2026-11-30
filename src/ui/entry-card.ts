@@ -1,4 +1,5 @@
 import { el } from "./dom";
+import { glyph } from "./glyphs";
 
 export type EntryTab = "log" | "prep" | "meals";
 
@@ -11,7 +12,7 @@ const ORDER: readonly EntryTab[] = ["log", "prep", "meals"];
  */
 export function createEntryCard(logPanel: HTMLElement, prepPanel: HTMLElement, mealsPanel: HTMLElement) {
   const tabs: Record<EntryTab, HTMLButtonElement> = {
-    log: el("button", { type: "button", role: "tab", id: "tab-log", "aria-controls": "panel-log" }, "Log food"),
+    log: el("button", { type: "button", role: "tab", id: "tab-log", "aria-controls": "panel-log" }, glyph("plus"), el("span", { class: "tab-label" }, "Log food")),
     prep: el("button", { type: "button", role: "tab", id: "tab-prep", "aria-controls": "panel-prep" }),
     meals: el("button", { type: "button", role: "tab", id: "tab-meals", "aria-controls": "panel-meals" }),
   };
@@ -31,13 +32,15 @@ export function createEntryCard(logPanel: HTMLElement, prepPanel: HTMLElement, m
 
   function show(tab: EntryTab, focus = false) {
     current = shown().includes(tab) ? tab : "log";
-    // The card takes the colour of the tab shown.
     element.dataset.tab = current;
     for (const key of ORDER) {
       const selected = key === current;
       tabs[key].setAttribute("aria-selected", String(selected));
       // One tab stop for the tab list: the arrow keys move between tabs (WAI-ARIA tabs pattern).
       tabs[key].tabIndex = selected ? 0 : -1;
+      // Each tab is its glyph; only the chosen one is named beside it on screen (DR-55). The others' names stay for
+      // assistive technology.
+      tabs[key].querySelector(".tab-label")?.classList.toggle("visually-hidden", !selected);
       tabs[key].hidden = !shown().includes(key);
       panels[key].hidden = !selected;
     }
@@ -64,14 +67,14 @@ export function createEntryCard(logPanel: HTMLElement, prepPanel: HTMLElement, m
   /** Whether the site has meal prep, and how many batches have some left. */
   function setPrep(isAvailable: boolean, onHand: number) {
     prepAvailable = isAvailable;
-    tabs.prep.replaceChildren("Meal prep", onHand > 0 ? el("span", { class: "count" }, String(onHand)) : "");
+    tabs.prep.replaceChildren(glyph("pot"), el("span", { class: "tab-label" }, "Meal prep"), onHand > 0 ? el("span", { class: "count" }, String(onHand)) : "");
     sync();
   }
 
   /** Whether the site has saved meals, and how many there are. */
   function setMeals(isAvailable: boolean, count: number) {
     mealsAvailable = isAvailable;
-    tabs.meals.replaceChildren("Saved meals", count > 0 ? el("span", { class: "count" }, String(count)) : "");
+    tabs.meals.replaceChildren(glyph("bookmark"), el("span", { class: "tab-label" }, "Saved meals"), count > 0 ? el("span", { class: "count" }, String(count)) : "");
     sync();
   }
 

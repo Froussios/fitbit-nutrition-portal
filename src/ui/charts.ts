@@ -1,9 +1,8 @@
 /**
- * The dashboard's charts, drawn without a library: a segmented bar and a ring (one whole split into parts) and a
- * stacked column chart (one column per day). Colours are CSS custom properties named by the caller, so they follow
- * the light and dark themes. Text goes through textContent, as everywhere else (dom.ts). Each chart can carry a
- * reference figure to set the parts against, such as the calories burnt (DR-46): a marker on the bar or the ring, a line
- * on each column.
+ * The dashboard's charts, drawn without a library: a ring (one whole split into parts) and a stacked column chart (one
+ * column per day). Colours are CSS custom properties named by the caller, so they follow the light and dark themes. Text
+ * goes through textContent, as everywhere else (dom.ts). Each chart can carry a reference figure to set the parts
+ * against, such as the calories burnt (DR-46): a tick on the ring, a line on each column.
  */
 
 import { niceScale } from "../core/dashboard";
@@ -24,6 +23,8 @@ export interface Series {
   readonly key: string;
   readonly name: string;
   readonly color: string;
+  /** Drawn in the series' colour in place of a square key, as a meal's time of day (DR-55). */
+  readonly glyph?: () => SVGElement;
 }
 
 const fill = (s: Series) => `var(${s.color})`;
@@ -40,7 +41,15 @@ function legend(series: readonly Series[], figures?: readonly string[], marker?:
   return el(
     "ul",
     { class: "chart-legend" },
-    ...series.map((s, i) => el("li", {}, el("span", { class: "chart-key", style: `background: ${fill(s)}` }), s.name, figures?.[i] && el("span", { class: "chart-figure" }, figures[i]))),
+    ...series.map((s, i) =>
+      el(
+        "li",
+        {},
+        s.glyph ? el("span", { class: "chart-glyph", style: `color: ${fill(s)}` }, s.glyph()) : el("span", { class: "chart-key", style: `background: ${fill(s)}` }),
+        s.name,
+        figures?.[i] && el("span", { class: "chart-figure" }, figures[i]),
+      ),
+    ),
     marker &&
       el(
         "li",
@@ -72,22 +81,6 @@ function tableView(caption: string, head: readonly string[], rows: readonly (rea
   );
 }
 
-export interface SegmentedBarOptions {
-  readonly title: string;
-  readonly series: readonly Series[];
-  /** One value per series, in the series' order. */
-  readonly values: readonly number[];
-  /** A value as the legend prints it, e.g. "32 g". */
-  readonly format: (value: number, index: number) => string;
-  /** Said instead of the bar when every value is 0. */
-  readonly emptyText: string;
-  /**
-   * A figure to set the whole against, such as the calories burnt. The bar is drawn to the larger of the two, so a
-   * whole short of it leaves an outlined gap up to it; a marker shows where it falls.
-   */
-  readonly reference?: BarReference;
-}
-
 export interface BarReference {
   readonly name: string;
   /** The custom property that holds its colour. */
@@ -101,37 +94,8 @@ export interface BarReference {
   readonly below: string;
 }
 
-/** The gap of the surface between a segmented bar's blocks, in px, as in `.seg-bar`. */
-const SEG_GAP = 2;
-
 /**
- * Where `value` falls on a segmented bar of `blocks` (their values, in order), as a CSS length: the blocks share the
- * bar's width less its gaps, so each gap passed is added back. A value on a boundary between blocks sits in the gap.
- */
-export function markerLeft(value: number, blocks: readonly number[]): string {
-  const whole = blocks.reduce((a, b) => a + b, 0);
-  if (!(whole > 0) || value >= whole) return "100%";
-  let end = 0;
-  let passed = 0;
-  let onBoundary = false;
-  for (const b of blocks.slice(0, -1)) {
-    end += b;
-    // Sums of floats: a value within a rounding error of a boundary is on it.
-    const close = Math.abs(end - value) <= 1e-9 * whole;
-    if (end < value && !close) passed++;
-    else {
-      onBoundary = close;
-      break;
-    }
-  }
-  const share = value / whole;
-  const px = passed * SEG_GAP - share * SEG_GAP * (blocks.length - 1) + (onBoundary ? SEG_GAP / 2 : 0);
-  const offset = Number(px.toFixed(3));
-  return `calc(${share * 100}% ${offset < 0 ? "-" : "+"} ${Math.abs(offset)}px)`;
-}
-
-/**
- * What a bar and a ring both work out from their parts: the whole, each part's share and description, the parts with
+ * What a ring works out from its parts: the whole, each part's share and description, the parts with
  * something in them, and the reference with its difference from the whole ("2,300 kcal, 450 kcal more than eaten").
  */
 function wholeOf(series: readonly Series[], values: readonly number[], format: (value: number, index: number) => string, reference: BarReference | undefined) {
@@ -144,44 +108,6 @@ function wholeOf(series: readonly Series[], values: readonly number[], format: (
   const gap = ref ? ref.value - total : 0;
   const refText = ref && `${ref.format(ref.value)}, ${ref.format(Math.abs(gap))} ${gap >= 0 ? ref.above : ref.below}`;
   return { total, share, pct, describe, parts, ref, gap, refText };
-}
-
-/** A part narrower than this share of the bar prints no percentage: it would not fit. Its legend entry still has the amount. */
-const MIN_LABELLED_SHARE = 0.09;
-
-/**
- * One whole split into parts: a tall bar whose blocks are as wide as their share, each printing its share, with a
- * legend that names the parts and gives their amounts. Hover and the accessible name give every part's figures.
- */
-export function segmentedBar({ title, series, values, format, emptyText, reference }: SegmentedBarOptions): HTMLElement {
-  const { total, share, pct, describe, parts, ref, gap, refText } = wholeOf(series, values, format, reference);
-  return el(
-    "figure",
-    { class: "chart segmented" },
-    el("figcaption", { class: "chart-title" }, title),
-    total > 0
-      ? el(
-          "div",
-          { class: "seg-bar", role: "img", "aria-label": `${title}: ${parts.map(describe).join("; ")}${ref ? `; ${ref.name} ${refText}` : ""}` },
-          ...parts.map((i) =>
-            el(
-              "div",
-              { class: `seg seg-${series[i]!.key}`, style: `flex-grow: ${values[i]}; background: ${fill(series[i]!)}`, title: describe(i) },
-              share(values[i]!) >= MIN_LABELLED_SHARE ? pct(values[i]!) : "",
-            ),
-          ),
-          ref && gap > 0 && el("div", { class: "seg seg-rest", style: `flex-grow: ${gap}`, title: `${ref.name} ${ref.format(gap)} ${ref.above}` }),
-          ref && el("div", { class: "seg-marker", style: `left: ${markerLeft(ref.value, [...parts.map((i) => values[i]!), ...(gap > 0 ? [gap] : [])])}; background: var(${ref.color})`, title: `${ref.name} ${ref.format(ref.value)}` }),
-        )
-      : el("p", { class: "chart-empty" }, emptyText),
-    // The legend names the parts the bar draws, in its order: a part at 0 has no block to name.
-    total > 0 &&
-      legend(
-        parts.map((i) => series[i]!),
-        parts.map((i) => format(values[i]!, i)),
-        ref && { name: ref.name, color: ref.color, figure: refText },
-      ),
-  );
 }
 
 export interface RingOptions {
@@ -222,8 +148,8 @@ function ringArc(r: number, from: number, to: number): string {
 }
 
 /**
- * One whole split into parts, bent round into a ring: the segmented bar's shape for a square space (DR-49). It has no
- * legend of its own; hover and the accessible name give every part's figures, as the bar's do.
+ * One whole split into parts, bent round into a ring for a square space (DR-49). It has no legend of its own; hover and
+ * the accessible name give every part's figures.
  */
 export function ringChart({ title, series, values, format, reference }: RingOptions): HTMLElement {
   const { total, describe, parts, ref, gap, refText } = wholeOf(series, values, format, reference);
@@ -302,6 +228,8 @@ export interface Column {
   readonly note?: string;
   /** Drawn in a stronger ink: the day the diary shows. */
   readonly current?: boolean;
+  /** Marked under its label, in today's colour, as today is everywhere (DR-55). */
+  readonly today?: boolean;
 }
 
 export interface ColumnChartOptions {
@@ -432,7 +360,7 @@ export function stackedColumns({ title, series, columns, format, formatTotal, to
     const x = PAD.left + band * i + (band - barW) / 2;
     const top = c.values.reduce((last, v, k) => (v > 0 ? k : last), -1);
     const column = svg("g", {
-      class: `chart-column${c.current ? " current" : ""}`,
+      class: `chart-column${c.current ? " current" : ""}${c.today ? " today" : ""}`,
       tabindex: 0,
       role: "img",
       "aria-label": `${c.title}: ${series.map((s, k) => `${s.name} ${format(c.values[k]!)}`).join(", ")}; total ${formatTotal(totals[i]!)}${marks[i] !== undefined ? `; ${markName} ${formatTotal(marks[i]!)}` : ""}${diffs[i] !== undefined ? `; ${describeDiff(diffs[i]!)}` : ""}${c.note ? `; ${c.note}` : ""}`,
@@ -465,6 +393,7 @@ export function stackedColumns({ title, series, columns, format, formatTotal, to
       column.append(svg("text", { x: x + barW / 2, y: at, class: `chart-diff${diff > 0 ? " over" : diff < 0 ? " under" : ""}`, "text-anchor": "middle" }, signed(diff)));
     }
     column.append(svg("text", { x: x + barW / 2, y: H - 6, class: "chart-tick chart-day", "text-anchor": "middle" }, c.label));
+    if (c.today) column.append(svg("circle", { cx: x + barW / 2, cy: H - 1, r: 2, class: "chart-today" }));
     column.addEventListener("pointerenter", () => showTip(i, column));
     column.addEventListener("focus", () => showTip(i, column));
     column.addEventListener("pointerleave", hideTip);

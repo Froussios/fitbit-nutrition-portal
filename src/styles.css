@@ -1,44 +1,55 @@
 :root {
-  --bg: #f6f7f4;
+  /*
+   * Dusk (DR-55): the day as light. A morning-sky ground in light mode and an evening one in dark, one lamplight amber
+   * for actions and for today, lilac for another day than today, and colour otherwise only where it carries data.
+   */
+  --bg: #eef1f8;
+  --bg-deep: #f6f8fc;
   --surface: #ffffff;
-  --text: #1d211c;
-  --muted: #5d665a;
-  --border: #d9ddd5;
-  --accent: #2f6b3a;
-  --accent-text: #ffffff;
-  --danger: #a33a2c;
-  --notice-bg: #fff6dc;
-  --notice-border: #e6cf8a;
-  --row-alt: #f9faf8;
-  /* The log button when the entry goes on another day than today. */
-  --other-day: #8a4f00;
+  --raised: #f3f5fb;
+  --text: #161c30;
+  --muted: #5b6480;
+  --faint: #9aa2ba;
+  --border: #dde2ee;
+  --card-border: #e4e8f2;
+  --card-shadow: 0 1px 2px rgb(22 28 48 / 0.05), 0 10px 28px -16px rgb(22 28 48 / 0.22);
+  /* Amber: the Log button and every mark of today. Its text on the surface is darker, for contrast. */
+  --accent: #ffb547;
+  --accent-text: #2a1a00;
+  --accent-fg: #9a5800;
+  --danger: #b3261e;
+  --notice-bg: #fff4dc;
+  --notice-border: #f0d08a;
+  --row-alt: #f6f8fc;
+  /* Lilac: the log button, the day in the header and the shown day, when the entry goes on another day than today. */
+  --other-day: #6c52d8;
   --other-day-text: #ffffff;
-  /* Dashboard series (DR-38), validated for colour-blind separation on the card's surface in each theme.
-     Macros take familiar colours: protein red, carbs green, fat yellow. The green leans teal and the red is
-     darker so the pair still separates for red-green colour blindness. */
-  --macro-protein: #d12a36;
-  --macro-carbohydrates: #26a37a;
-  --macro-fat: #f0b400;
-  --meal-breakfast: #eda100;
-  --meal-lunch: #e87ba4;
-  --meal-dinner: #6250d6;
-  --meal-snacks: #008300;
-  --meal-other: #9a9d96;
-  --chart-grid: #e6e8e3;
-  --chart-axis: #c3c7bf;
+  /* The low sun behind the day's balance. */
+  --glow: rgb(255 181 71 / 0.22);
+  /*
+   * Data colours (DR-38, DR-55), checked for colour-blind separation on the surface in each theme. Macros keep their
+   * meanings: protein red (meat), carbs green (vegetables), fat yellow (butter). Meals are one lilac, light in the
+   * morning and deep at night; Other, outside the day's order, is sand.
+   */
+  --macro-protein: #c62f3e;
+  --macro-carbohydrates: #3cb878;
+  --macro-fat: #e3b400;
+  --meal-breakfast: #d4cafb;
+  --meal-lunch: #a08ef0;
+  --meal-dinner: #6c52d8;
+  --meal-snacks: #35267f;
+  --meal-other: #b09a72;
+  --glyph-ink: 30%;
+  --chart-grid: #e6e9f2;
+  --chart-axis: #c5cbdb;
   /* Calories burnt (DR-46): an ink line, apart from every series' fill. */
-  --burnt: #1d211c;
-  /* Section colours: each card's hue, shown as a stripe on top, its heading and a faint wash (see .card below). */
-  --tint-log: #2f6b3a;
-  --tint-prep: #13777a;
-  --tint-meals: #6d4bb0;
-  --tint-diary: #2a64a8;
-  --tint-dashboard: #a8456e;
-  --tint-chat: #56677a;
-  /* How much of the hue goes into a card's background, and into its alternate rows, chips and hovers. */
-  --tint-wash: 3%;
-  --tint-alt: 7%;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --burnt: #161c30;
+  --font: "Instrument Sans Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* The figures that matter most: the day's balance, an entry's energy before it is logged. */
+  --font-figures: "Unbounded Variable", "Instrument Sans Variable", system-ui, sans-serif;
+  --radius: 10px;
+  --radius-card: 18px;
+  font-family: var(--font);
   font-size: 16px;
   line-height: 1.45;
   color: var(--text);
@@ -46,46 +57,48 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #141713;
-    --surface: #1d211c;
-    --text: #e6e9e3;
-    --muted: #a3ab9f;
-    --border: #353b33;
-    --accent: #7cc48a;
-    --accent-text: #0f1a11;
-    --danger: #f08b7c;
-    --notice-bg: #2f2a16;
-    --notice-border: #66592b;
-    --row-alt: #20251f;
-    --other-day: #e8a93c;
-    --other-day-text: #1d1405;
-    --macro-protein: #ee4a55;
-    --macro-carbohydrates: #33c28c;
-    --macro-fat: #f0c63e;
-    --meal-breakfast: #c98500;
-    --meal-lunch: #d55181;
-    --meal-dinner: #9085e9;
-    --meal-snacks: #0ca30c;
-    --meal-other: #6f756b;
-    --chart-grid: #2b3029;
-    --chart-axis: #474e44;
-    --burnt: #e6e9e3;
-    --tint-log: #7cc48a;
-    --tint-prep: #4dbdb8;
-    --tint-meals: #a98fe6;
-    --tint-diary: #6fa6e8;
-    --tint-dashboard: #e38bb0;
-    --tint-chat: #93a3b6;
-    --tint-wash: 5%;
-    --tint-alt: 9%;
+    --bg: #18203a;
+    --bg-deep: #10162a;
+    --surface: #1a2238;
+    --raised: #232c47;
+    --text: #e8ebf5;
+    --muted: #97a0bb;
+    --faint: #5d6785;
+    --border: #2e3858;
+    --card-border: #232c47;
+    --card-shadow: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 14px 34px -18px rgb(0 0 0 / 0.65);
+    --accent: #ffb547;
+    --accent-text: #2a1a00;
+    --accent-fg: #ffc46e;
+    --danger: #ff8f86;
+    --notice-bg: #2e2a1c;
+    --notice-border: #6b5a2a;
+    --row-alt: #1f2840;
+    --other-day: #bcaef7;
+    --other-day-text: #1b1440;
+    --glow: rgb(255 181 71 / 0.14);
+    --macro-protein: #ef4f5f;
+    --macro-carbohydrates: #72e3a8;
+    --macro-fat: #f5d565;
+    --meal-breakfast: #f0ebff;
+    --meal-lunch: #c4b7f8;
+    --meal-dinner: #9682f0;
+    --meal-snacks: #5241b4;
+    --meal-other: #a8957a;
+    --glyph-ink: 0%;
+    --chart-grid: #26304d;
+    --chart-axis: #3b4668;
+    --burnt: #e8ebf5;
+    color-scheme: dark;
   }
 }
 
 * { box-sizing: border-box; }
 
+/* The sky: lighter at the top of the page, deeper below. */
 body {
   margin: 0;
-  background: var(--bg);
+  background: var(--bg-deep) linear-gradient(180deg, var(--bg) 0, var(--bg-deep) 640px) no-repeat;
 }
 
 main {
@@ -95,8 +108,8 @@ main {
 }
 
 h1, h2 { margin: 0; line-height: 1.2; }
-h1 { font-size: 1.5rem; }
-h2 { font-size: 1.15rem; margin-bottom: 12px; }
+h1 { font-size: 1.3rem; font-weight: 650; }
+h2 { font-size: 1.05rem; font-weight: 650; margin-bottom: 12px; }
 
 /*
  * The header: the app's name, the day shown with its controls, and the account's. The day drives every card, so it is
@@ -115,8 +128,8 @@ html { scroll-padding-top: calc(var(--top-height, 0px) + 8px); }
   grid-template-areas: "title day account";
   align-items: center;
   gap: 8px 16px;
-  margin: -8px calc(-1 * var(--top-pad)) 16px;
-  padding: 8px var(--top-pad);
+  margin: -8px calc(-1 * var(--top-pad)) 18px;
+  padding: 10px var(--top-pad);
   background: var(--bg);
 }
 /* Once the page has scrolled, a line and a soft shadow set the header apart from what passes under it. */
@@ -126,13 +139,13 @@ html { scroll-padding-top: calc(var(--top-height, 0px) + 8px); }
 @keyframes top-lift { to { box-shadow: 0 1px 0 var(--border), 0 8px 12px -10px rgb(0 0 0 / 0.3); } }
 .top h1 { grid-area: title; }
 .top .account { grid-area: account; justify-self: end; }
-.day-bar { grid-area: day; justify-self: center; display: flex; align-items: center; gap: 16px; --bar-button: 2.5rem; }
+.day-bar { grid-area: day; justify-self: center; display: flex; align-items: center; gap: 12px; --bar-button: 2.5rem; }
 .account { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; white-space: nowrap; }
 /* The gear, and the panel of settings it opens (DR-40). */
 .settings { position: relative; }
 .settings[hidden], .settings-panel[hidden] { display: none; }
 button.icon.settings-toggle { font-size: 1.25rem; }
-button.icon.settings-toggle:not(:disabled):hover, button.icon.settings-toggle[aria-expanded="true"] { color: var(--accent); }
+button.icon.settings-toggle:not(:disabled):hover, button.icon.settings-toggle[aria-expanded="true"] { color: var(--text); }
 .settings-toggle svg { display: block; width: 1em; height: 1em; }
 .settings-panel {
   position: absolute;
@@ -145,7 +158,7 @@ button.icon.settings-toggle:not(:disabled):hover, button.icon.settings-toggle[ar
   white-space: normal;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius);
   box-shadow: 0 6px 20px rgb(0 0 0 / 0.15);
 }
 .settings-panel h2 { font-size: 1rem; margin: 0 0 8px; }
@@ -160,32 +173,16 @@ button.icon.settings-toggle:not(:disabled):hover, button.icon.settings-toggle[ar
 tr.editing .amount-note { margin: 4px 0 0; min-width: 11em; white-space: normal; }
 .amount-note[hidden] { display: none; }
 
+/* Cards are told apart by space and a soft lift, not by colour (DR-55). */
 .card {
-  --tint: var(--muted);
-  --card-bg: color-mix(in srgb, var(--tint) var(--tint-wash), var(--surface));
-  --row-alt: color-mix(in srgb, var(--tint) var(--tint-alt), var(--surface));
-  background: var(--card-bg);
-  border: 1px solid color-mix(in srgb, var(--tint) 22%, var(--border));
-  border-top: 4px solid var(--tint);
-  border-radius: 10px;
-  padding: 16px;
-  margin-bottom: 16px;
-  transition: background-color 0.2s, border-color 0.2s;
+  background: var(--surface);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--card-shadow);
+  padding: 18px;
+  margin-bottom: 18px;
 }
-@media (prefers-reduced-motion: reduce) { .card { transition: none; } }
-.card > h2, .day-card-head h2 { color: color-mix(in srgb, var(--tint) 70%, var(--text)); }
-
-/*
- * Subtle colour coding, one hue for each part of the page. The card above the diary takes the hue of its tab, and
- * each tab carries a dot of its own. The diary, dashboard and chat each have theirs; the debug log stays gray.
- */
-.entry-card, .signin, .setup { --tint: var(--tint-log); }
-.entry-card[data-tab="prep"] { --tint: var(--tint-prep); }
-.entry-card[data-tab="meals"] { --tint: var(--tint-meals); }
-.diary-card { --tint: var(--tint-diary); }
-.dashboard-card, .day-card { --tint: var(--tint-dashboard); }
-.error-card { --tint: var(--danger); }
-.debug { --tint: var(--chart-axis); }
+.error-card { border-color: color-mix(in srgb, var(--danger) 45%, var(--card-border)); }
 
 .field {
   display: flex;
@@ -197,6 +194,24 @@ tr.editing .amount-note { margin: 4px 0 0; min-width: 11em; white-space: normal;
 }
 .field > span { font-size: 0.85rem; color: var(--muted); }
 .row { display: flex; flex-wrap: wrap; gap: 0 12px; }
+/*
+ * The meal in the log form (DR-55): a glyph each, no meal first, in a segmented control; the one chosen is raised, in its
+ * colour, and named beside the glyphs.
+ */
+.when-row { align-items: flex-end; }
+.meal-picker { display: inline-flex; align-items: center; gap: 2px; margin: 0 0 12px; padding: 3px; border: 0; border-radius: calc(var(--radius) + 3px); background: var(--raised); min-inline-size: 0; }
+.meal-choice { position: relative; display: grid; place-items: center; width: 40px; height: 36px; border-radius: var(--radius); color: var(--muted); cursor: pointer; }
+.meal-choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.meal-choice .meal-glyph { width: 20px; height: 20px; color: var(--muted); }
+.meal-choice:hover .meal-glyph { color: var(--text); }
+.meal-choice:has(input:checked) { background: var(--surface); box-shadow: 0 1px 2px rgb(0 0 0 / 0.14); }
+.meal-choice:has(input:checked) .meal-glyph-breakfast { color: color-mix(in srgb, var(--meal-breakfast), var(--text) var(--glyph-ink)); }
+.meal-choice:has(input:checked) .meal-glyph-lunch { color: color-mix(in srgb, var(--meal-lunch), var(--text) var(--glyph-ink)); }
+.meal-choice:has(input:checked) .meal-glyph-dinner { color: color-mix(in srgb, var(--meal-dinner), var(--text) var(--glyph-ink)); }
+.meal-choice:has(input:checked) .meal-glyph-snacks { color: color-mix(in srgb, var(--meal-snacks), var(--text) var(--glyph-ink)); }
+.meal-choice:has(input:checked) .meal-glyph-other { color: var(--text); }
+.meal-choice:has(input:focus-visible) { outline: 2px solid var(--accent-fg); outline-offset: 1px; }
+.meal-chosen { min-width: 4.5em; padding: 0 8px 0 6px; color: var(--muted); font-size: 0.85rem; white-space: nowrap; }
 .row[hidden] { display: none; }
 
 input, select, button {
@@ -205,50 +220,53 @@ input, select, button {
 }
 input, select {
   width: 100%;
-  padding: 8px 10px;
+  padding: 9px 12px;
   border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg);
+  border-radius: var(--radius);
+  background: var(--raised);
 }
 input:focus-visible, select:focus-visible, button:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-fg);
   outline-offset: 1px;
 }
 
 button {
   padding: 8px 14px;
   border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--surface);
+  border-radius: var(--radius);
+  background: var(--raised);
   cursor: pointer;
 }
+button:not(:disabled):hover { border-color: var(--faint); }
 button:disabled { opacity: 0.6; cursor: not-allowed; }
 button.saving { cursor: progress; }
 button.primary {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--accent-text);
-  font-weight: 600;
+  font-weight: 650;
 }
-/* Another colour and the day in words, so that logging on a day other than today can't go unnoticed. */
+button.primary:not(:disabled):hover { border-color: var(--accent); filter: brightness(1.05); }
+/* Lilac and the day in words, so that logging on a day other than today can't go unnoticed; amber stays today's (DR-55). */
 button.primary.other-day { background: var(--other-day); border-color: var(--other-day); color: var(--other-day-text); }
-button.link { border: none; background: none; color: var(--accent); text-decoration: underline; }
+button.primary.other-day:not(:disabled):hover { border-color: var(--other-day); }
+button.link { border: none; background: none; color: var(--accent-fg); text-decoration: underline; text-underline-offset: 2px; }
 /*
  * One size for every icon, so that swapping Delete and Undo moves nothing in the table. A full 44 px tap area
  * (their cell has no padding), and a real one: a hit area larger than the row would overlap the next row's button.
  * Gray at rest; on hover, the colour of what the button does.
  */
-button.icon { display: flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; padding: 0; border: none; background: none; color: var(--muted); line-height: 1; }
+button.icon { display: flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; padding: 0; border: none; border-radius: var(--radius); background: none; color: var(--muted); line-height: 1; }
 button.icon:focus-visible { outline-offset: -2px; }
 button.icon:not(:disabled):hover { color: var(--danger); }
-button.icon.undo:not(:disabled):hover, button.icon.edit:not(:disabled):hover, button.icon.repeat:not(:disabled):hover, button.icon.ask:not(:disabled):hover { color: var(--accent); }
+button.icon.undo:not(:disabled):hover, button.icon.edit:not(:disabled):hover, button.icon.repeat:not(:disabled):hover, button.icon.ask:not(:disabled):hover { color: var(--accent-fg); }
 button.not-owned:not(:disabled):hover { color: var(--text); }
 /*
  * (i) beside a heading or a button opens an explanation (DR-51). Smaller than a row's icons, since it sits in a line
  * of text; its tap area reaches past it, without moving what is around it.
  */
 button.icon.info { display: inline-flex; vertical-align: middle; width: 1.75rem; height: 1.75rem; padding: 0; margin: -0.25rem 0; font-size: 1rem; }
-button.icon.info:not(:disabled):hover { color: var(--accent); }
+button.icon.info:not(:disabled):hover { color: var(--accent-fg); }
 button.icon.info svg { display: block; width: 1em; height: 1em; }
 /* The same size and weight wherever it opens from, such as a small label or a heading. */
 .info-note { font-size: 1rem; font-weight: normal; }
@@ -256,7 +274,7 @@ button.icon.info svg { display: block; width: 1em; height: 1em; }
 .info-note ul { padding-left: 1.1em; }
 .info-note li + li { margin-top: 4px; }
 .card-title { display: flex; align-items: center; gap: 2px; margin-bottom: 12px; }
-.card-title h2 { margin: 0; color: color-mix(in srgb, var(--tint) 70%, var(--text)); }
+.card-title h2 { margin: 0; }
 .builder-head { display: flex; align-items: center; gap: 2px; margin: 0 0 8px; }
 .builder-head h3 { margin: 0; }
 .not-owned svg, button.edit svg, button.repeat svg, button.ask svg { display: block; width: 1em; height: 1em; }
@@ -267,12 +285,13 @@ button.icon.info svg { display: block; width: 1em; height: 1em; }
 .row-actions { display: flex; justify-content: flex-end; min-width: 8.25rem; }
 /* The + button says what it adds ("+250 ml"), so it is as wide as its text, on today's rows only. */
 button.icon.increment { width: auto; min-width: 2.75rem; padding: 0 6px; font-size: 0.85rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
-button.icon.increment:not(:disabled):hover { color: var(--accent); }
+button.icon.increment:not(:disabled):hover { color: var(--accent-fg); }
 .not-owned-note, .info-note {
   max-width: min(22em, calc(100vw - 32px));
   padding: 10px 14px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius);
+  box-shadow: 0 10px 28px -12px rgb(0 0 0 / 0.35);
   background: var(--surface);
   color: var(--text);
   white-space: normal;
@@ -298,7 +317,7 @@ legend { font-size: 0.85rem; color: var(--muted); padding: 0 4px; }
 .notice {
   background: var(--notice-bg);
   border: 1px solid var(--notice-border);
-  border-radius: 8px;
+  border-radius: var(--radius);
   padding: 10px 14px;
 }
 
@@ -307,44 +326,67 @@ legend { font-size: 0.85rem; color: var(--muted); padding: 0 4px; }
 .row-alert p { margin: 0; }
 .row-alert p + p { margin-top: 6px; }
 
-.table-wrap { overflow-x: auto; }
+/* Positioned, so that the hidden names in its headings stay inside its scroll and don't widen the page. */
+.table-wrap { position: relative; overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
-th, td { padding: 8px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
-tbody td:nth-child(2) { white-space: normal; min-width: 12em; }
-thead th { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
-tbody tr:nth-child(even) { background: var(--row-alt); }
-tfoot th, tfoot td { font-weight: 600; border-bottom: none; }
+th, td { padding: 8px; border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent); text-align: left; white-space: nowrap; }
+tbody td.food { white-space: normal; min-width: 12em; width: 100%; }
+thead th { font-size: 0.78rem; color: var(--muted); font-weight: 500; }
+tfoot th, tfoot td { font-weight: 700; border-bottom: none; border-top: 2px solid var(--border); }
 tbody td:last-child { padding: 0; }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 tr.pending { opacity: 0.7; }
+/* A macronutrient's column heading is its colour (DR-55); its name is in the tooltip and for assistive technology. */
+.macro-key { display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; vertical-align: 1px; }
 /*
- * Each meal's summary closes its entries (DR-48): no meal name and nothing under Meal or Food, so it reads as a summary of
- * the rows above. Under Amount to Fat, a bar of its macronutrients, as long as its share of the day's largest meal;
- * after Fat, the meal's energy.
+ * Each meal heads its entries (DR-55, revising DR-48): its glyph and name, its energy under the energy column, and under
+ * Protein to Fat a slim bar of its macronutrients, as long as its share of the day's largest meal. Entries sit indented
+ * under the name, so the heading reads as theirs.
  */
-tbody tr.meal-stats { background: none; }
-/* Every entry keeps its line, the last one too, so the summary is not read as part of the entry above it. */
-tr.meal-stats td { padding-block: 8px; vertical-align: middle; }
-/* A slim bar with no text in it, as long as the meal's share of the day's largest meal. */
-.meal-bar { display: flex; gap: 2px; height: 10px; min-width: 4px; }
+tr.meal-head th, tr.meal-head td { height: 50px; padding-top: 14px; vertical-align: middle; border-bottom: 1px solid var(--border); }
+tbody + tbody tr.meal-head th, tbody + tbody tr.meal-head td { border-top: 1px solid var(--border); }
+tr.meal-head th { font-weight: 650; }
+.meal-name { display: inline-flex; align-items: center; gap: 12px; }
+.meal-glyph { width: 22px; height: 22px; flex: none; }
+.meal-name .meal-glyph { stroke-width: 2; }
+/* A meal's glyph in its colour, with some ink in light mode, where the morning's pale lilac would hardly show as a line. */
+.meal-glyph-breakfast { color: color-mix(in srgb, var(--meal-breakfast), var(--text) var(--glyph-ink)); }
+.meal-glyph-lunch { color: color-mix(in srgb, var(--meal-lunch), var(--text) var(--glyph-ink)); }
+.meal-glyph-dinner { color: color-mix(in srgb, var(--meal-dinner), var(--text) var(--glyph-ink)); }
+.meal-glyph-snacks { color: color-mix(in srgb, var(--meal-snacks), var(--text) var(--glyph-ink)); }
+.meal-glyph-other { color: color-mix(in srgb, var(--meal-other), var(--text) var(--glyph-ink)); }
+.meal-sum-energy { font-weight: 650; }
+tbody td.food { padding-left: 42px; }
+/* A slim bar with no text in it, as long as the meal's share of the day's largest meal, ending under Fat. */
+.meal-bar { display: flex; gap: 2px; height: 6px; min-width: 4px; margin-left: auto; }
 .meal-seg { flex: 1 1 0; min-width: 0; border-radius: 3px; }
-/* In the column after Fat, where it keeps its place whatever the bar's length. */
-.meal-sum-energy { display: block; padding-left: 8px; color: var(--muted); font-size: 0.8rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.meal-none { color: var(--muted); font-size: 0.8rem; }
+.meal-none { color: var(--muted); font-size: 0.8rem; font-weight: 400; }
+/*
+ * A row's buttons show on the row pointed at or tabbed into (DR-55), and always on a touch screen. A deleted entry's
+ * Undo, a row being edited and a row with something under way keep theirs in view.
+ */
+tbody tr:not(.meal-head) { transition: background-color 0.12s; }
+tbody tr:not(.meal-head):hover { background: var(--row-alt); }
+tbody tr:not(.deleted, .editing, .pending) .row-actions > * { opacity: 0; transition: opacity 0.12s; }
+tbody tr:not(.deleted, .editing, .pending):hover .row-actions > *,
+tbody tr:not(.deleted, .editing, .pending):focus-within .row-actions > *,
+tbody tr .row-actions > [aria-busy="true"] { opacity: 1; }
+@media (hover: none) { tbody tr .row-actions > * { opacity: 1 !important; } }
+@media (prefers-reduced-motion: reduce) { tbody tr .row-actions > *, tbody tr:not(.meal-head) { transition: none; } }
 /* A row being edited keeps its height and the table's width. If the window is too narrow for that, Save and Cancel stay in view. */
 tr.editing td { padding-block: 0; }
 /* Their controls make these the widest cells in their columns, so a little less padding keeps the table its width. */
-tr.editing td:nth-child(1), tr.editing td:nth-child(3) { padding-inline: 4px; }
+tr.editing td:nth-child(2) { padding-inline: 4px; }
 tr.editing input, tr.editing select { padding: 4px 6px; }
 tr.editing select { width: auto; }
 tr.editing input { width: 4rem; text-align: right; }
-tr.editing td:last-child { position: sticky; right: 0; background: var(--card-bg, var(--surface)); }
+tr.editing td:last-child { position: sticky; right: 0; background: var(--surface); }
 /* Save is a button and Cancel a link, in words, so that Cancel never looks like the delete button it replaces. */
 tr.editing .row-actions { gap: 4px; align-items: center; min-height: 2.75rem; }
 tr.editing .row-actions button { padding: 3px 8px; font-size: 0.85rem; }
 tr.editing .row-actions button.link { padding-inline: 4px; }
-/* The meal and, under it, the day, which moves the entry to another. */
-.when-edit { display: flex; flex-direction: column; gap: 4px; padding-block: 4px; }
+/* Under the food's name, the meal and the day, which moves the entry to another. */
+.when-edit { display: flex; flex-wrap: wrap; gap: 4px; padding-block: 4px; }
 tr.editing .when-edit input[type="date"] { width: auto; text-align: left; }
 .amount-edit { display: flex; justify-content: flex-end; gap: 4px; }
 tr.editing .amount-edit select { max-width: 4.5rem; }
@@ -356,7 +398,7 @@ tr.deleted td:not(:last-child) { color: var(--muted); text-decoration: line-thro
   display: inline-block;
   margin-left: 6px;
   padding: 0 6px;
-  border-radius: 4px;
+  border-radius: 999px;
   font-size: 0.75rem;
   background: var(--notice-bg);
   border: 1px solid var(--notice-border);
@@ -418,7 +460,7 @@ summary { cursor: pointer; color: var(--muted); margin-bottom: 8px; }
   list-style: none;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius);
   box-shadow: 0 6px 20px rgb(0 0 0 / 0.15);
 }
 .opt {
@@ -431,7 +473,7 @@ summary { cursor: pointer; color: var(--muted); margin-bottom: 8px; }
   cursor: pointer;
 }
 .opt[aria-selected="true"], .opt:hover { background: var(--row-alt); }
-.opt[aria-selected="true"] { box-shadow: inset 3px 0 0 var(--accent); }
+.opt[aria-selected="true"] { box-shadow: inset 3px 0 0 var(--accent-fg); }
 .opt-name { overflow-wrap: anywhere; }
 .opt-energy { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .opt-sub, .opt-serving { font-size: 0.85rem; color: var(--muted); }
@@ -443,7 +485,7 @@ summary { cursor: pointer; color: var(--muted); margin-bottom: 8px; }
 .opt-flag { font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; font-size: 0.95rem; vertical-align: -1px; }
 .opt-serving { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .opt mark { background: none; color: inherit; font-weight: 700; }
-.opt-custom { display: block; color: var(--accent); }
+.opt-custom { display: block; color: var(--accent-fg); }
 .opt-note { padding: 8px 12px; color: var(--muted); font-size: 0.85rem; }
 .combo-suggestion { margin: 4px 0 0; font-size: 0.85rem; color: var(--muted); }
 .combo-suggestion[hidden] { display: none; }
@@ -459,40 +501,49 @@ summary { cursor: pointer; color: var(--muted); margin-bottom: 8px; }
   white-space: nowrap;
 }
 
-/* The card above the diary: the log form, and the Meal prep tab (#55). */
-.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border); margin-bottom: 12px; }
+/*
+ * The card above the diary: the log form, and the Meal prep tab (#55). The tabs are a quiet segmented control, each its
+ * glyph, with its name beside it only when chosen (DR-55); every name is still there for assistive technology.
+ */
+.tabs { display: inline-flex; gap: 2px; padding: 3px; margin-bottom: 14px; border-radius: calc(var(--radius) + 3px); background: var(--raised); }
 .tabs[hidden] { display: none; }
-.tabs [role="tab"] { display: flex; align-items: center; gap: 6px; padding: 4px 12px 8px; border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); font-size: 1.05rem; }
+.tabs [role="tab"] { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 11px; border: none; border-radius: var(--radius); background: none; color: var(--muted); font-size: 0.95rem; white-space: nowrap; }
 .tabs [role="tab"][hidden] { display: none; }
-.tabs [role="tab"][aria-selected="true"] { color: var(--text); border-bottom-color: var(--tint, var(--accent)); font-weight: 600; }
-.tabs [role="tab"]::before { content: ""; width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--tab-tint); opacity: 0.6; }
-.tabs [role="tab"][aria-selected="true"]::before { opacity: 1; }
-#tab-log { --tab-tint: var(--tint-log); }
-#tab-prep { --tab-tint: var(--tint-prep); }
-#tab-meals { --tab-tint: var(--tint-meals); }
-.count { padding: 0 7px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; background: var(--row-alt); border: 1px solid var(--border); }
+.tabs [role="tab"]:not(:disabled):hover { color: var(--text); }
+.tabs [role="tab"][aria-selected="true"] { color: var(--text); background: var(--surface); box-shadow: 0 1px 2px rgb(0 0 0 / 0.12); font-weight: 600; }
+.tabs [role="tab"] .glyph { width: 18px; height: 18px; flex: none; }
+.count { min-width: 18px; padding: 0 5px; border-radius: 999px; font-size: 0.72rem; line-height: 18px; text-align: center; font-weight: 600; background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--muted); }
 
-/* Where the search looks: one chip per source, any of them on. */
-.sources { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; font-size: 0.85rem; color: var(--muted); }
+/* Where the search looks: one glyph per source, any of them on, with a dot of amber; at the end of the search field. */
+.food-field { position: relative; }
+.food-field .combo input { height: 48px; padding-left: 14px; font-size: 1.02rem; }
+.food-field:has(.sources:not([hidden])) .combo input { padding-right: 130px; }
+.sources { position: absolute; top: 6px; right: 6px; display: flex; align-items: center; gap: 2px; padding-left: 8px; border-left: 1px solid var(--border); }
 .sources[hidden] { display: none; }
-button.chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 11px 2px 9px; border-radius: 999px; font-size: 0.85rem; color: var(--muted); }
-button.chip::before { content: ""; width: 0.9em; text-align: center; }
-button.chip[aria-pressed="true"] { color: var(--text); border-color: var(--accent); background: var(--row-alt); }
-button.chip[aria-pressed="true"]::before { content: "✓"; color: var(--accent); font-weight: 700; }
+button.chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; font-size: 0.88rem; color: var(--muted); background: var(--surface); }
+button.chip .glyph { width: 17px; height: 17px; flex: none; }
+button.chip.source { position: relative; justify-content: center; width: 36px; height: 34px; padding: 0; border: none; background: none; color: var(--faint); }
+button.chip.source:not(:disabled):hover { color: var(--text); background: var(--raised); }
+button.chip.source[aria-pressed="true"] { color: var(--text); }
+button.chip.source[aria-pressed="true"]::after { content: ""; position: absolute; bottom: 2px; width: 4px; height: 4px; border-radius: 50%; background: var(--accent); }
 /* The only source on can't be turned off; it is still on, so it doesn't fade. */
 button.chip:disabled { opacity: 1; cursor: default; }
 
 /* Meal preps on hand, offered under an empty search. */
-.on-hand { display: grid; gap: 8px; margin: -4px 0 12px; }
+.on-hand { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 12px; }
 .on-hand[hidden] { display: none; }
 .on-hand-head { margin: 0 0 4px; font-size: 0.8rem; color: var(--muted); }
 .on-hand-group[hidden] { display: none; }
 button.chip[hidden] { display: none; }
 .on-hand ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-button.on-hand-item { display: flex; align-items: baseline; gap: 8px; padding: 4px 12px; border-radius: 999px; background: var(--row-alt); }
-.on-hand-detail { font-size: 0.8rem; color: var(--muted); }
+button.on-hand-item { display: flex; align-items: center; gap: 9px; min-height: 38px; padding: 4px 14px 4px 10px; border-radius: 999px; background: var(--surface); }
+button.on-hand-item > .glyph { width: 17px; height: 17px; flex: none; color: var(--muted); }
+.on-hand-detail { font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+/* What is left of a batch, as a level in a small jar. */
+.level { position: relative; flex: none; width: 9px; height: 17px; border: 1.5px solid var(--muted); border-radius: 3px; overflow: hidden; }
+.level::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: var(--level, 0%); background: var(--muted); }
 .entry-fields[hidden], .prep-fields[hidden] { display: none; }
-.opt-kind { font-size: 0.75rem; font-weight: 600; color: var(--accent); }
+.opt-kind { font-size: 0.75rem; font-weight: 600; color: var(--accent-fg); }
 
 /* A prep chosen in the log form: what is left of the batch, then the share to eat. */
 .batch { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-bottom: 12px; }
@@ -518,7 +569,7 @@ button.on-hand-item { display: flex; align-items: baseline; gap: 8px; padding: 4
 .prep-portions summary { margin-bottom: 0; font-size: 0.85rem; }
 .prep-portions ul { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 4px; }
 .prep-portions li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
-.prep-builder { border: 1px solid color-mix(in srgb, var(--tint, var(--border)) 35%, var(--border)); border-radius: 8px; padding: 12px; margin: 12px 0; background: var(--surface); }
+.prep-builder { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; margin: 12px 0; background: var(--raised); }
 .prep-builder[hidden] { display: none; }
 .prep-builder h3 { margin: 0 0 8px; }
 
@@ -578,29 +629,62 @@ button.on-hand-item { display: flex; align-items: baseline; gap: 8px; padding: 4
 .meal-amount { white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--muted); }
 .meal-card > .status:empty { display: none; }
 
-/* The day shown, between the arrows that step to the day before and after (#19). */
-.day-nav { display: flex; align-items: center; gap: 8px; }
-.day-nav h2 { margin: 0; min-width: 7em; padding: 4px 12px; border-radius: 999px; text-align: center; }
-/* Another day than today: the amber of the Log button, which logs on this day too (DR-53). */
+/*
+ * The day shown (#19, DR-53): the arrows step a day, the week between them picks one (DR-55), and the day is named after
+ * them. Today is amber wherever it shows; another day than today is lilac, as the Log button that logs on it.
+ */
+.day-nav { display: flex; align-items: center; gap: 6px; }
+.day-nav h2 { display: inline-flex; align-items: center; gap: 7px; margin: 0; padding: 5px 12px; border-radius: 999px; font-size: 1rem; white-space: nowrap; }
+.day-nav h2:not(.other-day)::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
 .day-nav h2.other-day { background: var(--other-day); color: var(--other-day-text); }
+.week-strip { display: flex; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.week-strip-slot { display: flex; }
+.day-bar button.week-day { position: relative; display: grid; justify-items: center; gap: 3px; width: 38px; height: auto; padding: 6px 0 9px; border: 0; border-radius: var(--radius); background: none; color: var(--muted); }
+.day-bar button.week-day:not(:disabled):hover { background: var(--raised); }
+.week-plot { position: relative; width: 12px; height: 26px; }
+.week-bar { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 2px; background: color-mix(in srgb, var(--text) 24%, transparent); }
+.week-burnt { position: absolute; left: -4px; right: -4px; height: 2px; margin-bottom: -1px; border-radius: 1px; background: var(--burnt); opacity: 0.5; }
+.week-burnt.partial { background: repeating-linear-gradient(90deg, var(--burnt) 0 3px, transparent 3px 5px); }
+.week-day.unknown .week-plot { border-bottom: 2px dotted var(--faint); }
+.week-initial { font-size: 0.7rem; line-height: 1; }
+.week-date { font-size: 0.92rem; line-height: 1; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+/* The day shown is raised out of the strip; its column in full ink. */
+.day-bar button.week-day.shown { background: var(--surface); color: var(--text); box-shadow: var(--card-shadow), 0 0 0 1px var(--card-border); }
+.week-day.shown .week-bar { background: var(--text); }
+.week-day.shown .week-burnt { opacity: 1; }
+/* Today: amber, with a dot under its date, wherever the strip has it. */
+.week-day.today .week-bar { background: var(--accent); }
+.week-day.today .week-date { color: var(--accent-fg); }
+.week-day.today::after { content: ""; position: absolute; bottom: 3px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--accent); }
+/* Another day than today, shown: the lilac of its Log button. */
+.day-bar button.week-day.shown:not(.today) { box-shadow: var(--card-shadow), 0 0 0 1.5px var(--other-day); }
 /*
  * Every button of the day, Refresh included, is one height. The arrows and the calendar are squares of that height,
  * and the buttons in words share one padding, so no button in the row stands out by its size.
  */
 .day-bar button { display: inline-flex; align-items: center; justify-content: center; height: var(--bar-button); padding: 0 14px; line-height: 1; }
-.day-bar button.day-step, .day-bar button.day-pick { width: var(--bar-button); padding: 0; }
-button.day-refresh { gap: 6px; }
-button.day-refresh svg { display: block; width: 1em; height: 1em; }
+.day-bar button.day-step, .day-bar button.day-pick { width: var(--bar-button); padding: 0; border-color: transparent; background: none; color: var(--muted); }
+.day-bar button.day-step:not(:disabled):hover, .day-bar button.day-pick:not(:disabled):hover { color: var(--text); background: var(--raised); }
+.day-step .glyph { width: 20px; height: 20px; }
+/* Refresh is its arrow alone, a square like the day's other buttons; its accessible name and tooltip name it (DR-55). */
+.day-bar button.day-refresh { width: var(--bar-button); padding: 0; border-color: transparent; background: none; color: var(--muted); }
+.day-bar button.day-refresh:not(:disabled):hover { color: var(--text); background: var(--raised); }
+button.day-refresh svg { display: block; width: 1.1em; height: 1.1em; }
+.day-refresh-label { display: none; }
 /* Today, when today is shown: the rule above would otherwise show it. */
 .day-bar button[hidden] { display: none; }
-/* The date written out; on a phone, its short form (below). */
-.day-label-short { display: none; }
+/* Beside the week, the date in its short form ("17 Nov 2026"): the week already shows the weekday. */
+.day-label-long { display: none; }
 /* Without the room for one line, the day gets a line of its own under the name, and Refresh goes beside the account's buttons. */
-@container page (max-width: 760px) {
+@container page (max-width: 900px) {
   .top { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "title refresh account" "day day day"; }
   .day-bar { display: contents; }
-  .day-nav { grid-area: day; justify-self: start; }
+  .day-nav { grid-area: day; justify-self: start; flex-wrap: wrap; }
   .day-refresh { grid-area: refresh; }
+}
+/* Without room for the week, the arrows, the day's name, the calendar and Today are enough: they reach every day. */
+@container page (max-width: 560px) {
+  .week-strip-slot { display: none; }
 }
 /* The calendar opens the browser's date picker from a field kept out of sight under it. */
 .day-pick-wrap { position: relative; display: inline-flex; }
@@ -609,28 +693,10 @@ button.day-pick svg { display: block; width: 1em; height: 1em; }
 .prep-card-head button { white-space: nowrap; }
 .prep-card > .status:empty { display: none; }
 
-/* Dashboard (DR-38): the viewed day, then the 7 days ending on it. */
+/* Dashboard (DR-38): the 7 days ending on the day shown; the day itself is in the card beside the log (DR-55). */
 .dashboard { display: grid; gap: 24px; }
 .dashboard h3 { font-size: 1rem; margin: 0 0 12px; }
 .dash-summary { margin: -6px 0 12px; }
-.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
-/* Each tile in the colour of its series in the charts, and energy in the dashboard's own. */
-.stat {
-  --stat-tint: var(--tint-dashboard);
-  border: 1px solid color-mix(in srgb, var(--stat-tint) 30%, var(--border));
-  border-radius: 8px;
-  padding: 10px 12px;
-  background: color-mix(in srgb, var(--stat-tint) 6%, var(--surface));
-  box-shadow: inset 3px 0 0 var(--stat-tint);
-}
-.stat-protein { --stat-tint: var(--macro-protein); }
-.stat-carbohydrates { --stat-tint: var(--macro-carbohydrates); }
-.stat-fat { --stat-tint: var(--macro-fat); }
-.stat-label { font-size: 0.8rem; color: var(--muted); }
-.stat-value { font-size: 1.35rem; font-weight: 600; }
-.stat-note { font-size: 0.8rem; color: var(--muted); }
-/* Two tiles a row on a phone, so that the energy tile's calories burnt fit on a line or two. */
-@media (max-width: 600px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /*
  * The day's totals beside the log (DR-47, DR-49). The log card alone sets the row's height: the totals card is sized as
@@ -643,7 +709,9 @@ button.day-pick svg { display: block; width: 1em; height: 1em; }
 .log-area { container: log-area / inline-size; }
 .log-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(270px, 38%); gap: 16px; margin-bottom: 16px; }
 .log-row > .card { margin-bottom: 0; }
-.day-card { container: day-card / size; overflow-y: auto; padding: 12px 14px; display: flex; flex-direction: column; }
+.day-card { container: day-card / size; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; position: relative; isolation: isolate; }
+/* A low sun behind the ring: the one glow on the page. */
+.day-card::before { content: ""; position: absolute; z-index: -1; left: -90px; top: -40px; width: 320px; height: 320px; border-radius: 50%; background: radial-gradient(closest-side, var(--glow), transparent); pointer-events: none; }
 .day-card-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; margin-bottom: 6px; }
 .day-card-head h2 { font-size: 1rem; margin: 0; }
 .day-card-head .link { font-size: 0.85rem; padding: 0; }
@@ -652,11 +720,13 @@ button.day-pick svg { display: block; width: 1em; height: 1em; }
 /* The difference is the strongest figure; eaten and burnt sit beside it, in the same type as each other. */
 .day-balance { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 16px; margin: 0 0 8px; }
 .day-delta { margin: 0; color: var(--muted); font-size: 0.9rem; line-height: 1.2; }
-.day-delta strong { color: var(--text); font-size: 1.5rem; font-weight: 700; margin-right: 2px; font-variant-numeric: tabular-nums; }
+.day-delta strong { color: var(--text); font-family: var(--font-figures); font-size: 1.45rem; font-weight: 600; letter-spacing: -0.02em; margin-right: 4px; font-variant-numeric: tabular-nums; }
 /* Beside the difference they stack; when there is no room beside it they drop under it, side by side on one line. */
 .day-inout { flex: 1 1 8.5em; display: flex; flex-wrap: wrap; gap: 0 14px; margin: 0; font-size: 0.85rem; line-height: 1.3; }
-.day-inout div { display: flex; gap: 6px; white-space: nowrap; }
-.day-inout dt { color: var(--muted); min-width: 3.2em; }
+.day-inout div { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+/* A fork for eaten and a flame for burnt (DR-55). */
+.day-inout dt { display: inline-flex; color: var(--muted); }
+.day-inout dt .glyph { width: 17px; height: 17px; }
 .day-inout dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
 /* The ring by meal and, beside it, each macronutrient's grams, share and bar. */
 .day-figures { display: flex; align-items: center; gap: 14px; }
@@ -668,7 +738,7 @@ button.day-pick svg { display: block; width: 1em; height: 1em; }
 .ring-over { fill: none; stroke-width: 2.5; stroke-linecap: round; }
 .ring-tick { stroke-width: 2.5; stroke-linecap: round; }
 .ring-tick-halo { stroke: var(--surface); stroke-width: 6; stroke-linecap: round; }
-.ring-figure { fill: var(--text); font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ring-figure { fill: var(--text); font-family: var(--font-figures); font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .ring-caption { fill: var(--muted); font-size: 9px; }
 /* In the small ring the percentage stands alone, in the middle. */
 .ring-figure { transform: translateY(6px); }
@@ -681,8 +751,12 @@ button.day-pick svg { display: block; width: 1em; height: 1em; }
 .day-macro-bar { grid-column: 1 / -1; height: 4px; margin-top: 1px; border-radius: 2px; background: var(--chart-grid); overflow: hidden; }
 .day-macro-bar > span { display: block; height: 100%; border-radius: 2px; }
 /* The ring's legend. */
-.day-meals { list-style: none; display: none; flex-wrap: wrap; gap: 2px 12px; padding: 0; margin: 10px 0 0; font-size: 0.8rem; color: var(--muted); }
+/* The ring's legend: each meal's glyph in its colour, and its energy. */
+.day-meals { list-style: none; display: none; flex-wrap: wrap; gap: 4px 14px; padding: 0; margin: 10px 0 0; font-size: 0.82rem; color: var(--muted); }
 .day-meals li { display: inline-flex; align-items: center; gap: 5px; }
+.day-meals li.none strong { color: var(--faint); font-weight: 400; }
+.day-meals .glyph { width: 16px; height: 16px; }
+.day-meals .chart-glyph { display: inline-flex; }
 .day-meals strong { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
 /* The week: a column of energy eaten per day, the calories burnt as a line, the difference above. */
 .day-week { flex: 1 1 auto; min-height: 0; display: none; flex-direction: column; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border); }
@@ -694,8 +768,8 @@ button.day-pick svg { display: block; width: 1em; height: 1em; }
 .day-week-day.current { color: var(--text); font-weight: 700; }
 /* The top margin leaves room for a difference over the tallest column. */
 .day-week-plot { position: relative; flex: 1 1 auto; width: 100%; min-height: 24px; margin-top: 15px; }
-.day-week-bar { position: absolute; bottom: 0; left: 18%; right: 18%; border-radius: 3px 3px 0 0; background: color-mix(in srgb, var(--tint-dashboard) 40%, var(--surface)); }
-.day-week-day.current .day-week-bar { background: var(--tint-dashboard); }
+.day-week-bar { position: absolute; bottom: 0; left: 18%; right: 18%; border-radius: 3px 3px 0 0; background: color-mix(in srgb, var(--text) 22%, transparent); }
+.day-week-day.current .day-week-bar { background: var(--text); }
 .day-week-burnt { position: absolute; left: 4%; right: 4%; height: 2px; margin-bottom: -1px; background: var(--burnt); box-shadow: 0 0 0 1.5px var(--surface); }
 .day-week-burnt.partial { background: repeating-linear-gradient(90deg, var(--burnt) 0 4px, transparent 4px 7px); box-shadow: none; }
 .day-week-diff { position: absolute; left: -4px; right: -4px; margin-bottom: 3px; text-align: center; font-size: 10.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -724,25 +798,10 @@ button.day-pick svg { display: block; width: 1em; height: 1em; }
 .chart-empty { color: var(--muted); font-size: 0.9rem; margin: 0; }
 .chart-legend { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 0; margin: 8px 0; font-size: 0.85rem; color: var(--muted); }
 .chart-legend li { display: inline-flex; align-items: center; gap: 6px; }
-.chart-key { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+.chart-key { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.chart-glyph { display: inline-flex; flex: none; }
+.chart-glyph .glyph { width: 17px; height: 17px; stroke-width: 2.1; }
 .chart-figure { color: var(--text); font-variant-numeric: tabular-nums; }
-/* The segmented bar: each block as wide as its share, a 2px gap of the surface between them. */
-.seg-bar { position: relative; display: flex; gap: 2px; height: 28px; }
-/* Calories burnt beyond the energy eaten: an outline up to the marker, with nothing in it. */
-.seg.seg-rest { border: 1px dashed var(--chart-axis); background: transparent; }
-/* Where the calories burnt fall on the bar, with a halo of the surface so it shows over a block. */
-.seg-marker {
-  position: absolute; top: -4px; bottom: -4px; width: 2px; transform: translateX(-1px);
-  border-radius: 1px; box-shadow: 0 0 0 1.5px var(--surface); pointer-events: auto;
-}
-.seg {
-  flex: 1 1 0; min-width: 0; border-radius: 4px; overflow: hidden;
-  display: flex; align-items: center; padding: 0 8px;
-  color: #ffffff; font-size: 0.8rem; font-weight: 600; white-space: nowrap;
-}
-/* Near-black where white would fall under 4.5:1: breakfast's yellow in both themes, dinner's light violet in the dark one. */
-.seg-breakfast { color: #0b0b0b; }
-@media (prefers-color-scheme: dark) { .seg-dinner { color: #0b0b0b; } }
 /* The column chart: an SVG scaled to its box, with a tooltip laid over it. */
 .chart-plot { position: relative; }
 .chart-plot svg { display: block; width: 100%; height: auto; overflow: visible; }
@@ -753,10 +812,13 @@ button.day-pick svg { display: block; width: 1em; height: 1em; }
 .chart-column.current .chart-day { fill: var(--text); font-weight: 600; }
 .chart-hit { fill: transparent; pointer-events: all; }
 .chart-column.active .chart-hit { fill: var(--row-alt); }
-.chart-column:focus-visible .chart-hit { stroke: var(--accent); stroke-width: 2; }
+.chart-column:focus-visible .chart-hit { stroke: var(--accent-fg); stroke-width: 2; }
+/* Today, in every chart: an amber dot under its day. */
+.chart-today { fill: var(--accent); }
+.chart-column.today .chart-day { fill: var(--accent-fg); font-weight: 600; }
 .chart-tooltip {
   position: absolute; top: 0; transform: translateX(4px); pointer-events: none; z-index: 1;
-  background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 10px;
   box-shadow: 0 4px 14px rgb(0 0 0 / 0.12); font-size: 0.8rem; white-space: nowrap;
 }
 .chart-tooltip.flip { transform: translateX(calc(-100% - 4px)); }
@@ -778,10 +840,12 @@ button.day-pick svg { display: block; width: 1em; height: 1em; }
 .chart-marker-halo { stroke: var(--surface); stroke-width: 5; stroke-linecap: round; }
 .chart-table { margin: 8px 0 0; }
 .chart-table summary { font-size: 0.85rem; margin-bottom: 4px; }
+/* Figures in the tables under the charts in proportional digits, so each cell is as wide as its text measures. */
+.chart-table .num { font-variant-numeric: normal; }
 
 /* Chat (DR-41): a panel on the right, beside the diary. */
 :root { --chat-width: 380px; }
-.chat-toggle[aria-expanded="true"] { background: var(--row-alt); border-color: var(--accent); }
+.chat-toggle[aria-expanded="true"] { background: var(--surface); border-color: var(--accent-fg); }
 .chat-toggle[hidden] { display: none; }
 body.chat-open main { margin-right: calc(var(--chat-width) + 16px); }
 .chat-panel {
@@ -795,15 +859,13 @@ body.chat-open main { margin-right: calc(var(--chat-width) + 16px); }
   display: flex;
   flex-direction: column;
   padding: 12px 16px;
-  --tint: var(--tint-chat);
-  --row-alt: color-mix(in srgb, var(--tint) var(--tint-alt), var(--surface));
-  background: color-mix(in srgb, var(--tint) var(--tint-wash), var(--surface));
-  border-left: 1px solid color-mix(in srgb, var(--tint) 30%, var(--border));
-  box-shadow: inset 0 4px 0 var(--tint);
+  background: var(--surface);
+  border-left: 1px solid var(--card-border);
+  box-shadow: -14px 0 34px -24px rgb(0 0 0 / 0.5);
 }
 .chat-panel[hidden] { display: none; }
 .chat-head { display: flex; align-items: center; gap: 8px; }
-.chat-head h2 { flex: 1; margin: 0; color: color-mix(in srgb, var(--tint) 70%, var(--text)); }
+.chat-head h2 { flex: 1; margin: 0; }
 .chat-head button.icon { width: 2.25rem; height: 2.25rem; }
 .chat-head button.icon:not(:disabled):hover { color: var(--text); }
 .chat-about { margin: 6px 0 0; color: var(--muted); font-size: 0.85rem; overflow-wrap: anywhere; }
@@ -828,10 +890,10 @@ body.chat-open main { margin-right: calc(var(--chat-width) + 16px); }
 .chat-form textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .chat-form .actions { margin-top: 8px; }
 .chat-status { margin: 6px 0 0; min-height: 1.45em; color: var(--muted); font-size: 0.85rem; }
-/* A proposal in the colour of what it does: green to log, the diary's blue to change, red to delete. */
-.proposal { --tint: var(--accent); padding: 10px 12px; border: 1px solid var(--tint); border-left-width: 4px; border-radius: 8px; background: color-mix(in srgb, var(--tint) 6%, var(--surface)); }
-.proposal-log { --tint: var(--tint-log); }
-.proposal-edit { --tint: var(--tint-diary); }
+/* A proposal in the colour of what it does: amber to log, as the Log button; lilac to change; red to delete. */
+.proposal { --tint: var(--accent); padding: 10px 12px; border: 1px solid var(--tint); border-left-width: 4px; border-radius: var(--radius); background: color-mix(in srgb, var(--tint) 6%, var(--surface)); }
+.proposal-log { --tint: var(--accent); }
+.proposal-edit { --tint: var(--meal-lunch); }
 .proposal-delete { --tint: var(--danger); }
 .proposal.settled { border-color: var(--border); border-left-color: color-mix(in srgb, var(--tint) 40%, var(--border)); background: var(--surface); }
 .proposal h3 { margin: 0 0 8px; font-size: 1rem; }
@@ -852,21 +914,17 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 @media (max-width: 600px) {
   main { padding: 12px 8px; }
   .card { padding: 12px; }
-  /* Tabs that fit the screen: no dot (the card's stripe has the colour), and less room round each. */
-  .tabs [role="tab"] { gap: 5px; padding-inline: 7px; font-size: 0.95rem; white-space: nowrap; }
-  .tabs [role="tab"]::before { display: none; }
+  /* Tabs that fit the screen: less room round each. */
+  .tabs [role="tab"] { gap: 5px; padding-inline: 8px; }
   /* A meal prep on hand: what is left goes under the name when there is no room beside it. */
   button.on-hand-item { flex-wrap: wrap; row-gap: 0; text-align: left; }
-  /* Room for a share's percentage in the narrower blocks of the dashboard's bars. */
-  .seg { padding: 0 4px; }
   /* Room for the name, Refresh and the account's buttons on one line of the narrowest phones. */
   .top { --top-pad: 8px; column-gap: 8px; }
   .top h1 { font-size: 1.3rem; }
-  .top .day-refresh, .top .account > button:not(.icon) { padding-inline: 10px; }
-  .day-nav { gap: 6px; }
-  .day-nav h2 { min-width: 0; padding-inline: 8px; font-size: 1.05rem; }
-  .day-label-short { display: inline; }
-  .day-label-long { display: none; }
+  .top .account > button:not(.icon) { padding-inline: 10px; }
+  .day-nav { gap: 4px; }
+  .day-nav h2 { min-width: 0; padding-inline: 10px; }
+  tbody td.food { padding-left: 8px; }
   /* The date and time need the whole line, or the field cuts them off. */
   .field:has(> input[type="datetime-local"]) { flex-basis: 100%; }
   /* An ingredient's name across the line, and its amount, energy and button under it. */
@@ -886,9 +944,6 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
   .top { column-gap: 6px; }
   .top h1 { font-size: 1.2rem; }
   .top .account > button:not(.icon) { padding-inline: 8px; font-size: 0.9rem; }
-  /* Refresh is its arrow alone, a square like the day's buttons; its aria-label still names it. */
-  .day-bar button.day-refresh { width: var(--bar-button); padding: 0; }
-  .day-refresh-label { display: none; }
 }
 
 /* Without room for both, the chat covers the diary. */

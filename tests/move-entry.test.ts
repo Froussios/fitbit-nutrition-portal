@@ -102,7 +102,7 @@ async function startApp() {
   return services;
 }
 
-const rows = () => [...document.querySelectorAll(".diary tbody tr:not(.meal-stats)")].map((r) => r.querySelector("td:nth-child(2)")?.textContent);
+const rows = () => [...document.querySelectorAll(".diary tbody tr:not(.meal-head)")].map((r) => r.querySelector("td.food")?.firstChild?.textContent);
 
 afterEach(() => {
   vi.unstubAllGlobals();

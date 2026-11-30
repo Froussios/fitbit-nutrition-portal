@@ -65,6 +65,15 @@ afterEach(() => {
   localStorage.clear();
 });
 
+/** Picks a meal by its glyph in the log form (DR-55). */
+function pickMeal($: <T extends HTMLElement>(selector: string) => T, value: string) {
+  const radio = $<HTMLInputElement>(`input[name="log-meal"][value="${value}"]`);
+  radio.checked = true;
+  radio.dispatchEvent(new Event("change"));
+}
+/** The meal picked in the log form, "" for no meal. */
+const mealPicked = ($: <T extends HTMLElement>(selector: string) => T) => $<HTMLInputElement>('input[name="log-meal"]:checked').value;
+
 describe("log form", () => {
   it("shows only the search until a food is chosen", async () => {
     const { $, visible, type } = setUp(null);
@@ -118,7 +127,7 @@ describe("log form", () => {
     portion.value = "1/6";
     portion.dispatchEvent(new Event("input"));
     expect($(".preview").textContent).toContain("200 kcal");
-    $<HTMLSelectElement>("#meal").value = "DINNER";
+    pickMeal($, "DINNER");
     form.element.dispatchEvent(new Event("submit", { cancelable: true }));
     await vi.advanceTimersByTimeAsync(0);
     expect(actions.eat).toHaveBeenCalledWith(PREPS[0], 1 / 6, "DINNER", new Date(2026, 10, 11, 19, 5));
@@ -126,7 +135,7 @@ describe("log form", () => {
     // The form starts again from the search, but the next entry is likely from the same meal.
     expect($<HTMLInputElement>("#food").value).toBe("");
     expect(visible("#portion")).toBe(false);
-    expect($<HTMLSelectElement>("#meal").value).toBe("DINNER");
+    expect(mealPicked($)).toBe("DINNER");
   });
 
   it("marks the log button, and names the day, when the entry is not for today", async () => {
@@ -263,15 +272,40 @@ describe("log form", () => {
       form.element.dispatchEvent(new Event("submit", { cancelable: true }));
       await vi.advanceTimersByTimeAsync(0);
     };
-    $<HTMLSelectElement>("#meal").value = "BREAKFAST";
+    pickMeal($, "BREAKFAST");
     await logFood("Chickpeas");
-    expect($<HTMLSelectElement>("#meal").value).toBe("BREAKFAST");
+    expect(mealPicked($)).toBe("BREAKFAST");
     await logFood("Chia seeds");
     expect(onSubmit).toHaveBeenCalledTimes(2);
     expect(onSubmit.mock.calls.map(([d]) => [(d as { food: FoodItem }).food.name, (d as { mealType?: string }).mealType])).toEqual([
       ["Chickpeas", "BREAKFAST"],
       ["Chia seeds", "BREAKFAST"],
     ]);
+  });
+
+  it("offers the meal as glyphs, no meal first and picked, each named, and names the one picked beside them", () => {
+    const { form, $ } = setUp();
+    form.choosePrep(PREPS[0]!);
+    const radios = [...form.element.querySelectorAll<HTMLInputElement>('input[name="log-meal"]')];
+    expect(radios.map((r) => [r.value, r.closest("label")!.textContent, r.closest("label")!.title])).toEqual([
+      ["", "No meal", "No meal"],
+      ["BREAKFAST", "Breakfast", "Breakfast"],
+      ["LUNCH", "Lunch", "Lunch"],
+      ["DINNER", "Dinner", "Dinner"],
+      ["SNACK", "Snack", "Snack"],
+    ]);
+    expect(radios.map((r) => r.closest("label")!.querySelector("svg")!.getAttribute("class"))).toEqual([
+      "glyph meal-glyph meal-glyph-other",
+      "glyph meal-glyph meal-glyph-breakfast",
+      "glyph meal-glyph meal-glyph-lunch",
+      "glyph meal-glyph meal-glyph-dinner",
+      "glyph meal-glyph meal-glyph-snacks",
+    ]);
+    expect(mealPicked($)).toBe("");
+    expect($("#meal legend").textContent).toBe("Meal");
+    expect($(".meal-chosen").textContent).toBe("No meal");
+    pickMeal($, "DINNER");
+    expect($(".meal-chosen").textContent).toBe("Dinner");
   });
 
   it("leaves the time with one Tab either way, rather than one per part of the date", () => {
@@ -286,7 +320,8 @@ describe("log form", () => {
       return document.activeElement;
     };
     expect(tab(false)).toBe($("button[type=submit]"));
-    expect(tab(true)).toBe($("#meal"));
+    // Back to the meal: its chosen glyph, as one stop for the group (DR-55).
+    expect(tab(true)).toBe($("#meal-none"));
     // Disabled and hidden controls are passed over; with nothing after the time, it lets go of focus.
     const eatRest = [...form.element.querySelectorAll("button")].find((b) => b.textContent === "Eat the rest")!;
     $<HTMLButtonElement>("button[type=submit]").disabled = true;
@@ -407,11 +442,11 @@ describe("log form, saved meals", () => {
     expect($(".adjusted").hidden).toBe(false);
     expect($(".adjusted").textContent).toContain("2 changes from the saved meal (350 kcal)");
 
-    $<HTMLSelectElement>("#meal").value = "LUNCH";
+    pickMeal($, "LUNCH");
     await submit(form.element as HTMLFormElement);
     expect(logMeal).toHaveBeenCalledWith(MEALS[0], [expect.objectContaining({ label: "Rice", quantity: 100, profile: { energyKcal: 100, nutrients: { protein: 10 } } })], "LUNCH", new Date(2026, 10, 11, 19, 5));
     expect($("p.form-status").textContent).toBe("Logged Chicken burrito bowl.");
-    expect($<HTMLSelectElement>("#meal").value).toBe("LUNCH");
+    expect(mealPicked($)).toBe("LUNCH");
     // The form starts again from the search. The saved meal is untouched, and choosing it again starts from it.
     expect($<HTMLInputElement>("#food").value).toBe("");
     expect(visible(".meal-fields")).toBe(false);

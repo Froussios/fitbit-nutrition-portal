@@ -96,7 +96,7 @@ async function startApp(day?: string) {
   return services;
 }
 
-const rows = () => [...document.querySelectorAll(".diary tbody tr:not(.meal-stats)")].map((r) => r.querySelector("td:nth-child(2)")?.textContent);
+const rows = () => [...document.querySelectorAll(".diary tbody tr:not(.meal-head)")].map((r) => r.querySelector("td.food")?.firstChild?.textContent);
 const onDay = (diary: Map<string, Stored>, day: string) => [...diary.values()].filter((p) => civilDate(new Date(p.nutritionLog.interval.startTime)) === day);
 
 afterEach(() => {
@@ -131,6 +131,20 @@ describe("logging an entry again for today", () => {
     await settle();
     expect(document.querySelector(".day-nav h2")?.textContent).toBe("Today");
     expect(rows().filter((r) => r === "Toast (60 g)")).toHaveLength(1);
+  });
+
+  it("drops today's figure from the week in the header, rather than keep it out of date, when a copy goes on it from another week", async () => {
+    await startApp();
+    const todayInStrip = () => document.querySelector<HTMLButtonElement>(".week-day.today")!;
+    expect(todayInStrip().classList.contains("unknown")).toBe(false);
+    // Yesterday's week ends yesterday, so its listings say nothing more of today.
+    button(/^Previous day$/)!.click();
+    await settle();
+    expect(todayInStrip().classList.contains("unknown")).toBe(false);
+    button(/^Log Toast \(60 g\) again today$/)!.click();
+    await settle();
+    expect(todayInStrip().classList.contains("unknown")).toBe(true);
+    expect(todayInStrip().getAttribute("aria-label")).toMatch(/today: not loaded yet$/);
   });
 
   it("logs another app's entry again as this app's own, without its food reference", async () => {
