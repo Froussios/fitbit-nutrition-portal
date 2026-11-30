@@ -46,8 +46,6 @@
   /* Calories burnt (DR-46): an ink line, apart from every series' fill. */
   --burnt: #161c30;
   --font: "Instrument Sans Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  /* The figures that matter most: the day's balance, an entry's energy before it is logged. */
-  --font-figures: "Unbounded Variable", "Instrument Sans Variable", system-ui, sans-serif;
   --radius: 10px;
   --radius-card: 18px;
   font-family: var(--font);
@@ -720,7 +718,8 @@ button.day-pick svg { display: block; width: 1em; height: 1em; }
 /* The difference is the strongest figure; eaten and burnt sit beside it, in the same type as each other. */
 .day-balance { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 16px; margin: 0 0 8px; }
 .day-delta { margin: 0; color: var(--muted); font-size: 0.9rem; line-height: 1.2; }
-.day-delta strong { color: var(--text); font-family: var(--font-figures); font-size: 1.45rem; font-weight: 600; letter-spacing: -0.02em; margin-right: 4px; font-variant-numeric: tabular-nums; }
+/* The balance stands out by size and weight alone, in the card's own face; its unit goes with the words after it. */
+.day-delta strong { color: var(--text); font-size: 1.6rem; font-weight: 650; letter-spacing: -0.015em; margin-right: 3px; font-variant-numeric: tabular-nums; }
 /* Beside the difference they stack; when there is no room beside it they drop under it, side by side on one line. */
 .day-inout { flex: 1 1 8.5em; display: flex; flex-wrap: wrap; gap: 0 14px; margin: 0; font-size: 0.85rem; line-height: 1.3; }
 .day-inout div { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
@@ -738,7 +737,7 @@ button.day-pick svg { display: block; width: 1em; height: 1em; }
 .ring-over { fill: none; stroke-width: 2.5; stroke-linecap: round; }
 .ring-tick { stroke-width: 2.5; stroke-linecap: round; }
 .ring-tick-halo { stroke: var(--surface); stroke-width: 6; stroke-linecap: round; }
-.ring-figure { fill: var(--text); font-family: var(--font-figures); font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ring-figure { fill: var(--text); font-size: 17px; font-weight: 650; letter-spacing: -0.015em; font-variant-numeric: tabular-nums; }
 .ring-caption { fill: var(--muted); font-size: 9px; }
 /* In the small ring the percentage stands alone, in the middle. */
 .ring-figure { transform: translateY(6px); }

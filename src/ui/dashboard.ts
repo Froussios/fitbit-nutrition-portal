@@ -155,7 +155,8 @@ function shownDifference(eatenKcal: number, burntKcal: number): number {
 function balance(eatenKcal: number, burntKcal: number): HTMLElement {
   const gap = shownDifference(eatenKcal, burntKcal);
   if (gap === 0) return el("p", { class: "day-delta" }, el("strong", {}, "Even"));
-  return el("p", { class: "day-delta" }, el("strong", {}, `${signed(gap)} ${energyLabel()}`), gap < 0 ? " deficit" : " surplus");
+  // The unit goes with the words after the figure, so that the figure alone is large.
+  return el("p", { class: "day-delta" }, el("strong", {}, signed(gap)), ` ${energyLabel()} ${gap < 0 ? "deficit" : "surplus"}`);
 }
 
 /** Each macronutrient's grams and share of the energy from the three (DR-38's Atwater factors), with a bar of that share. */
@@ -293,7 +294,7 @@ export function renderDaySummary({
       "div",
       { class: "day-balance" },
       // The difference is the strongest figure; eaten and burnt are beside it, alike (DR-47).
-      kcal !== undefined ? balance(t.energyKcal, kcal) : el("p", { class: "day-delta" }, el("strong", {}, energy(t.energyKcal)), " eaten"),
+      kcal !== undefined ? balance(t.energyKcal, kcal) : el("p", { class: "day-delta" }, el("strong", {}, fmtEnergy(t.energyKcal)), ` ${energyLabel()} eaten`),
       kcal !== undefined &&
         el(
           "dl",
