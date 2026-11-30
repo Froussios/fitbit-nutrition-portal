@@ -35,11 +35,17 @@ export function replaceChildren(parent: Element, ...children: Child[]): void {
 
 const TABBABLE = "a[href], button, input, select, textarea, summary, [contenteditable], [tabindex]";
 
+/** A radio button the Tab key stops on: the chosen one of its group, or the group's first while none is chosen. */
+const radioStop = (r: HTMLInputElement): boolean => {
+  if (!r.name) return true;
+  const group = [...document.querySelectorAll<HTMLInputElement>("input[type=radio]")].filter((g) => g.name === r.name);
+  return r === (group.find((g) => g.checked) ?? group[0]);
+};
+
 const tabbable = (node: HTMLElement): boolean =>
   node.tabIndex >= 0 &&
   !(node as HTMLInputElement).disabled &&
-  // Tab stops only on the chosen radio of a group.
-  !(node instanceof HTMLInputElement && node.type === "radio" && node.name && !node.checked) &&
+  !(node instanceof HTMLInputElement && node.type === "radio" && !radioStop(node)) &&
   !node.closest("[hidden]") &&
   (typeof node.checkVisibility !== "function" || node.checkVisibility({ visibilityProperty: true }));
 

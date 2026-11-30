@@ -11,7 +11,7 @@ import type { MealType } from "../health/types";
 import type { FoodCatalog } from "../food/catalog";
 import { describeError, logger } from "../debug/log";
 import { createAmountField } from "./amount-field";
-import { glyph, mealGlyph, mealGroupGlyph } from "./glyphs";
+import { glyph, mealGlyph } from "./glyphs";
 import { el, errorMessage, replaceChildren, singleTabStop } from "./dom";
 import { infoTip } from "./info-tip";
 import { createFoodCombobox, type ComboExtra } from "./food-combobox";
@@ -224,23 +224,59 @@ export function createLogForm(
     if (focus) combobox.input.focus();
   };
 
-  // The meal as glyphs, a time of day each (DR-55): no meal (DR-17's default), then breakfast, lunch, dinner and snack.
+  // The meal as glyphs, a time of day each (DR-55): breakfast, lunch, dinner and snack, none picked at first (DR-17).
   // Radio buttons, so the arrow keys move between them; each is named, and the one chosen is also named beside them.
-  const mealChoices = [{ value: "", label: "No meal" }, ...MEAL_TYPES];
+  // Nothing picked is no meal: clicking the one picked, or Space on it, unpicks it (DR-56).
+  const mealChoices = MEAL_TYPES;
+  /** The meal chosen before the click being handled: a click fires before the radio's change. */
+  let mealBefore = "";
+  /** The radio Space last unpicked: a browser may still click it on the key's release, which must not pick it. */
+  let spaceUnpicked: HTMLInputElement | undefined;
+  const unpick = (radio: HTMLInputElement) => {
+    radio.checked = false;
+    showMeal();
+  };
   const mealRadios = mealChoices.map(({ value }) =>
-    el("input", { type: "radio", name: "log-meal", id: `meal-${value ? value.toLowerCase() : "none"}`, value, checked: value === "", onchange: () => showMeal() }),
+    el("input", {
+      type: "radio",
+      name: "log-meal",
+      id: `meal-${value.toLowerCase()}`,
+      value,
+      onclick: (e: Event) => {
+        const radio = e.currentTarget as HTMLInputElement;
+        if (radio === spaceUnpicked || radio.value === mealBefore) unpick(radio);
+      },
+      // Chromium fires no click for Space on a picked radio, so Space unpicks it here. Held down, its repeats do nothing.
+      onkeydown: (e: Event) => {
+        const radio = e.currentTarget as HTMLInputElement;
+        const key = e as KeyboardEvent;
+        if (key.key === " " && key.repeat && radio === spaceUnpicked) return e.preventDefault();
+        spaceUnpicked = undefined;
+        if (key.key !== " " || !radio.checked) return;
+        e.preventDefault();
+        spaceUnpicked = radio;
+        unpick(radio);
+      },
+      // The next key or pointer press is not the one that unpicked it. (A timer is no good: Chromium runs input first.)
+      onpointerdown: () => (spaceUnpicked = undefined),
+      onblur: () => (spaceUnpicked = undefined),
+      onchange: () => showMeal(),
+    }),
   );
   const mealChosen = el("span", { class: "meal-chosen", "aria-hidden": "true" });
   const mealPicker = el(
     "fieldset",
     { id: "meal", class: "meal-picker" },
     el("legend", { class: "visually-hidden" }, "Meal"),
-    ...mealChoices.map(({ value, label }, i) => el("label", { class: "meal-choice", title: label }, mealRadios[i]!, value ? mealGlyph(value) : mealGroupGlyph("other"), el("span", { class: "visually-hidden" }, label))),
+    ...mealChoices.map(({ value, label }, i) => el("label", { class: "meal-choice", title: label }, mealRadios[i]!, mealGlyph(value), el("span", { class: "visually-hidden" }, label))),
     mealChosen,
   );
   /** The meal chosen, or "" for no meal. */
   const mealValue = () => mealRadios.find((r) => r.checked)?.value ?? "";
-  const showMeal = () => (mealChosen.textContent = mealChoices.find((m) => m.value === mealValue())?.label ?? "");
+  const showMeal = () => {
+    mealBefore = mealValue();
+    mealChosen.textContent = mealChoices.find((m) => m.value === mealBefore)?.label ?? "";
+  };
   showMeal();
   const time = el("input", { id: "time", type: "datetime-local", value: toDateTimeLocalValue(defaultTime()), required: true });
   singleTabStop(time);
