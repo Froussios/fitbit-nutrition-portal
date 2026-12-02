@@ -766,6 +766,7 @@ guidance unless they look for it.
 **Reopen if.** Users miss something they need to know before acting: then that one line comes back on the page.
 
 ### DR-52 With the AI setting on, the food search suggests a spelling, and never changes the search itself
+Amended by DR-57: the answer is weighed word by word, and may not add, drop or reorder words.
 **Decision.** When typing in the log form's food search pauses for half a second, the on-device model (DR-26) is asked
 to fix the spelling of what was typed. If its answer differs, "Did you mean cappuccino?" appears under the search box;
 clicking it searches for that. The search always runs on what was typed. The answer counts only if it is a typing
@@ -865,3 +866,15 @@ the row editor still say "No meal" for an entry without one.
 Space on a picked radio, so Space unpicks it on the key going down; a click a browser may still send on release, and the
 key's repeats while held, leave it unpicked. Only Chromium was tried; Firefox and Safari were not.
 **Reopen if.** Unpicking a meal is hard to discover, or the owner wants a meal always picked.
+
+### DR-57 "Did you mean" only fixes typing mistakes, word by word
+**Decision.** The model's spelling (DR-52) is offered only if it keeps every word typed, in order, each at most one edit
+per three letters of that word away from the one typed. Words may be joined or split ("pea nut butter", "peanut butter")
+only when nothing else changes. Otherwise nothing is offered. The model is also told never to add, remove or reorder
+words, with "domino's medium pizza" as an example of a search to give back unchanged.
+**Why.** Owner request (2 December 2026): "domino's medium pizza" was offered as "domino's pizza". Nothing was
+misspelt, and the suggestion read as if the app had found better matches, which it had not looked for. The old check
+weighed the whole search, so a long search left room to drop a word.
+**Consequence.** A fix that both misspells and joins words ("pea nutt butter") is not offered. A short word can't be
+changed at all (two letters), or by more than one edit (three to five letters).
+**Reopen if.** Real typing mistakes go without a suggestion often, or the model still swaps in real words one edit away.

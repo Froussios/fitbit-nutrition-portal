@@ -11,7 +11,8 @@ export const SPELLING_INSTRUCTIONS: readonly { readonly role: "system" | "user" 
     role: "system",
     content:
       "You fix spelling mistakes in a search for a food or drink. Correct only words that are misspelt. " +
-      "Keep the words, their order, brand names and abbreviations as typed. Never replace a food with another one. " +
+      "Keep every word, their order, brand names and abbreviations as typed. Never add, remove or reorder words, " +
+      "and never replace a word or a food with another one, even to make the search broader or more common. " +
       "If nothing is misspelt, give the text back unchanged.",
   },
   { role: "user", content: '"cappucino"' },
@@ -22,6 +23,10 @@ export const SPELLING_INSTRUCTIONS: readonly { readonly role: "system" | "user" 
   { role: "assistant", content: '{"corrected":"weet bix"}' },
   { role: "user", content: '"choc chip cookie"' },
   { role: "assistant", content: '{"corrected":"choc chip cookie"}' },
+  { role: "user", content: '"domino\'s medium pizza"' },
+  { role: "assistant", content: '{"corrected":"domino\'s medium pizza"}' },
+  { role: "user", content: '"skinny lattte"' },
+  { role: "assistant", content: '{"corrected":"skinny latte"}' },
 ];
 
 export const spellingPrompt = (text: string): string => JSON.stringify(text.trim());
@@ -35,9 +40,17 @@ export const SPELLING_SCHEMA: Record<string, unknown> = {
 
 const clean = (text: string) => text.trim().toLowerCase().replace(/\s+/g, " ");
 
+/** Without the spaces and hyphens that may join or split words: "weet bix", "weetbix" and "weet-bix" are the same. */
+const joined = (text: string) => text.replace(/[\s-]+/g, "");
+
+/** Whether `fixed` is a typing mistake away from `typed`, one word: at most one edit per three letters typed. */
+const isTypoOf = (typed: string, fixed: string) => editDistance(typed, fixed) <= Math.floor(typed.length / 3);
+
 /**
- * The model's correction of `text`, or undefined when there is none to offer: unchanged but for case and spaces, or
- * too far from what was typed to be a typing mistake ("coke" is not "cola"). `answer` is whatever the model returned.
+ * The model's correction of `text`, or undefined when there is none to offer: unchanged but for case and spaces, or not
+ * a fix of typing mistakes. A fix keeps every word in its order, each a typing mistake away from the one typed, so
+ * `coke` cannot become `cola` nor "domino's medium pizza" "domino's pizza". Words may only be joined or split when
+ * nothing else changes ("pea nut butter" for "peanut butter"). `answer` is whatever the model returned.
  */
 export function checkSpelling(text: string, answer: unknown): string | undefined {
   if (typeof answer !== "object" || answer === null) return undefined;
@@ -46,5 +59,8 @@ export function checkSpelling(text: string, answer: unknown): string | undefined
   const typed = clean(text);
   const fixed = clean(corrected);
   if (!fixed || fixed === typed) return undefined;
-  return editDistance(typed, fixed) <= Math.floor(typed.length / 3) ? fixed : undefined;
+  const typedWords = typed.split(" ");
+  const fixedWords = fixed.split(" ");
+  if (typedWords.length !== fixedWords.length) return joined(typed) === joined(fixed) ? fixed : undefined;
+  return typedWords.every((word, i) => isTypoOf(word, fixedWords[i]!)) ? fixed : undefined;
 }
