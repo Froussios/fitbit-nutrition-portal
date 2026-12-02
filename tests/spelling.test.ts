@@ -23,8 +23,14 @@ describe("checking the model's spelling", () => {
 
   it("offers nothing that only adds or removes words", () => {
     expect(checkSpelling("domino's medium pizza", { corrected: "domino's pizza" })).toBeUndefined();
-    expect(checkSpelling("domino's pizza", { corrected: "domino's medium pizza" })).toBeUndefined();
-    expect(checkSpelling("large flat white", { corrected: "flat white" })).toBeUndefined();
+    // Each is close enough for DR-52's distance alone to let it through.
+    expect(checkSpelling("domino's pepperoni pizza", { corrected: "domino's large pepperoni pizza" })).toBeUndefined();
+    expect(checkSpelling("large flat white coffee", { corrected: "flat white coffee" })).toBeUndefined();
+    expect(checkSpelling("mcdonald's big mac burger", { corrected: "mcdonalds big mac" })).toBeUndefined();
+  });
+
+  it("offers a change of punctuation alone", () => {
+    expect(checkSpelling("dominos pizza", { corrected: "domino's pizza" })).toBe("domino's pizza");
   });
 
   it("offers a correction that also adds or removes a word, if it fixes a typo too", () => {

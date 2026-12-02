@@ -40,8 +40,12 @@ export const SPELLING_SCHEMA: Record<string, unknown> = {
 
 const clean = (text: string) => text.trim().toLowerCase().replace(/\s+/g, " ");
 
-/** Whether `short` is `long` with some of its words taken out, the rest unchanged and in order. */
+/** The words of `text`, without their punctuation: "mcdonald's" and "mcdonalds" are the same word. */
+const wordsOf = (text: string) => text.split(" ").map((word) => word.replace(/[^\p{L}\p{N}]/gu, ""));
+
+/** Whether `short` is `long` with some of its words taken out, the rest unchanged but for punctuation, and in order. */
 function isWithWordsDropped(long: readonly string[], short: readonly string[]): boolean {
+  if (short.length >= long.length) return false;
   let next = 0;
   for (const word of long) if (word === short[next]) next++;
   return next === short.length;
@@ -50,7 +54,7 @@ function isWithWordsDropped(long: readonly string[], short: readonly string[]): 
 /**
  * The model's correction of `text`, or undefined when there is none to offer: unchanged but for case and spaces, too far
  * from what was typed to be a typing mistake ("coke" is not "cola"), or only adding or removing words with nothing else
- * fixed ("domino's medium pizza" is not "domino's pizza"). `answer` is whatever the model returned.
+ * fixed but punctuation ("domino's medium pizza" is not "domino's pizza"). `answer` is whatever the model returned.
  */
 export function checkSpelling(text: string, answer: unknown): string | undefined {
   if (typeof answer !== "object" || answer === null) return undefined;
@@ -59,8 +63,8 @@ export function checkSpelling(text: string, answer: unknown): string | undefined
   const typed = clean(text);
   const fixed = clean(corrected);
   if (!fixed || fixed === typed) return undefined;
-  const typedWords = typed.split(" ");
-  const fixedWords = fixed.split(" ");
+  const typedWords = wordsOf(typed);
+  const fixedWords = wordsOf(fixed);
   if (isWithWordsDropped(typedWords, fixedWords) || isWithWordsDropped(fixedWords, typedWords)) return undefined;
   return editDistance(typed, fixed) <= Math.floor(typed.length / 3) ? fixed : undefined;
 }

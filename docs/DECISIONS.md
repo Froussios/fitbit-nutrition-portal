@@ -869,9 +869,9 @@ key's repeats while held, leave it unpicked. Only Chromium was tried; Firefox an
 
 ### DR-57 "Did you mean" is not offered when it only adds or removes words
 **Decision.** The model's spelling (DR-52) is not offered when it is what was typed with words added or removed and
-nothing else changed, such as "domino's pizza" for "domino's medium pizza". An answer that also fixes a typo is still
-weighed as in DR-52. The model is also told never to add, remove or reorder words, with "domino's medium pizza" as an
-example of a search to give back unchanged.
+nothing else changed but punctuation, such as "domino's pizza" for "domino's medium pizza", or "mcdonalds big mac" for
+"mcdonald's big mac burger". An answer that also fixes a typo is still weighed as in DR-52. The model is also told never
+to add, remove or reorder words, with "domino's medium pizza" as an example of a search to give back unchanged.
 **Why.** Owner request (2 December 2026): "domino's medium pizza" was offered as "domino's pizza". Nothing was
 misspelt, and the suggestion read as if the app had found better matches, which it had not looked for. DR-52's check
 weighed the whole search, so a long search left room to drop a word. Stricter limits, such as weighing each word on its
