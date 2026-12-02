@@ -40,17 +40,17 @@ export const SPELLING_SCHEMA: Record<string, unknown> = {
 
 const clean = (text: string) => text.trim().toLowerCase().replace(/\s+/g, " ");
 
-/** Without the spaces and hyphens that may join or split words: "weet bix", "weetbix" and "weet-bix" are the same. */
-const joined = (text: string) => text.replace(/[\s-]+/g, "");
-
-/** Whether `fixed` is a typing mistake away from `typed`, one word: at most one edit per three letters typed. */
-const isTypoOf = (typed: string, fixed: string) => editDistance(typed, fixed) <= Math.floor(typed.length / 3);
+/** Whether `short` is `long` with some of its words taken out, the rest unchanged and in order. */
+function isWithWordsDropped(long: readonly string[], short: readonly string[]): boolean {
+  let next = 0;
+  for (const word of long) if (word === short[next]) next++;
+  return next === short.length;
+}
 
 /**
- * The model's correction of `text`, or undefined when there is none to offer: unchanged but for case and spaces, or not
- * a fix of typing mistakes. A fix keeps every word in its order, each a typing mistake away from the one typed, so
- * `coke` cannot become `cola` nor "domino's medium pizza" "domino's pizza". Words may only be joined or split when
- * nothing else changes ("pea nut butter" for "peanut butter"). `answer` is whatever the model returned.
+ * The model's correction of `text`, or undefined when there is none to offer: unchanged but for case and spaces, too far
+ * from what was typed to be a typing mistake ("coke" is not "cola"), or only adding or removing words with nothing else
+ * fixed ("domino's medium pizza" is not "domino's pizza"). `answer` is whatever the model returned.
  */
 export function checkSpelling(text: string, answer: unknown): string | undefined {
   if (typeof answer !== "object" || answer === null) return undefined;
@@ -61,6 +61,6 @@ export function checkSpelling(text: string, answer: unknown): string | undefined
   if (!fixed || fixed === typed) return undefined;
   const typedWords = typed.split(" ");
   const fixedWords = fixed.split(" ");
-  if (typedWords.length !== fixedWords.length) return joined(typed) === joined(fixed) ? fixed : undefined;
-  return typedWords.every((word, i) => isTypoOf(word, fixedWords[i]!)) ? fixed : undefined;
+  if (isWithWordsDropped(typedWords, fixedWords) || isWithWordsDropped(fixedWords, typedWords)) return undefined;
+  return editDistance(typed, fixed) <= Math.floor(typed.length / 3) ? fixed : undefined;
 }

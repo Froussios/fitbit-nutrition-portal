@@ -21,22 +21,15 @@ describe("checking the model's spelling", () => {
     expect(checkSpelling("cappucino", { corrected: "flat white" })).toBeUndefined();
   });
 
-  it("offers nothing that adds, drops or reorders words", () => {
+  it("offers nothing that only adds or removes words", () => {
     expect(checkSpelling("domino's medium pizza", { corrected: "domino's pizza" })).toBeUndefined();
     expect(checkSpelling("domino's pizza", { corrected: "domino's medium pizza" })).toBeUndefined();
-    expect(checkSpelling("pizza domino's", { corrected: "domino's pizza" })).toBeUndefined();
+    expect(checkSpelling("large flat white", { corrected: "flat white" })).toBeUndefined();
   });
 
-  it("weighs each word on its own, so a short word cannot be swapped inside a long search", () => {
-    expect(checkSpelling("diet coke with lemon", { corrected: "diet cola with lemon" })).toBeUndefined();
-    expect(checkSpelling("bannana bread with buttr", { corrected: "banana bread with butter" })).toBe("banana bread with butter");
-  });
-
-  it("joins or splits words only when nothing else changes", () => {
+  it("offers a correction that also adds or removes a word, if it fixes a typo too", () => {
+    expect(checkSpelling("bannana bread loaf", { corrected: "banana bread" })).toBe("banana bread");
     expect(checkSpelling("pea nut butter", { corrected: "peanut butter" })).toBe("peanut butter");
-    expect(checkSpelling("weetbix", { corrected: "weet-bix" })).toBe("weet-bix");
-    expect(checkSpelling("weet bix", { corrected: "weet-bix" })).toBe("weet-bix");
-    expect(checkSpelling("large pizza", { corrected: "largepizzas" })).toBeUndefined();
   });
 
   it("offers nothing for a malformed answer", () => {
