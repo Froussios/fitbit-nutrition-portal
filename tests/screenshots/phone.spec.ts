@@ -218,7 +218,7 @@ test("logging a quick note", async ({ page }) => {
   await form.locator("#note-add-qty").fill("40 g");
   await form.getByRole("button", { name: "Add", exact: true }).click();
   await expect(form.locator(".note-fields .ingredients li")).toHaveCount(1);
-  await expect(form.getByRole("button", { name: "Log 1 entry" })).toBeVisible();
+  await expect(form.getByRole("button", { name: "Log and remove note" })).toBeVisible();
   expect(await layoutProblems(page.locator(".entry-card"))).toEqual([]);
   await expect(page.locator(".entry-card")).toHaveScreenshot("log-note.png");
 });

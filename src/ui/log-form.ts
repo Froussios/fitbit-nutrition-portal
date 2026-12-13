@@ -284,12 +284,7 @@ export function createLogForm(
   const noteFields = el(
     "div",
     { class: "note-fields", hidden: true },
-    el(
-      "div",
-      { class: "ingredients-head" },
-      "Entries from this note",
-      infoTip("About these entries", "Each is its own diary entry. A saved meal is one entry under its name.", "Logging them deletes the note."),
-    ),
+    el("div", { class: "ingredients-head" }, "Entries from this note"),
     noteEntries.element,
     noteAdder.element,
   );
@@ -520,8 +515,7 @@ export function createLogForm(
     const day = Number.isNaN(when.getTime()) ? today : civilDate(when);
     const other = day !== today;
     // "entry" says nothing once the button names a day; a portion or a meal still says what is logged.
-    const entries = noteEntries.size;
-    const label = prep ? "Log portion" : meal ? "Log meal" : note ? (entries === 0 ? "Log entries" : `Log ${entries === 1 ? "1 entry" : `${entries} entries`}`) : other ? "Log" : "Log entry";
+    const label = prep ? "Log portion" : meal ? "Log meal" : note ? "Log and remove note" : other ? "Log" : "Log entry";
     submit.classList.toggle("other-day", other);
     submitLabel.textContent = label;
     submitDay.hidden = !other;

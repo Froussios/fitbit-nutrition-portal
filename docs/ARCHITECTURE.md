@@ -361,14 +361,15 @@ notes(user_id, id, text, photo, time, meal_type, created_at)   -- PRIMARY KEY (u
   table's visible part and held at its left, so that a phone's sideways scroll never hides Log it. The **Notes** tab
   (`src/ui/note-card.ts`) lists the notes by day, oldest first, with Log it and Dismiss. Dismiss deletes the note; it
   comes back, photo and all, with Undo until the page is reloaded.
-* **Logging one.** Log it opens Log food with the note pinned where the search was, and the day's other notes on one line
-  under it, for context such as a note filed twice. The note's time and meal are the form's until changed. Its entries
-  are made like a saved meal's ingredients (section 4.6), for familiarity: a list of rows with an amount each, and a
-  search to add another. Each row becomes its own diary entry: a catalogue food as if logged on its own (its amount, its
-  ID's food reference), a saved meal as one entry under its name, as in section 4.6. Once all are written the note is
-  deleted. If one fails, those before it stay logged and leave the list, so that trying again does not log them twice.
-  An entry whose write went unanswered (offline, DR-18) stays on the list, and may be in the diary already, as for any
-  entry logged on its own.
+* **Logging one.** Log it opens Log food with the note pinned where the search was, and the day's other notes on one
+  line under it, for context such as a note filed twice. The note's time and meal are the form's until changed. Its
+  entries are made like a saved meal's ingredients (section 4.6), for familiarity: a list of rows with an amount each,
+  and a search to add another. Each row becomes its own diary entry: a catalogue food as if logged on its own (its
+  amount, its ID's food reference), a saved meal as one entry under its name, as in section 4.6. The button says **Log
+  and remove note**, so the form needs no further explanation. Once all are written the note is deleted. If one fails,
+  those before it stay logged and leave the list, so that trying again does not log them twice. An entry whose write
+  went unanswered (offline, DR-18) stays on the list, and may be in the diary already, as for any entry logged on its
+  own.
 * **Limits.** A note's text is at most 500 characters. One user's notes may take up to 2 MB (`MAX_NOTE_BYTES` in
   `server/store.ts`, about a dozen with photos), counted as for recipes but apart from them, so that waiting notes never
   stop a recipe being saved. A note's body is read up to `MAX_NOTE_BODY` (288 KB); other routes keep 160 KB.
