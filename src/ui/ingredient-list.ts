@@ -14,6 +14,8 @@ export interface IngredientListOptions {
   readonly mode: "edit" | "adjust";
   /** Called after anything that changes what `read` returns. */
   readonly onChange: () => void;
+  /** What a row is called on its remove button: "ingredient" unless this says otherwise, e.g. "entry" for a quick note. */
+  readonly noun?: string;
 }
 
 export interface IngredientList {
@@ -100,7 +102,7 @@ export function createIngredientList(opts: IngredientListOptions): IngredientLis
       {
         type: "button",
         class: r.left ? "icon undo" : "icon",
-        title: r.left ? "Put it back" : leaving ? "Leave out of this entry" : "Remove ingredient",
+        title: r.left ? "Put it back" : leaving ? "Leave out of this entry" : `Remove ${opts.noun ?? "ingredient"}`,
         "aria-label": `${r.left ? "Put back" : leaving ? "Leave out" : "Remove"} ${r.base.label}`,
         onclick: () => {
           if (leaving) r.left = !r.left;

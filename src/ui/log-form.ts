@@ -2,7 +2,8 @@ import { amountAi } from "../ai/amount-ai";
 import { defaultAmount } from "../core/amount-text";
 import { nutrientsForAmount, type FoodItem } from "../core/food";
 import { kjToKcal } from "../core/nutrients";
-import { byName, tooManyIngredients, type SavedMeal } from "../core/meal";
+import { byName, expandMeal, tooManyIngredients, type SavedMeal } from "../core/meal";
+import type { QuickNote } from "../core/note";
 import { batchProfile, FRACTION_EPSILON, leftOf, parseFraction, portionProfile, type Prep, type PrepIngredient } from "../core/prep";
 import { addCivilDays, civilDate, formatShortDate, onCivilDate, toDateTimeLocalValue } from "../core/time";
 import type { BaseUnit } from "../core/units";
@@ -19,6 +20,7 @@ import { field } from "./form-fields";
 import { energyLabel, fmtEnergy, madeAgo, percent, summary } from "./format";
 import { createIngredientAdder } from "./ingredient-adder";
 import { createIngredientList } from "./ingredient-list";
+import { clockTime, noteDay, noteLabel, noteThumb } from "./note-card";
 
 const log = logger("log-form");
 
@@ -65,6 +67,37 @@ export interface LogFormMealState {
 /** Logs a saved meal as one entry under its name, with the ingredients as changed for this entry. Throws why it failed. */
 export type LogMeal = (meal: SavedMeal, ingredients: readonly PrepIngredient[], mealType: MealType | undefined, time: Date) => Promise<void>;
 
+export interface LogFormNoteState {
+  /** False on a site whose API has no quick notes: the search then offers none. */
+  readonly available: boolean;
+  /** The notes waiting, for the other notes of the day shown beside the one being logged. */
+  readonly notes: readonly QuickNote[];
+  /** Photos loaded so far, by note. */
+  readonly photos: ReadonlyMap<string, string>;
+}
+
+/** Thrown by LogNote when some of the entries were logged before one failed: those are taken off the list. */
+export class NoteLogError extends Error {
+  override name = "NoteLogError";
+  constructor(
+    message: string,
+    /** How many of the entries, from the first, are in the diary. */
+    readonly logged: number,
+  ) {
+    super(message);
+  }
+}
+
+export interface LogFormNoteActions {
+  /**
+   * Logs each entry as its own diary entry, then deletes the note. A saved meal is one entry under its name. Throws why
+   * it failed, as a NoteLogError if some entries were logged first.
+   */
+  log(note: QuickNote, entries: readonly PrepIngredient[], mealType: MealType | undefined, time: Date): Promise<void>;
+  /** Keeps what was typed in the search as a quick note, at the form's time. */
+  save(text: string, mealType: MealType | undefined, time: Date): Promise<PrepOutcome>;
+}
+
 export interface LogForm {
   readonly element: HTMLElement;
   /** Blocks submitting while the browser is offline; what the user entered stays in the form. */
@@ -81,6 +114,10 @@ export interface LogForm {
   setMeals(state: LogFormMealState): void;
   /** Picks a saved meal, as if it was chosen in the search. */
   chooseMeal(meal: SavedMeal): void;
+  /** The user's quick notes, as last listed. */
+  setNotes(state: LogFormNoteState): void;
+  /** Logs a quick note: the note is pinned above its entries, at its time and meal, until it is logged or closed. */
+  chooseNote(note: QuickNote): void;
 }
 
 interface Sources {
@@ -118,6 +155,7 @@ export function createLogForm(
   defaultTime: () => Date = () => new Date(),
   prepActions?: LogFormPrepActions,
   logMeal?: LogMeal,
+  noteActions?: LogFormNoteActions,
 ): LogForm {
   /** The chosen catalogue food, once its full nutrients have loaded. */
   let chosen: FoodItem | undefined;
@@ -129,11 +167,14 @@ export function createLogForm(
   let prep: Prep | undefined;
   /** The chosen saved meal, as it was when chosen or last listed. */
   let meal: SavedMeal | undefined;
+  /** The quick note being logged. */
+  let note: QuickNote | undefined;
   let choice = 0;
   let saving = false;
   let offline = false;
   let prepState: LogFormPrepState = { available: false, preps: [], busy: new Set() };
   let mealState: LogFormMealState = { available: false, meals: [] };
+  let noteState: LogFormNoteState = { available: false, notes: [], photos: new Map() };
   const sources = readSources();
   /** What is searched now: meal preps and saved meals only where the site has them. */
   const searchesPreps = () => prepState.available && sources.preps;
@@ -213,6 +254,44 @@ export function createLogForm(
     ingredients.element,
     adder.element,
     adjusted,
+  );
+
+  // A quick note's fields (#164): the note pinned at the top, so that it stays in sight while its entries are made, and
+  // the entries, each its own diary entry. Like a saved meal's ingredients, for familiarity, but a note is not a meal.
+  const notePin = el("div", { class: "note-pin", hidden: true });
+  const alsoNoted = el("p", { class: "also-noted", hidden: true });
+  const noteEntries = createIngredientList({ id: "note-entry", mode: "edit", noun: "entry", onChange: () => (refreshPreview(), syncDay()) });
+  const noteAdder = createIngredientAdder({
+    catalog,
+    id: "note-add",
+    placeholder: "Search foods and saved meals",
+    meals: () => (mealState.available ? mealState.meals : []),
+    folded: true,
+    summary: "Add an entry",
+    added: (added, from) => `Added ${from ? from.name : (added[0]?.label ?? "it")}.`,
+    // A saved meal is one entry under its name, as when it is logged on its own.
+    onAdd: (added, from) => {
+      const entries = from ? [mealEntry(from.meal, from.servings)] : added;
+      const problem = tooManyIngredients(noteEntries.size, entries.length);
+      if (problem) return problem.replace("A meal can have up to", "A note can have up to").replace("ingredients", "entries");
+      noteEntries.add(entries);
+      refreshPreview();
+      syncDay();
+      syncSubmit();
+      return undefined;
+    },
+  });
+  const noteFields = el(
+    "div",
+    { class: "note-fields", hidden: true },
+    el(
+      "div",
+      { class: "ingredients-head" },
+      "Entries from this note",
+      infoTip("About these entries", "Each is its own diary entry. A saved meal is one entry under its name.", "Logging them deletes the note."),
+    ),
+    noteEntries.element,
+    noteAdder.element,
   );
 
   /** Starts the chosen meal's ingredients again from the meal as saved. */
@@ -312,6 +391,7 @@ export function createLogForm(
     foodFields,
     prepFields,
     mealFields,
+    noteFields,
     el("div", { class: "row when-row" }, mealPicker, field("Time", time)),
     preview,
     el("div", { class: "actions" }, submit, submitToday, prepButtons),
@@ -397,9 +477,16 @@ export function createLogForm(
     preview.classList.toggle("error", Boolean(read.problem) || read.ingredients.length === 0);
   };
 
+  const refreshNotePreview = () => {
+    const read = noteEntries.read();
+    preview.textContent = read.problem ?? (read.ingredients.length ? `≈ ${summary(batchProfile(read.ingredients))}` : "No entries yet.");
+    preview.classList.toggle("error", Boolean(read.problem));
+  };
+
   const refreshPreview = () => {
     if (prep) return refreshPrepPreview(prep);
     if (meal) return refreshMealPreview();
+    if (note) return refreshNotePreview();
     const food = currentFood();
     try {
       if (!food) throw new Error(loading ? `Loading ${loading}…` : "Search for a food, or choose “Custom food”.");
@@ -433,7 +520,8 @@ export function createLogForm(
     const day = Number.isNaN(when.getTime()) ? today : civilDate(when);
     const other = day !== today;
     // "entry" says nothing once the button names a day; a portion or a meal still says what is logged.
-    const label = prep ? "Log portion" : meal ? "Log meal" : other ? "Log" : "Log entry";
+    const entries = noteEntries.size;
+    const label = prep ? "Log portion" : meal ? "Log meal" : note ? (entries === 0 ? "Log entries" : `Log ${entries === 1 ? "1 entry" : `${entries} entries`}`) : other ? "Log" : "Log entry";
     submit.classList.toggle("other-day", other);
     submitLabel.textContent = label;
     submitDay.hidden = !other;
@@ -455,20 +543,48 @@ export function createLogForm(
 
   /** Shows the fields for what is chosen, or only the search and the preps on hand when nothing is. */
   const syncFields = () => {
-    const hasChoice = Boolean(prep || meal || chosen || custom || loading);
+    const hasChoice = Boolean(prep || meal || note || chosen || custom || loading);
     entryFields.hidden = !hasChoice;
     customFields.hidden = !custom;
     // Disabled controls are skipped by form validation, so stale custom values can't block other foods.
     customFields.disabled = !custom;
-    foodFields.hidden = Boolean(prep || meal);
+    foodFields.hidden = Boolean(prep || meal || note);
     prepFields.hidden = prepButtons.hidden = !prep;
     mealFields.hidden = !meal;
+    // The note takes the search's place: its entries have their own search.
+    noteFields.hidden = notePin.hidden = !note;
+    foodField.hidden = Boolean(note);
+    renderNote();
     syncDay();
     renderOnHand(hasChoice);
     syncSubmit();
   };
 
-  const renderOnHand = (hasChoice = Boolean(prep || meal || chosen || custom || loading)) => {
+  /** The note pinned at the top, and the day's other notes on one line under it, for context such as a note made twice. */
+  function renderNote() {
+    if (!note) {
+      replaceChildren(notePin);
+      alsoNoted.hidden = true;
+      return;
+    }
+    const n = note;
+    const photo = noteState.photos.get(n.id);
+    replaceChildren(
+      notePin,
+      noteThumb(n, photo, "note-photo"),
+      el("div", { class: "note-body" }, el("p", { class: "note-text" }, noteLabel(n)), el("p", { class: "note-meta" }, `Quick note, ${clockTime(n.time)}`)),
+      el("button", { type: "button", class: "icon", "aria-label": "Close the note", title: "Close", onclick: () => clearLogged() }, glyph("cross")),
+    );
+    const others = noteState.notes.filter((o) => o.id !== n.id && noteDay(o) === noteDay(n));
+    alsoNoted.hidden = others.length === 0;
+    replaceChildren(
+      alsoNoted,
+      el("span", { class: "also-head" }, "Also noted"),
+      ...others.map((o) => el("span", { class: "also-item", title: noteLabel(o) }, el("span", { class: "also-time" }, clockTime(o.time)), " ", noteLabel(o))),
+    );
+  }
+
+  const renderOnHand = (hasChoice = Boolean(prep || meal || note || chosen || custom || loading)) => {
     const empty = !hasChoice && !combobox.input.value.trim();
     const shown = searchesPreps() && empty ? prepState.preps : [];
     const meals = searchesMeals() && empty ? [...mealState.meals].sort(byName).slice(0, MAX_MEALS_ON_HAND) : [];
@@ -535,6 +651,18 @@ export function createLogForm(
     refreshPreview();
   };
 
+  /** Forgets the note being logged. Its time and meal were the note's, so the form's go back to the clock and none. */
+  const forgetNote = () => {
+    if (!note) return;
+    note = undefined;
+    noteEntries.set([]);
+    noteAdder.reset();
+    timeTouched = false;
+    time.value = toDateTimeLocalValue(defaultTime());
+    for (const radio of mealRadios) radio.checked = false;
+    showMeal();
+  };
+
   /** Forgets the choice, leaving the search empty. */
   const clearChoice = () => {
     choice++;
@@ -543,6 +671,7 @@ export function createLogForm(
     custom = false;
     prep = undefined;
     meal = undefined;
+    forgetNote();
     portion.value = "";
     combobox.reset();
     refreshAll();
@@ -569,6 +698,7 @@ export function createLogForm(
     loading = undefined;
     custom = false;
     meal = undefined;
+    forgetNote();
     prep = p;
     portion.value = "";
     combobox.showChoice(p.name);
@@ -583,12 +713,54 @@ export function createLogForm(
     loading = undefined;
     custom = false;
     prep = undefined;
+    forgetNote();
     portion.value = "";
     meal = m;
     combobox.showChoice(m.name);
     resetMeal();
     refreshAll();
     ingredients.element.querySelector("input")?.focus();
+  }
+
+  function chooseNote(n: QuickNote) {
+    clearStatus();
+    choice++;
+    chosen = undefined;
+    loading = undefined;
+    custom = false;
+    prep = undefined;
+    meal = undefined;
+    portion.value = "";
+    forgetNote();
+    combobox.reset();
+    note = n;
+    // The entries go on the note's day and time, and under its meal, unless the user changes them.
+    timeTouched = true;
+    time.value = toDateTimeLocalValue(new Date(n.time));
+    for (const radio of mealRadios) radio.checked = radio.value === n.mealType;
+    showMeal();
+    refreshAll();
+    noteAdder.unfold();
+    noteAdder.input.focus();
+  }
+
+  /** Keeps what was typed in the search as a quick note, and empties the search for the next food. */
+  async function saveNote(text: string) {
+    if (!noteActions) return;
+    combobox.reset();
+    renderOnHand();
+    say("Saving the note…", false);
+    try {
+      const outcome = await noteActions.save(text, (mealValue() || undefined) as MealType | undefined, chosenTime());
+      say(outcome.text, outcome.error, outcome.undo);
+      // Not kept: the text goes back in the search, so that nothing typed is lost.
+      if (outcome.error && !combobox.input.value) {
+        combobox.input.value = text;
+        combobox.input.dispatchEvent(new Event("input"));
+      }
+    } catch (e) {
+      say(errorMessage(e), true);
+    }
   }
 
   const mealRows = (query: string): ComboExtra[] => {
@@ -624,6 +796,7 @@ export function createLogForm(
     extras: (query) => [...mealRows(query), ...prepRows(query)],
     searchFoods: searchesFoods,
     speller: amountAi,
+    ...(noteActions ? { onNote: (text: string) => void saveNote(text), offersNote: () => noteState.available && !offline } : {}),
     onChoose: (hit) => {
       clearStatus();
       const mine = ++choice;
@@ -676,6 +849,9 @@ export function createLogForm(
       refreshAll();
     },
   });
+  // The sources sit in the search field, at its end (DR-55); the field's name is for assistive technology, the
+  // placeholder says what to type.
+  const foodField = el("div", { class: "field food-field" }, el("span", { class: "visually-hidden" }, el("label", { for: "food" }, "Food")), combobox.element, sourceBar);
   combobox.input.addEventListener("input", () => renderOnHand());
   customFields.addEventListener("input", () => {
     refreshUnits();
@@ -757,6 +933,34 @@ export function createLogForm(
     }
   }
 
+  async function submitNote(when: Date) {
+    const n = note;
+    if (!n || !noteActions || saving || offline) return;
+    const read = noteEntries.read();
+    const invalid = read.problem ?? (read.ingredients.length === 0 ? "Add an entry first." : Number.isNaN(when.getTime()) ? "Enter a valid time." : undefined);
+    if (invalid) return say(invalid, true);
+    saving = true;
+    syncSubmit();
+    say("Saving to Google Health…", false);
+    const count = read.ingredients.length;
+    try {
+      await noteActions.log(n, read.ingredients, (mealValue() || undefined) as MealType | undefined, when);
+      say(`Logged ${count === 1 ? "1 entry" : `${count} entries`} from the note.`, false);
+      if (note?.id === n.id) clearLogged();
+    } catch (e) {
+      // What is in the diary comes off the list, so that trying again doesn't log it twice.
+      if (e instanceof NoteLogError && e.logged > 0 && note?.id === n.id) {
+        noteEntries.set(read.ingredients.slice(e.logged));
+        if (e.logged >= count) clearLogged();
+        refreshAll();
+      }
+      say(errorMessage(e), true);
+    } finally {
+      saving = false;
+      syncSubmit();
+    }
+  }
+
   async function submitMeal(when: Date) {
     const m = meal;
     if (!m || !logMeal || saving || offline) return;
@@ -783,9 +987,9 @@ export function createLogForm(
     "form",
     // Every field is checked below: the browser's own check would stop Enter before the form can say why.
     { class: "log-form", novalidate: true },
-    // The sources sit in the search field, at its end (DR-55); the field's name is for assistive technology, the
-    // placeholder says what to type.
-    el("div", { class: "field food-field" }, el("span", { class: "visually-hidden" }, el("label", { for: "food" }, "Food")), combobox.element, sourceBar),
+    foodField,
+    notePin,
+    alsoNoted,
     onHand,
     entryFields,
     offlineNote,
@@ -804,6 +1008,7 @@ export function createLogForm(
   async function logNow(when: Date) {
     if (prep) return eatPrep(false, when);
     if (meal) return submitMeal(when);
+    if (note) return submitNote(when);
     // Enter leaves the focus in the field, so the typed unit has not moved yet.
     amount.settle();
     const food = currentFood();
@@ -903,7 +1108,26 @@ export function createLogForm(
       }
     },
     chooseMeal,
+    setNotes: (next) => {
+      const offered = noteState.available;
+      noteState = next;
+      // Logged, or dismissed elsewhere: unless this form is logging it right now, there is nothing left to log.
+      if (note && !saving && next.available && !next.notes.some((n) => n.id === note!.id)) {
+        const hadMessage = Boolean(status.textContent);
+        clearChoice();
+        if (!hadMessage) say("That note is no longer waiting.", false);
+      }
+      renderNote();
+      // Called on every redraw of the app: the search is redrawn only when the quick note row comes or goes.
+      if (next.available !== offered) combobox.refresh();
+    },
+    chooseNote,
   };
+}
+
+/** A saved meal as one of a note's entries: one row, under the meal's name, measured in servings. */
+function mealEntry(meal: SavedMeal, servings: number): PrepIngredient {
+  return { ref: { source: "meal", id: meal.id }, label: meal.name, quantity: servings, unit: "serving", profile: batchProfile(expandMeal(meal, servings)) };
 }
 
 function numberInput(id: string, min: string, step: string): HTMLInputElement {

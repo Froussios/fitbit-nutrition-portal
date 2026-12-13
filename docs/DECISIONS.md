@@ -894,3 +894,25 @@ notes will often be there.
 note saved", with Undo) and do not repeat what the user just did.
 **Reopen if.** New users regularly miss something they must know before acting: then that one line comes back on the
 page, beside the thing it explains.
+
+### DR-59 A quick note waits in the database, uncounted, until it is logged as diary entries
+**Decision.** A quick note is a line of text, a photo, or both, with a time and a meal, filed in a few seconds from the
+header or from the food search. It is kept per user in the meal prep database (DR-24, table `notes`), photo included,
+and is never in the diary. Log it opens the note in the log form, pinned above a list of entries made like a saved
+meal's ingredients, at the note's time and meal unless changed; each entry is its own diary entry, and logging them
+deletes the note. Dismiss deletes it too, with an undo while the page is open. Waiting notes are shown as a count on
+the Notes tab, a chip beside the totals of their day and a row in that day's diary (DR-58)
+([design](ARCHITECTURE.md#48-quick-notes)).
+**Why.** Owner request (#164, 12 and 13 December 2026): a note must be extremely easy to file, when the meal happens,
+and be reviewed later; the log keeps the note's date unless the user changes it. Pending notes should be a tab with
+attention beside it and beside the day's totals, and a row in the day's logs, not a banner. One note can be several
+foods, so it gives many entries, with an interface like saved meals' for familiarity, but it is not a meal: each food
+is logged on its own. The photo or text stays in sight while the entries are made, and the day's other notes sit beside
+it, in little space, to help notice a note filed twice. Writing a note to the diary at once, as a placeholder entry,
+was rejected: it would count a guess in every total, and in every other app that reads the diary.
+**Consequence.** Photos live in our database until the note is logged or dismissed, shrunk in the browser to about 210
+KB each, and one user's waiting notes may take 2 MB, about a dozen photos, apart from the recipes' cap. A note's text
+is not kept anywhere once it is logged. A note never expires on its own. Logging one is several writes to Google Health
+with no transaction: a failure part way leaves the earlier entries logged, and the form takes them off its list.
+**Reopen if.** Users keep notes long enough to reach the cap, or want a note's photo kept with its entries.
+

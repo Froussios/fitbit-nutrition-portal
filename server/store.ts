@@ -1,10 +1,12 @@
 /**
- * Meal prep and saved meal storage in D1 (DR-24). Every query is limited to one user, whose ID the caller
+ * Meal prep, saved meal and quick note storage in D1 (DR-24). Every query is limited to one user, whose ID the caller
  * took from a verified token. Nothing here copies the diary.
  */
 
 import { FRACTION_EPSILON, KEEP_ENDED_MS, type Prep, type PrepIngredient, type PrepPortion, type PortionState } from "../src/core/prep";
 import type { SavedMeal } from "../src/core/meal";
+import type { NoteDraft, QuickNote } from "../src/core/note";
+import type { MealType } from "../src/health/types";
 import type { D1Database } from "./d1";
 
 interface PrepRow {
@@ -191,5 +193,69 @@ export class MealStore {
   /** Deleting a meal that is already gone is not an error. */
   async remove(userId: string, id: string): Promise<void> {
     await this.db.prepare("DELETE FROM meals WHERE user_id = ?1 AND id = ?2").bind(userId, id).run();
+  }
+}
+
+interface NoteRow {
+  id: string;
+  text: string;
+  has_photo: number;
+  time: number;
+  meal_type: string | null;
+  created_at: number;
+}
+
+/**
+ * The most space one user's quick notes may take, in bytes: about a dozen notes with a photo, or thousands without.
+ * Kept apart from MAX_USER_BYTES, so that waiting notes never stop a recipe being saved, and as small, so that 100 users
+ * still can't fill the free plan's 500 MB. Notes go when they are logged or dismissed, so this bounds what is waiting,
+ * not what was ever noted.
+ */
+export const MAX_NOTE_BYTES = 2 * 1024 * 1024;
+
+const noteBytes = `length(CAST(text AS BLOB)) + COALESCE(length(CAST(photo AS BLOB)), 0) + ${ROW_OVERHEAD}`;
+
+/** Quick notes in D1 (#164). Every query is limited to one user, whose ID the caller took from a verified token. */
+export class NoteStore {
+  constructor(private readonly db: D1Database) {}
+
+  /** The user's notes, oldest first, without their photos. */
+  async list(userId: string): Promise<QuickNote[]> {
+    const rows = await this.db
+      .prepare("SELECT id, text, photo IS NOT NULL AS has_photo, time, meal_type, created_at FROM notes WHERE user_id = ?1 ORDER BY time, id")
+      .bind(userId)
+      .all<NoteRow>();
+    return rows.results.map((r) => ({ id: r.id, text: r.text, time: r.time, mealType: r.meal_type as MealType | null, hasPhoto: Boolean(r.has_photo), createdAt: r.created_at }));
+  }
+
+  /** The note's photo as a data URL; null if it has none, undefined if there is no such note. */
+  async photo(userId: string, id: string): Promise<string | null | undefined> {
+    const row = await this.db.prepare("SELECT photo FROM notes WHERE user_id = ?1 AND id = ?2").bind(userId, id).first<{ photo: string | null }>();
+    return row ? row.photo : undefined;
+  }
+
+  /**
+   * Creates the note, or replaces it (which is how a dismissed note comes back), unless the user's notes would then
+   * take more than MAX_NOTE_BYTES. As with recipes, a save that doesn't grow the row always goes through. True if saved.
+   */
+  async save(userId: string, id: string, note: NoteDraft, now: number): Promise<boolean> {
+    const result = await this.db
+      .prepare(
+        `WITH incoming AS (SELECT length(CAST(?3 AS BLOB)) + COALESCE(length(CAST(?4 AS BLOB)), 0) + ${ROW_OVERHEAD} AS size),
+              existing AS (SELECT COALESCE((SELECT ${noteBytes} FROM notes WHERE user_id = ?1 AND id = ?2), 0) AS size),
+              used AS (SELECT COALESCE(SUM(${noteBytes}), 0) AS total FROM notes WHERE user_id = ?1)
+         INSERT INTO notes (user_id, id, text, photo, time, meal_type, created_at)
+         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7 FROM incoming, existing, used
+         WHERE incoming.size <= existing.size OR used.total - existing.size + incoming.size <= ?8
+         ON CONFLICT (user_id, id) DO UPDATE SET text = excluded.text, photo = excluded.photo, time = excluded.time, meal_type = excluded.meal_type`,
+      )
+      .bind(userId, id, note.text, note.photo, note.time, note.mealType, now, MAX_NOTE_BYTES)
+      .run();
+    return result.meta.changes > 0;
+  }
+
+  /** Deleting a note that is already gone is not an error, so that a retry after a lost answer works. */
+  async remove(userId: string, id: string): Promise<void> {
+    await this.db.prepare("DELETE FROM notes WHERE user_id = ?1 AND id = ?2").bind(userId, id).run();
   }
 }

@@ -52,6 +52,26 @@ describe("PrepApi", () => {
     await expect(api(json({ error: "Something went wrong." }, 500)).listMeals()).rejects.toBeInstanceOf(PrepApiError);
   });
 
+  it("lists quick notes, and tells an API that predates them", async () => {
+    const notes = [{ id: "note0001", text: "half a sandwich", time: 1, mealType: null, hasPhoto: false, createdAt: 1 }];
+    const api = (answer: Response) => new PrepApi(BASE, () => "t", (async (_u: URL, init?: RequestInit) => ((init?.headers as Record<string, string> | undefined)?.["Authorization"] ? answer.clone() : json({ error: "Sign in first." }, 401))) as typeof fetch);
+    await expect(api(json({ notes })).listNotes()).resolves.toEqual(notes);
+    await expect(api(json({ error: "No such endpoint." }, 404)).listNotes()).resolves.toBeUndefined();
+    await expect(api(json({ error: "Something went wrong." }, 500)).listNotes()).rejects.toBeInstanceOf(PrepApiError);
+  });
+
+  it("sends a quick note, fetches its photo, and deletes it", async () => {
+    const fetchMock = vi.fn(async (_u: URL, init?: RequestInit) => (init?.method === "GET" ? json({ photo: "data:image/jpeg;base64,AAAA" }) : new Response(null, { status: 204 })));
+    const api = new PrepApi(BASE, () => "t", fetchMock as unknown as typeof fetch);
+    const note = { text: "flat white", photo: "data:image/jpeg;base64,AAAA", time: 5, mealType: "SNACK" as const };
+    await api.saveNote("note0001", note);
+    await expect(api.notePhoto("note0001")).resolves.toBe("data:image/jpeg;base64,AAAA");
+    await api.deleteNote("note0001");
+    const calls = fetchMock.mock.calls as unknown as [URL, RequestInit][];
+    expect(calls.map(([u, i]) => `${i.method} ${u.href}`)).toEqual([`PUT ${BASE}notes/note0001`, `GET ${BASE}notes/note0001/photo`, `DELETE ${BASE}notes/note0001`]);
+    expect(JSON.parse(String(calls[0]![1].body))).toEqual(note);
+  });
+
   it("sends a saved meal, and deletes one", async () => {
     const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
     const api = new PrepApi(BASE, () => "t", fetchMock as unknown as typeof fetch);

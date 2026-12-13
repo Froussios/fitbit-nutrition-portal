@@ -4,6 +4,7 @@
  */
 
 import type { SavedMeal } from "../core/meal";
+import type { NoteDraft, QuickNote } from "../core/note";
 import type { Prep, PrepIngredient, PrepPortion } from "../core/prep";
 import { describeError, logger } from "../debug/log";
 
@@ -125,6 +126,39 @@ export class PrepApi {
 
   async deleteMeal(id: string): Promise<void> {
     await this.request("DELETE", `meals/${id}`);
+  }
+
+  /**
+   * The user's quick notes, without their photos. Undefined when the site's API is older than quick notes: the app then
+   * offers none. Throws PrepApiMissingError on a site with no API at all.
+   */
+  async listNotes(): Promise<QuickNote[] | undefined> {
+    if (!(await this.available())) throw new PrepApiMissingError("Quick notes are not available on this site.");
+    try {
+      const body = (await this.request("GET", "notes")) as { notes?: QuickNote[] } | undefined;
+      return body?.notes ?? [];
+    } catch (e) {
+      if (e instanceof PrepApiError && e.status === 404) {
+        log.info("This site's API has no quick notes yet");
+        return undefined;
+      }
+      throw e;
+    }
+  }
+
+  /** The note's photo as a data URL, or null if it has none. */
+  async notePhoto(id: string): Promise<string | null> {
+    const body = (await this.request("GET", `notes/${id}/photo`)) as { photo?: string | null } | undefined;
+    return body?.photo ?? null;
+  }
+
+  /** Creates the note, or replaces it, as when a dismissed note is brought back. */
+  async saveNote(id: string, note: NoteDraft): Promise<void> {
+    await this.request("PUT", `notes/${id}`, note);
+  }
+
+  async deleteNote(id: string): Promise<void> {
+    await this.request("DELETE", `notes/${id}`);
   }
 
   private async request(method: string, path: string, body?: unknown): Promise<unknown> {

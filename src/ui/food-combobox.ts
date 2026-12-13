@@ -27,6 +27,13 @@ export interface FoodComboboxOptions {
   readonly searchFoods?: () => boolean;
   /** Suggests a spelling once the user stops typing (DR-52). Only offered, because a misspelling may be meant. */
   readonly speller?: Speller;
+  /**
+   * Offers to keep what was typed as a quick note (#164), in the last row and with Ctrl+Enter, for a food that can't
+   * be found or can't wait. `query` is what the user typed, trimmed.
+   */
+  readonly onNote?: (query: string) => void;
+  /** Whether onNote is offered now: always, unless this says otherwise. */
+  readonly offersNote?: () => boolean;
 }
 
 /** A row that is not a food search hit, such as a meal prep. */
@@ -132,6 +139,7 @@ export function createFoodCombobox(catalog: FoodCatalog, opts: FoodComboboxOptio
   let hits: readonly FoodSearchHit[] = [];
   let extras: readonly ComboExtra[] = [];
   const foods = () => opts.searchFoods?.() ?? true;
+  const notes = () => Boolean(opts.onNote) && (opts.offersNote?.() ?? true);
   const searchable = (text: string) => text.trim().length >= MIN_QUERY;
   let status: SearchUpdate["status"] = "idle";
   let slowTimer: ReturnType<typeof setTimeout> | undefined;
@@ -222,8 +230,9 @@ export function createFoodCombobox(catalog: FoodCatalog, opts: FoodComboboxOptio
       );
     });
     const custom = extras.length + hits.length;
+    const noteRow = custom + (searchingFoods ? 1 : 0);
     const message = !searchingFoods
-      ? extras.length === 0
+      ? extras.length === 0 && !notes()
         ? el("li", { class: "opt-note", role: "presentation" }, `No match for "${state.query.trim()}".`)
         : null
       : status === "error"
@@ -243,6 +252,14 @@ export function createFoodCombobox(catalog: FoodCatalog, opts: FoodComboboxOptio
           "li",
           { id: optionId(custom), role: "option", class: "opt opt-custom", "aria-selected": String(state.active === custom) },
           `+ Custom food "${state.query.trim()}"`,
+        ),
+      // Named in a few words, and its shortcut: a returning user needs no more (DR-58). The Notes tab's (i) says the rest.
+      notes() &&
+        el(
+          "li",
+          { id: optionId(noteRow), role: "option", class: "opt opt-note-save", "aria-selected": String(state.active === noteRow), "aria-keyshortcuts": "Control+Enter" },
+          el("span", { class: "opt-name" }, "Save as a quick note"),
+          el("kbd", { class: "opt-kbd", "aria-hidden": "true" }, "Ctrl Enter"),
         ),
       searchingFoods &&
         catalog.attributions?.length
@@ -273,7 +290,7 @@ export function createFoodCombobox(catalog: FoodCatalog, opts: FoodComboboxOptio
       hits = [];
     }
     if (u.status === "error") log.warn("Food search failed", { query: u.query, error: describeError(u.error) });
-    dispatch({ type: "results", hits: extras.length + hits.length, custom: foods() });
+    dispatch({ type: "results", hits: extras.length + hits.length, custom: foods(), note: notes() });
   });
 
   /** Finds the extra rows for `text`, then searches the catalogue for it, which reports synchronously and so renders. */
@@ -297,13 +314,22 @@ export function createFoodCombobox(catalog: FoodCatalog, opts: FoodComboboxOptio
       hideSuggestion();
       dispatch({ type: "chosen", text: hitLabel(hit) });
       opts.onChoose(hit);
-    } else if (foods()) {
+    } else if (row === extras.length + hits.length && foods()) {
       const query = state.query.trim();
       hasChoice = true;
       hideSuggestion();
       dispatch({ type: "chosen", text: state.query });
       opts.onCustom(query);
-    }
+    } else saveNote();
+  };
+
+  /** Hands what was typed to onNote, which keeps it as a quick note; the field is then empty for the next search. */
+  const saveNote = () => {
+    const query = state.query.trim();
+    if (!opts.onNote || !notes() || !searchable(query)) return;
+    hideSuggestion();
+    dispatch({ type: "close" });
+    opts.onNote(query);
   };
 
   input.addEventListener("compositionstart", () => (composing = true));
@@ -337,7 +363,10 @@ export function createFoodCombobox(catalog: FoodCatalog, opts: FoodComboboxOptio
         dispatch({ type: "up" });
         break;
       case "Enter":
-        if (state.open && state.active >= 0) {
+        if ((ev.ctrlKey || ev.metaKey) && notes() && !hasChoice) {
+          ev.preventDefault();
+          saveNote();
+        } else if (state.open && state.active >= 0) {
           ev.preventDefault();
           choose(state.active);
         } else if (state.open || !hasChoice) {

@@ -45,8 +45,15 @@ export interface IngredientAdderOptions {
   readonly placeholder: string;
   /** Saved meals to offer in the search. Each is added as its ingredients, not as a link to the meal. */
   readonly meals?: () => readonly SavedMeal[];
-  /** Adds the ingredients, or says why they can't be added. `from` is the saved meal they came from. */
-  readonly onAdd: (ingredients: PrepIngredient[], from?: SavedMeal) => string | undefined;
+  /**
+   * Adds the ingredients, or says why they can't be added. `from` is the saved meal they came from, and how many
+   * servings of it.
+   */
+  readonly onAdd: (ingredients: PrepIngredient[], from?: { readonly meal: SavedMeal; readonly servings: number }) => string | undefined;
+  /** What the folded fields are opened with: "Add an ingredient" unless this says otherwise. */
+  readonly summary?: string;
+  /** What is said once something is added: "Added Rice." unless this says otherwise. */
+  readonly added?: (ingredients: readonly PrepIngredient[], from?: SavedMeal) => string;
   /**
    * Starts folded behind "Add an ingredient", for where adding is not the usual path, as when logging a saved meal:
    * the fields would otherwise take more room than the ingredients. It stays open while ingredients are added, and
@@ -59,6 +66,8 @@ export interface IngredientAdder {
   readonly element: HTMLElement;
   /** Starts the search afresh, so that nothing half-chosen is carried over, and folds it if it folds. */
   reset(): void;
+  /** Unfolds the fields, for where adding is the next step. */
+  unfold(): void;
   readonly input: HTMLInputElement;
 }
 
@@ -175,8 +184,9 @@ export function createIngredientAdder(opts: IngredientAdderOptions): IngredientA
     if (read.state !== "ok" || !(food || meal)) return;
     let ingredients: PrepIngredient[];
     let added: string;
+    let servings = 1;
     if (meal) {
-      const servings = toBaseAmount(SERVINGS, read.quantity, read.unit);
+      servings = toBaseAmount(SERVINGS, read.quantity, read.unit);
       ingredients = expandMeal(meal, servings);
       added = `Added ${ingredients.length} ${ingredients.length === 1 ? "ingredient" : "ingredients"} from ${meal.name}.`;
     } else {
@@ -184,7 +194,8 @@ export function createIngredientAdder(opts: IngredientAdderOptions): IngredientA
       ingredients = [{ ref: f.ref, label: foodLabel(f), quantity: read.quantity, unit: read.unit, profile: nutrientsForAmount(f, read.quantity, read.unit) }];
       added = `Added ${f.name}.`;
     }
-    const problem = opts.onAdd(ingredients, meal);
+    if (opts.added) added = opts.added(ingredients, meal);
+    const problem = opts.onAdd(ingredients, meal && { meal, servings });
     if (problem) return say(problem, true);
     clear();
     say(added);
@@ -200,14 +211,18 @@ export function createIngredientAdder(opts: IngredientAdderOptions): IngredientA
   ];
   let element: HTMLElement;
   let fold = () => {};
+  let unfold = () => {};
   if (opts.folded) {
-    const details = el("details", { class: "ingredient-adder folded" }, el("summary", {}, "Add an ingredient"), ...fields);
+    const details = el("details", { class: "ingredient-adder folded" }, el("summary", {}, opts.summary ?? "Add an ingredient"), ...fields);
     // Opening it is asking to add one, so the search is ready to type into.
     details.addEventListener("toggle", () => {
       if (details.open) combobox.input.focus();
     });
     fold = () => {
       details.open = false;
+    };
+    unfold = () => {
+      details.open = true;
     };
     element = details;
   } else element = el("div", { class: "ingredient-adder" }, ...fields);
@@ -220,6 +235,7 @@ export function createIngredientAdder(opts: IngredientAdderOptions): IngredientA
       say("");
       fold();
     },
+    unfold: () => unfold(),
     input: combobox.input,
   };
 }

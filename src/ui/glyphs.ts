@@ -24,6 +24,10 @@ const PATHS = {
   leaf: "M5 19c0-8.3 5.7-14 14-14 0 8.3-5.7 14-14 14zM5 19l7.5-7.5",
   plus: "M12 5v14M5 12h14",
   search: "M11 4.5a6.5 6.5 0 1 1 0 13a6.5 6.5 0 1 1 0-13zM16 16l4.5 4.5",
+  // A quick note (#164): a page with a folded corner and two lines of writing.
+  note: "M6 3.5h8.5l3.5 3.5v13.5H6zM14.5 3.5V7H18M9 11.5h6M9 15h4",
+  camera: "M4 8h3l1.5-2.5h7L17 8h3v11H4zM12 10.5a3.5 3.5 0 1 1 0 7a3.5 3.5 0 1 1 0-7z",
+  cross: "M6.5 6.5l11 11M17.5 6.5l-11 11",
 } as const;
 
 export type GlyphName = keyof typeof PATHS;

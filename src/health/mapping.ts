@@ -561,7 +561,7 @@ export function withoutEntries(points: readonly DataPoint[], ids: ReadonlySet<st
 }
 
 /** Chronological order, for the diary's rows. */
-export function byTime(a: DiaryEntry, b: DiaryEntry): number {
+export function byTime(a: Pick<DiaryEntry, "start" | "id">, b: Pick<DiaryEntry, "start" | "id">): number {
   return a.start.getTime() - b.start.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 }
 
@@ -578,7 +578,7 @@ function mealRank(type: MealType): number {
  * The diary's row order: by meal, then chronological within a meal. Meal types the API adds later share a rank, so they
  * are kept apart by name: each meal's entries stay together, under its heading (DR-55).
  */
-export function byMeal(a: DiaryEntry, b: DiaryEntry): number {
+export function byMeal(a: Pick<DiaryEntry, "mealType" | "start" | "id">, b: Pick<DiaryEntry, "mealType" | "start" | "id">): number {
   return mealRank(a.mealType) - mealRank(b.mealType) || (a.mealType < b.mealType ? -1 : a.mealType > b.mealType ? 1 : 0) || byTime(a, b);
 }
 

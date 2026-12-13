@@ -519,6 +519,7 @@ summary { cursor: pointer; color: var(--muted); margin-bottom: 8px; }
 
 /* Where the search looks: one glyph per source, any of them on, with a dot of amber; at the end of the search field. */
 .food-field { position: relative; }
+.food-field[hidden] { display: none; }
 .food-field .combo input { height: 48px; padding-left: 14px; font-size: 1.02rem; }
 .food-field:has(.sources:not([hidden])) .combo input { padding-right: 130px; }
 .sources { position: absolute; top: 6px; right: 6px; display: flex; align-items: center; gap: 2px; padding-left: 8px; border-left: 1px solid var(--border); }
@@ -912,6 +913,95 @@ body.chat-open main { margin-right: calc(var(--chat-width) + 16px); }
 button.primary.danger { background: var(--danger); border-color: var(--danger); color: var(--bg); }
 
 /*
+ * Quick notes (#164): a line or a photo, logged properly later. Waiting is shown where it applies, never as a banner
+ * (DR-58): a filled amber count on the Notes tab, a chip beside the day's totals, and a slim dashed row in the diary.
+ */
+.count.waiting { background: var(--accent); color: var(--accent-text); }
+.quick-note-button { display: inline-flex; align-items: center; gap: 6px; }
+.quick-note-button .glyph { width: 18px; height: 18px; flex: none; }
+.quick-note-button[hidden] { display: none; }
+.note-chip-slot:empty { display: none; }
+button.note-chip { display: inline-flex; align-items: center; gap: 5px; padding: 1px 9px; border: 1px dashed var(--accent-fg); border-radius: 999px; background: none; color: var(--accent-fg); font-size: 0.8rem; font-weight: 600; white-space: nowrap; }
+button.note-chip .glyph { width: 14px; height: 14px; }
+button.note-chip:not(:disabled):hover { border-color: var(--accent-fg); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.note-thumb { position: relative; display: grid; place-items: center; flex: none; width: 36px; height: 36px; overflow: hidden; border-radius: 8px; background: var(--raised); color: var(--faint); }
+.note-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.note-thumb .glyph { width: 18px; height: 18px; }
+.note-text { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.note-meta { margin: 0; color: var(--muted); font-size: 0.82rem; white-space: nowrap; }
+.note-body { display: grid; min-width: 0; flex: 1; }
+/*
+ * In the diary: one row across the table, dashed, under its meal. As wide as the table's visible part and held at its
+ * left, so that Log it stays in sight while the table scrolls sideways on a phone, and the row never widens the table.
+ */
+.table-wrap { container: diary / inline-size; }
+tr.note-row > td { padding: 4px 0; }
+.note-line { position: sticky; left: 0; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100cqi; padding: 3px 0 3px 8px; border: 1px dashed color-mix(in srgb, var(--accent-fg) 55%, transparent); border-radius: var(--radius); }
+.note-line .note-body { flex: 1 1 0; width: 0; }
+button.icon > .glyph { width: 18px; height: 18px; }
+.note-line button.note-log { padding: 4px 12px; font-size: 0.88rem; }
+.note-line button.icon { width: 2.5rem; height: 2.25rem; }
+/* The Notes tab: by day, oldest first. */
+.note-list { display: grid; gap: 4px; margin-top: 8px; }
+.note-day h3 { margin: 10px 0 4px; font-size: 0.9rem; color: var(--muted); }
+.note-day h3.today { color: var(--accent-fg); }
+.note-item { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.note-item:last-child { border-bottom: none; }
+.note-item > .status { flex-basis: 100%; margin: 0; }
+.note-item .note-text { white-space: normal; overflow-wrap: anywhere; }
+.note-item button.primary { padding: 4px 12px; font-size: 0.9rem; }
+.note-item.dismissed .note-text { flex: 1; color: var(--muted); text-decoration: line-through; }
+.note-card > .status:empty { display: none; }
+.note-card .prep-card-head button:not(.icon) { display: inline-flex; align-items: center; gap: 6px; }
+.note-card .prep-card-head button .glyph { width: 18px; height: 18px; flex: none; }
+/* Logging a note: the note pinned where the search was, and the day's other notes on one line under it. */
+.note-pin { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 8px; padding: 10px; border: 1px dashed var(--accent-fg); border-radius: var(--radius); }
+.note-pin[hidden] { display: none; }
+.note-pin .note-text { white-space: normal; overflow-wrap: anywhere; }
+.note-pin button.icon { width: 2.25rem; height: 2.25rem; margin: -4px -4px 0 0; }
+.note-photo { flex: none; width: 176px; height: 114px; overflow: hidden; border-radius: 8px; background: var(--raised); display: grid; place-items: center; color: var(--faint); }
+.note-photo img { width: 100%; height: 100%; object-fit: cover; }
+.note-photo .glyph { width: 24px; height: 24px; }
+.also-noted { display: flex; gap: 8px; align-items: baseline; margin: 0 0 12px; overflow: hidden; font-size: 0.82rem; color: var(--muted); white-space: nowrap; }
+.also-noted[hidden] { display: none; }
+.also-head { flex: none; }
+.also-item { min-width: 0; max-width: 16rem; overflow: hidden; text-overflow: ellipsis; padding: 0 8px; border-radius: 999px; background: var(--raised); color: var(--text); }
+.also-time { color: var(--muted); font-variant-numeric: tabular-nums; }
+/* "Save as a quick note": the search's last row, one line, with its shortcut. */
+.opt.opt-note-save { grid-template-columns: minmax(0, 1fr) auto; align-items: center; color: var(--accent-fg); border-top: 1px solid var(--border); }
+.opt-kbd { font: inherit; font-size: 0.75rem; color: var(--muted); padding: 0 6px; border: 1px solid var(--border); border-radius: 4px; white-space: nowrap; }
+/* The capture sheet: centred on a wide screen, a sheet from the bottom on a phone. */
+dialog.note-sheet { width: min(28rem, calc(100vw - 24px)); padding: 0; border: 1px solid var(--card-border); border-radius: var(--radius-card); background: var(--surface); color: var(--text); box-shadow: var(--card-shadow); }
+dialog.note-sheet::backdrop { background: rgb(10 14 28 / 0.45); }
+.note-sheet-form { display: grid; gap: 12px; padding: 16px; }
+.note-sheet-head { display: flex; align-items: baseline; gap: 10px; }
+.note-sheet-head h2 { margin: 0; font-size: 1.1rem; }
+.note-sheet-when { flex: 1; color: var(--muted); font-size: 0.9rem; }
+.note-sheet-head button.icon { align-self: center; width: 2.25rem; height: 2.25rem; }
+.note-sheet textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); font: inherit; resize: vertical; }
+.note-sheet-photo-row { display: flex; align-items: center; gap: 12px; }
+.note-sheet-photo-row > button { display: inline-flex; align-items: center; gap: 8px; }
+.note-sheet-photo-row > button .glyph { width: 18px; height: 18px; }
+.note-sheet-photo { position: relative; width: 96px; height: 72px; overflow: hidden; border-radius: 8px; }
+.note-sheet-photo[hidden] { display: none; }
+.note-sheet-photo img { width: 100%; height: 100%; object-fit: cover; }
+.note-sheet-photo button.icon { position: absolute; top: 2px; right: 2px; width: 1.75rem; height: 1.75rem; border-radius: 50%; background: rgb(0 0 0 / 0.55); color: #fff; }
+.note-sheet-meal { margin: 0; justify-self: start; }
+.note-sheet-meal button.meal-choice { padding: 0; border: none; background: none; }
+.note-sheet-meal button.meal-choice[aria-pressed="true"] { background: var(--surface); box-shadow: 0 1px 2px rgb(0 0 0 / 0.14); }
+.note-sheet-meal button.meal-choice[aria-pressed="true"] .meal-glyph-breakfast { color: color-mix(in srgb, var(--meal-breakfast), var(--text) var(--glyph-ink)); }
+.note-sheet-meal button.meal-choice[aria-pressed="true"] .meal-glyph-lunch { color: color-mix(in srgb, var(--meal-lunch), var(--text) var(--glyph-ink)); }
+.note-sheet-meal button.meal-choice[aria-pressed="true"] .meal-glyph-dinner { color: color-mix(in srgb, var(--meal-dinner), var(--text) var(--glyph-ink)); }
+.note-sheet-meal button.meal-choice[aria-pressed="true"] .meal-glyph-snacks { color: color-mix(in srgb, var(--meal-snacks), var(--text) var(--glyph-ink)); }
+.note-sheet .status { margin: 0; }
+.note-sheet .status:empty { display: none; }
+.note-sheet .actions { display: flex; justify-content: flex-end; }
+/* A short confirmation, with Undo, at the bottom of the screen. */
+.toast { position: fixed; left: 50%; bottom: 20px; z-index: 30; display: flex; align-items: center; gap: 14px; transform: translateX(-50%); padding: 10px 16px; border-radius: 999px; background: var(--text); color: var(--bg); box-shadow: 0 8px 24px -8px rgb(0 0 0 / 0.4); white-space: nowrap; }
+.toast[hidden] { display: none; }
+.toast button.link { padding: 0; color: var(--accent); font-weight: 600; }
+
+/*
  * On a phone. Not a target (DR-23), but the basics look normal: nothing wider than the screen, and no name squeezed
  * into a sliver beside its controls. tests/screenshots/ checks this.
  */
@@ -941,10 +1031,17 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
   /* A batch's buttons get their own line, under what is left of it. */
   .prep-line { grid-template-columns: minmax(3rem, 1fr) auto; }
   .prep-line .actions { grid-column: 1 / -1; }
+  /* Quick notes: the sheet comes up from the bottom, the header button is its glyph, and a pinned photo is smaller. */
+  dialog.note-sheet { width: 100vw; max-width: none; margin: auto 0 0; border-radius: var(--radius-card) var(--radius-card) 0 0; }
+  .quick-note-button { padding-inline: 10px; }
+  .quick-note-label { display: none; }
+  .note-photo { width: 112px; height: 84px; }
 }
 /* On the narrowest phones the tabs fit, whatever the font, only without their counts of meal preps and saved meals. */
 @media (max-width: 400px) {
   .tabs .count { display: none; }
+  /* Except the notes waiting: that count is work still to do (DR-58). */
+  .tabs .count.waiting { display: inline-block; }
   .top { column-gap: 6px; }
   .top h1 { font-size: 1.2rem; }
   .top .account > button:not(.icon) { padding-inline: 8px; font-size: 0.9rem; }

@@ -5,7 +5,8 @@ import type { SavedMeal } from "../src/core/meal";
 import type { Prep, PrepIngredient } from "../src/core/prep";
 import { LocalFoodCatalog } from "../src/food/catalog";
 import { formatShortDate } from "../src/core/time";
-import { createLogForm, MAX_MEALS_ON_HAND, type LogFormPrepActions, type LogMeal } from "../src/ui/log-form";
+import { createLogForm, MAX_MEALS_ON_HAND, NoteLogError, type LogFormNoteActions, type LogFormPrepActions, type LogMeal } from "../src/ui/log-form";
+import type { QuickNote } from "../src/core/note";
 import { rescaleSaved } from "../src/ui/ingredient-rows";
 import { createPrepBuilder } from "../src/ui/prep-builder";
 
@@ -596,6 +597,134 @@ describe("log form, saved meals", () => {
     const { $ } = setUp(PREPS, null);
     expect($<HTMLButtonElement>(".sources .chip:nth-child(4)").hidden).toBe(true);
     expect($<HTMLInputElement>("#food").placeholder).toBe("Search foods and meal preps");
+  });
+});
+
+describe("log form, quick notes", () => {
+  const NOTE: QuickNote = { id: "note0001", text: "half a ham sandwich", time: new Date(2026, 10, 10, 12, 40).getTime(), mealType: "LUNCH", hasPhoto: false, createdAt: 0 };
+  const OTHER: QuickNote = { id: "note0002", text: "2 choc biscuits", time: new Date(2026, 10, 10, 15, 10).getTime(), mealType: "SNACK", hasPhoto: false, createdAt: 0 };
+  const submit = async (form: HTMLFormElement) => {
+    form.dispatchEvent(new Event("submit", { cancelable: true }));
+    await vi.advanceTimersByTimeAsync(0);
+  };
+
+  function setUpNotes(notes: readonly QuickNote[] = [NOTE, OTHER]) {
+    const noteActions = {
+      log: vi.fn<LogFormNoteActions["log"]>(async () => {}),
+      save: vi.fn<LogFormNoteActions["save"]>(async () => ({ text: "Quick note saved.", error: false })),
+    };
+    const form = createLogForm(catalog(), vi.fn(async () => {}), () => new Date(2026, 10, 11, 19, 5), undefined, vi.fn<LogMeal>(async () => {}), noteActions);
+    document.body.append(form.element);
+    form.setMeals({ available: true, meals: MEALS });
+    form.setNotes({ available: true, notes, photos: new Map() });
+    const $ = <T extends HTMLElement>(selector: string) => form.element.querySelector<T>(selector)!;
+    return { form, noteActions, $ };
+  }
+
+  /** Adds `name` to the note's entries at `amount`, as the user would in its search. */
+  async function addEntry($: <T extends HTMLElement>(selector: string) => T, name: string, amount: string) {
+    const input = $<HTMLInputElement>("#note-add-food");
+    input.focus();
+    input.value = name.slice(0, 5);
+    input.dispatchEvent(new Event("input"));
+    await vi.advanceTimersByTimeAsync(500);
+    const option = [...$("#note-add-food-list").querySelectorAll<HTMLElement>("[role=option]")].find((o) => o.textContent?.includes(name))!;
+    option.click();
+    await vi.advanceTimersByTimeAsync(0);
+    const qty = $<HTMLInputElement>("#note-add-qty");
+    qty.value = amount;
+    qty.dispatchEvent(new Event("input"));
+    [...$(".note-fields").querySelectorAll("button")].find((b) => b.textContent === "Add")!.click();
+  }
+
+  it("pins the note in place of the search, at its time and meal, with the day's other notes beside it", () => {
+    const { form, $ } = setUpNotes();
+    form.chooseNote(NOTE);
+    expect($(".food-field").hidden).toBe(true);
+    expect($(".note-pin").hidden).toBe(false);
+    expect($(".note-pin").textContent).toContain("half a ham sandwich");
+    expect($(".also-noted").hidden).toBe(false);
+    expect($(".also-noted").textContent).toContain("2 choc biscuits");
+    expect($<HTMLInputElement>("#time").value).toBe("2026-11-10T12:40");
+    expect($<HTMLInputElement>("#meal-lunch").checked).toBe(true);
+    // The note's day is not today, so the button says which day.
+    expect($("[type=submit]").textContent).toBe("Log entries for yesterday");
+  });
+
+  it("logs each entry, a saved meal as one, then starts again from the search", async () => {
+    const { form, noteActions, $ } = setUpNotes();
+    form.chooseNote(NOTE);
+    await addEntry($, "Chickpeas", "80 g");
+    await addEntry($, "Chicken burrito bowl", "1");
+    expect([...$(".note-fields").querySelectorAll(".ingredient-name")].map((n) => n.textContent)).toEqual(["Chickpeas", "Chicken burrito bowl"]);
+    expect($("[type=submit]").textContent).toContain("Log 2 entries");
+    await submit(form.element as HTMLFormElement);
+    expect(noteActions.log).toHaveBeenCalledWith(
+      NOTE,
+      [expect.objectContaining({ ref: { source: "off", id: "Chickpeas" }, quantity: 80, unit: "g" }), expect.objectContaining({ ref: { source: "meal", id: "bowl0001" }, label: "Chicken burrito bowl", quantity: 1, unit: "serving", profile: expect.objectContaining({ energyKcal: 350 }) })],
+      "LUNCH",
+      new Date(2026, 10, 10, 12, 40),
+    );
+    expect($("p.form-status").textContent).toBe("Logged 2 entries from the note.");
+    expect($(".note-pin").hidden).toBe(true);
+    expect($(".food-field").hidden).toBe(false);
+    // The time follows the clock again, and the meal is the note's no longer.
+    expect($<HTMLInputElement>("#time").value).toBe("2026-11-11T19:05");
+  });
+
+  it("takes off its list the entries logged before one failed, so that trying again logs none twice", async () => {
+    const { form, noteActions, $ } = setUpNotes();
+    noteActions.log.mockRejectedValueOnce(new NoteLogError("Logged 1 of 2. Chicken burrito bowl: no answer", 1));
+    form.chooseNote(NOTE);
+    await addEntry($, "Chickpeas", "80 g");
+    await addEntry($, "Chicken burrito bowl", "1");
+    await submit(form.element as HTMLFormElement);
+    expect($("p.form-status").textContent).toContain("Logged 1 of 2");
+    expect([...$(".note-fields").querySelectorAll(".ingredient-name")].map((n) => n.textContent)).toEqual(["Chicken burrito bowl"]);
+    expect($(".note-pin").hidden).toBe(false);
+  });
+
+  it("refuses to log a note with no entries", async () => {
+    const { form, noteActions, $ } = setUpNotes();
+    form.chooseNote(NOTE);
+    await submit(form.element as HTMLFormElement);
+    expect(noteActions.log).not.toHaveBeenCalled();
+    expect($("p.form-status").textContent).toBe("Add an entry first.");
+  });
+
+  it("lets the note go when it is no longer waiting", () => {
+    const { form, $ } = setUpNotes();
+    form.chooseNote(NOTE);
+    form.setNotes({ available: true, notes: [OTHER], photos: new Map() });
+    expect($(".note-pin").hidden).toBe(true);
+    expect($("p.form-status").textContent).toBe("That note is no longer waiting.");
+  });
+
+  it("saves what was typed in the search as a note, from its last row or with Ctrl+Enter", async () => {
+    const { noteActions, $ } = setUpNotes();
+    const input = $<HTMLInputElement>("#food");
+    input.focus();
+    input.value = "pho from the stall";
+    input.dispatchEvent(new Event("input"));
+    await vi.advanceTimersByTimeAsync(500);
+    const rows = [...$("#food-list").querySelectorAll("[role=option]")];
+    expect(rows.at(-1)!.textContent).toBe("Save as a quick noteCtrl Enter");
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(noteActions.save).toHaveBeenCalledWith("pho from the stall", undefined, new Date(2026, 10, 11, 19, 5));
+    expect(input.value).toBe("");
+    expect($("p.form-status").textContent).toBe("Quick note saved.");
+  });
+
+  it("offers no note on a site without quick notes", async () => {
+    const { form, $ } = setUpNotes();
+    form.setNotes({ available: false, notes: [], photos: new Map() });
+    const input = $<HTMLInputElement>("#food");
+    input.focus();
+    input.value = "pho";
+    input.dispatchEvent(new Event("input"));
+    await vi.advanceTimersByTimeAsync(500);
+    expect($("#food-list").textContent).not.toContain("quick note");
   });
 });
 

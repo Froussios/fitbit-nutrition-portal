@@ -1,34 +1,37 @@
 import { el } from "./dom";
 import { glyph } from "./glyphs";
 
-export type EntryTab = "log" | "prep" | "meals";
+export type EntryTab = "log" | "prep" | "meals" | "notes";
 
-const ORDER: readonly EntryTab[] = ["log", "prep", "meals"];
+const ORDER: readonly EntryTab[] = ["log", "prep", "meals", "notes"];
 
 /**
  * The card above the diary: the log form, with the Meal prep (#55) and Saved meals tabs beside it. A site without the
  * meal prep API shows the log form alone, under a plain heading, and one whose API predates saved meals has no
- * Saved meals tab.
+ * Saved meals tab. The Notes tab (#164) comes with quick notes, which are in the same API.
  */
-export function createEntryCard(logPanel: HTMLElement, prepPanel: HTMLElement, mealsPanel: HTMLElement) {
+export function createEntryCard(logPanel: HTMLElement, prepPanel: HTMLElement, mealsPanel: HTMLElement, notesPanel: HTMLElement) {
   const tabs: Record<EntryTab, HTMLButtonElement> = {
     log: el("button", { type: "button", role: "tab", id: "tab-log", "aria-controls": "panel-log" }, glyph("plus"), el("span", { class: "tab-label" }, "Log food")),
     prep: el("button", { type: "button", role: "tab", id: "tab-prep", "aria-controls": "panel-prep" }),
     meals: el("button", { type: "button", role: "tab", id: "tab-meals", "aria-controls": "panel-meals" }),
+    notes: el("button", { type: "button", role: "tab", id: "tab-notes", "aria-controls": "panel-notes" }),
   };
   const panels: Record<EntryTab, HTMLElement> = {
     log: el("div", { role: "tabpanel", id: "panel-log", "aria-labelledby": "tab-log" }, logPanel),
     prep: el("div", { role: "tabpanel", id: "panel-prep", "aria-labelledby": "tab-prep" }, prepPanel),
     meals: el("div", { role: "tabpanel", id: "panel-meals", "aria-labelledby": "tab-meals" }, mealsPanel),
+    notes: el("div", { role: "tabpanel", id: "panel-notes", "aria-labelledby": "tab-notes" }, notesPanel),
   };
-  const tabList = el("div", { class: "tabs", role: "tablist", "aria-label": "Add food" }, tabs.log, tabs.prep, tabs.meals);
+  const tabList = el("div", { class: "tabs", role: "tablist", "aria-label": "Add food" }, tabs.log, tabs.prep, tabs.meals, tabs.notes);
   const heading = el("h2", {}, "Log food");
-  const element = el("section", { class: "card entry-card" }, heading, tabList, panels.log, panels.prep, panels.meals);
+  const element = el("section", { class: "card entry-card" }, heading, tabList, panels.log, panels.prep, panels.meals, panels.notes);
   let current: EntryTab = "log";
   let prepAvailable = false;
   let mealsAvailable = false;
+  let notesAvailable = false;
 
-  const shown = (): EntryTab[] => ORDER.filter((t) => t === "log" || (t === "prep" && prepAvailable) || (t === "meals" && mealsAvailable));
+  const shown = (): EntryTab[] => ORDER.filter((t) => t === "log" || (t === "prep" && prepAvailable) || (t === "meals" && mealsAvailable) || (t === "notes" && notesAvailable));
 
   function show(tab: EntryTab, focus = false) {
     current = shown().includes(tab) ? tab : "log";
@@ -78,13 +81,26 @@ export function createEntryCard(logPanel: HTMLElement, prepPanel: HTMLElement, m
     sync();
   }
 
+  /**
+   * Whether the site has quick notes, and how many are waiting. The count is filled, unlike the other tabs', because
+   * these are work still to do (DR-58): it is the one place every waiting note is counted.
+   */
+  function setNotes(isAvailable: boolean, waiting: number) {
+    notesAvailable = isAvailable;
+    tabs.notes.replaceChildren(glyph("note"), el("span", { class: "tab-label" }, "Notes"), waiting > 0 ? el("span", { class: "count waiting" }, String(waiting)) : "");
+    tabs.notes.setAttribute("aria-label", waiting > 0 ? `Notes, ${waiting} waiting` : "Notes");
+    sync();
+  }
+
   setPrep(false, 0);
   setMeals(false, 0);
+  setNotes(false, 0);
   return {
     element,
     show,
     setPrep,
     setMeals,
+    setNotes,
     get tab() {
       return current;
     },
