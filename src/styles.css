@@ -413,6 +413,18 @@ tr.deleted td:not(:last-child) { color: var(--muted); text-decoration: line-thro
   white-space: nowrap;
 }
 
+/* An entry Claude logged through the diary's MCP server (DR-60). Editing it in the app makes it the user's. */
+.by-assistant {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
 code { font-size: 0.9em; overflow-wrap: anywhere; }
 details { margin-bottom: 12px; }
 summary { cursor: pointer; color: var(--muted); margin-bottom: 8px; }

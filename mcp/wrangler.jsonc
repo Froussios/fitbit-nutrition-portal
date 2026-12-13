@@ -1,0 +1,25 @@
+// Cloudflare Worker config for the food diary's MCP server (mcp/README.md). Deploy from the repo root with
+//   npx wrangler@4 deploy -c mcp/wrangler.jsonc
+// Secrets are not here: set GOOGLE_CLIENT_SECRET and COOKIE_KEY with `wrangler secret put` (mcp/README.md).
+{
+  "name": "food-diary-mcp",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-01",
+  "kv_namespaces": [
+    // Made with `npx wrangler@4 kv namespace create OAUTH_KV`; put its ID here.
+    { "binding": "OAUTH_KV", "id": "00000000000000000000000000000000" }
+  ],
+  // The address Claude connects to. Change it to your own domain, or remove `routes` to use the workers.dev address.
+  "routes": [{ "pattern": "diary-mcp.froussios.com", "custom_domain": true }],
+  "vars": {
+    // Public values. PUBLIC_URL must match the address above exactly.
+    "PUBLIC_URL": "https://diary-mcp.froussios.com",
+    "GOOGLE_CLIENT_ID": "805673000340-lb1tc9da7kg10ia3u18pkd6fka9tv8q4.apps.googleusercontent.com",
+    // Google account IDs allowed to connect, comma-separated. The setup page shows yours.
+    "ALLOWED_SUBS": "",
+    "FOOD_INDEX_URL": "https://food-index.froussios.com/",
+    "HOME_COUNTRY": "AU",
+    "DEFAULT_TIME_ZONE": "Australia/Sydney"
+  },
+  "observability": { "enabled": true }
+}

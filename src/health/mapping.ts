@@ -396,6 +396,8 @@ export interface DiaryEntry {
   readonly ref?: FoodRef;
   /** Written by this app, so it may be deleted or edited with the write scope. */
   readonly own: boolean;
+  /** Logged by an assistant such as Claude through the diary's MCP server (its ID starts `a-`, DR-60). */
+  readonly byAssistant?: boolean;
   /** Who wrote it, for entries from other apps ("Google Health app", "com.example.app"...). */
   readonly sourceLabel?: string;
   /** The data point it was read from, which undoing a delete writes again. */
@@ -475,7 +477,8 @@ export function toDiaryEntry(point: DataPoint, ctx: DiaryContext = {}): DiaryEnt
   const writer = point.dataSource?.application?.googleWebClientId;
   // Our ID format is the fallback for points read back before dataSource is filled in.
   const own = writer !== undefined ? writer === ownClientId : parseEntryId(id) !== undefined;
-  const ref = own ? parseEntryId(id)?.ref : undefined;
+  const parsed = own ? parseEntryId(id) : undefined;
+  const ref = parsed?.ref;
   const label = own ? undefined : sourceLabel(point);
   const amount = servingText(log, ctx.unitNames);
   // A meal prep share is changed from its batch, and a saved meal has no amount of its own, even if its name ends in one.
@@ -491,6 +494,7 @@ export function toDiaryEntry(point: DataPoint, ctx: DiaryContext = {}): DiaryEnt
     ...(amount ? { amount } : {}),
     profile: { energyKcal: log.energy?.kcal ?? 0, nutrients },
     own,
+    ...(parsed?.writer === "assistant" ? { byAssistant: true } : {}),
     ...(ref ? { ref } : {}),
     ...(label ? { sourceLabel: label } : {}),
     point,

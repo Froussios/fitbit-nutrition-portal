@@ -11,3 +11,4 @@ food-index-dist/
 # Playwright's results and report (tests/screenshots/); its reference images are committed.
 test-results/
 playwright-report/
+.dev.vars
