@@ -885,7 +885,7 @@ is still offered.
 uses only, so it never takes room on the page, in a row or in a dropdown: it sits behind an (i) (DR-51) or in the docs,
 and an option or a button is named in a few words with nothing under it. A state that comes back often, such as work
 waiting to be done, is shown where it applies, as a count beside a tab, a mark beside a figure or a row in a list, never
-as a banner across the page.
+as a banner across the page. A rare state that stops logging, such as being offline, keeps its banner (DR-18).
 **Why.** Owner request (13 December 2026), on the quick notes design (#164): the explanation under "Save as a quick
 note" took too much of the search dropdown, which is valuable space; user education should be available, but is only
 needed at the start, so optimise for returning users. Banner warnings take too much space at the top, and pending
