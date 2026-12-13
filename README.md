@@ -150,8 +150,8 @@ One-time setup:
    the live site keeps its API and last week's index. API changes go live only with that workflow, because a Pages
    deploy replaces the whole site. To ship them, run it from the Actions tab with **index: reuse** (the default): it
    redeploys the last index build, kept in the Actions cache, with the API, in a few minutes. **index: rebuild** reads
-   the Open Food Facts export again (about 40 minutes), as the weekly run always does, and so does a run that finds no
-   build cached.
+   the Open Food Facts export again (about 40 minutes), as the weekly run always does. So does a run that finds no
+   build cached from the current builder code: a change to the builder, or to any file it imports, rebuilds.
 
    To run the API locally: `npx wrangler d1 migrations apply DB --local`, then `npx wrangler pages dev` (it serves
    `food-index-dist/` and `/api/*`).

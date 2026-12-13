@@ -25,8 +25,9 @@ name: Food index
 # Reusing the index: a Pages deploy replaces the whole site, so even an API change must
 # upload an index with it. Every build is kept in the Actions cache. A run from the Actions
 # tab reuses the newest one unless asked to rebuild, so that shipping the API takes minutes,
-# not the 40 of a rebuild. The weekly run always rebuilds. If no build is cached (a cache
-# unused for 7 days is evicted), the run rebuilds anyway.
+# not the 40 of a rebuild. A build is reused only if the builder's code (every file it
+# imports) is unchanged since. The weekly run always rebuilds. If no such build is cached
+# (a cache unused for 7 days is evicted), the run rebuilds anyway.
 
 on:
   workflow_dispatch:
@@ -119,22 +120,34 @@ jobs:
       - run: npm ci
       - run: npm test
 
-      # The key never matches, so the newest build whose key starts with food-index- is restored.
+      # The files the builder imports, as esbuild resolves them: a build from other code is never reused.
+      - name: Hash the index builder's code
+        id: builder
+        run: |
+          set -euo pipefail
+          npx esbuild pipeline/build-index.ts --bundle --platform=node --format=esm --packages=external \
+            --metafile="$RUNNER_TEMP/builder-meta.json" --outfile="$RUNNER_TEMP/builder.js" --log-level=warning
+          jq -r '.inputs | keys[]' "$RUNNER_TEMP/builder-meta.json" | sort > "$RUNNER_TEMP/builder-files.txt"
+          echo "hash=$(xargs sha256sum < "$RUNNER_TEMP/builder-files.txt" | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+      # The key never matches, so the newest build from this builder code is restored.
       - name: Restore the last index build
         id: reuse
         if: env.REUSE_INDEX == 'true'
         uses: actions/cache/restore@v4
         with:
           path: food-index-dist
-          key: food-index-reuse
-          restore-keys: food-index-
+          key: food-index-${{ steps.builder.outputs.hash }}-reuse
+          restore-keys: food-index-${{ steps.builder.outputs.hash }}-
 
       - name: Say which index this deploy carries
+        env:
+          REUSED: ${{ steps.reuse.outputs.cache-matched-key }}
         run: |
-          if [ -n "${{ steps.reuse.outputs.cache-matched-key }}" ]; then
-            echo "Reused the index built by \`${{ steps.reuse.outputs.cache-matched-key }}\` (version $(jq -r .version food-index-dist/current.json)); the Open Food Facts export was not read." | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ -n "$REUSED" ]; then
+            echo "Reused the index built by \`$REUSED\` (version $(jq -r .version food-index-dist/current.json)); the Open Food Facts export was not read." | tee -a "$GITHUB_STEP_SUMMARY"
           elif [ "$REUSE_INDEX" = true ]; then
-            echo "::warning::No index build is cached (the cache drops builds unused for 7 days), so this run rebuilds it."
+            echo "::warning::No index build from this builder code is cached (the builder changed since, or the cache dropped it after 7 days unused), so this run rebuilds it."
           fi
 
       - name: Build the index from the Open Food Facts export
@@ -160,7 +173,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: food-index-dist
-          key: food-index-${{ github.run_id }}-${{ github.run_attempt }}
+          key: food-index-${{ steps.builder.outputs.hash }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Prepare the meal prep API
         env:
