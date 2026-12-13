@@ -44,8 +44,9 @@ The **Food** field in the log form becomes a text input with a dropdown under it
 
 1. The user types. From 2 characters on, the app searches after a 100 ms pause in typing (R1).
 2. Up to 10 matches appear below the field, best first (R2, R3). After them comes a fixed action row,
-   **Custom food "…"**, which opens the existing custom-food fields with the typed text as the name. It is
-   not counted in the 10.
+   **Custom food "…"**, which opens the existing custom-food fields with the typed text as the name. Where the site
+   has quick notes (DR-59), the last row is **Save as a quick note**, with its shortcut, Ctrl+Enter: it keeps the typed
+   text, unresolved, as a quick note at the form's time and meal, and empties the field. Neither is counted in the 10.
 3. The user picks a row with the mouse, a tap, or the keyboard (section 3.2). The input shows the chosen
    food's label (`Name (Brand)`), the list closes, focus moves to **Amount**, and the units and portions
    refresh as they do now (after one small fetch of the product's full nutrients).
@@ -54,7 +55,7 @@ The **Food** field in the log form becomes a text input with a dropdown under it
 5. Where the site has meal prep (#55) and saved meals (DR-29), chips above the field choose what it searches:
    **Foods**, **Meal prep** and **Saved meals**, any of them, with at least one on. At most 2 saved meals, then at
    most 2 meal preps with some left, come before the food matches, so the foods keep most of the list. With Foods
-   off, there are no food matches and no custom-food row. Under an empty field, the meal preps on hand are offered as
+   off, there are no food matches and no custom-food row, but the quick-note row stays. Under an empty field, the meal preps on hand are offered as
    buttons, then up to 8 saved meals by name. The log form's other fields stay hidden until something is chosen; a
    meal prep then asks for a share of the batch instead of an amount and unit, and a saved meal shows its ingredients,
    whose amounts can be changed for that one entry.
@@ -64,15 +65,15 @@ The **Food** field in the log form becomes a text input with a dropdown under it
 | Fewer than 2 characters | No list (later: recent foods, #14) |
 | Searching, no previous results | List with a single "Searching…" row, only if the request takes more than 300 ms |
 | Searching, previous results shown | Previous results stay; a small spinner in the field after 300 ms. No flicker between keystrokes. |
-| Results | Up to 10 rows, then the custom-food row, then an attribution line |
-| No results | "No match for "…"" and the custom-food row |
-| Error (offline, index unreachable) | "Food search is unavailable right now" and the custom-food row. The next keystroke retries. |
+| Results | Up to 10 rows, then the custom-food row, the quick-note row, then an attribution line |
+| No results | "No match for "…"", the custom-food row and the quick-note row |
+| Error (offline, index unreachable) | "Food search is unavailable right now", the custom-food row and the quick-note row. The next keystroke retries. |
 
 ### 3.2 Keyboard (R6)
 
 The field follows the WAI-ARIA *editable combobox with list autocomplete* pattern. The app keeps two
 values: the **typed query** (what the user typed) and the **active row** (none, or 1–10 plus the
-custom-food row).
+custom-food row and the quick-note row).
 
 | Key | List closed | List open |
 |---|---|---|
@@ -80,6 +81,7 @@ custom-food row).
 | ArrowDown | Opens the list (if there is a query) | Next row. The active row's label is written into the field. From the last row it returns to the field with the typed query restored. |
 | ArrowUp | – | Previous row, label written into the field. From the first row it returns to the typed query. |
 | Enter | Submits the form only if a food is already chosen | Chooses the active row. With no active row: does nothing (no accidental pick). |
+| Ctrl+Enter (⌘+Enter on a Mac) | Saves the typed query as a quick note, if it has 2 characters and no food is chosen | Same, whatever the active row |
 | Tab | Normal focus move | Chooses the active row if there is one, then moves focus normally |
 | Escape | Clears the field | With an active row: restores the typed query and clears the active row. Otherwise closes the list. |
 | Home / End | Caret in the field | Caret in the field (rows are reached with the arrows) |

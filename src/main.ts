@@ -1616,9 +1616,12 @@ class App {
   /** Saves a new note, and shows it at once. Throws why it failed. */
   private async addNote(draft: NoteDraft): Promise<QuickNote> {
     const id = randomId(12);
+    const user = this.auth.subject;
     await this.prepApi.saveNote(id, draft);
     appLog.info("Saved a quick note", { id, photo: Boolean(draft.photo), mealType: draft.mealType });
     const note: QuickNote = { id, text: draft.text, time: draft.time, mealType: draft.mealType, hasPhoto: Boolean(draft.photo), createdAt: Date.now() };
+    // Signed out, or someone else signed in, while it was saved: the note is theirs who saved it, not this page's.
+    if (user !== this.auth.subject) return note;
     if (draft.photo) this.notePhotos.set(id, draft.photo);
     this.notes = [...this.notes.filter((n) => n.id !== id), note].sort(byNoteTime);
     this.renderNotes();
@@ -1667,9 +1670,11 @@ class App {
     this.renderNotes();
     this.renderDiary();
     let dismissed = false;
+    const user = this.auth.subject;
     try {
       const photo = note.hasPhoto ? (this.notePhotos.get(note.id) ?? (await this.prepApi.notePhoto(note.id))) : null;
       await this.prepApi.deleteNote(note.id);
+      if (user !== this.auth.subject) return;
       this.notesDismissed = [...this.notesDismissed.filter((d) => d.note.id !== note.id), { note, photo }];
       this.notes = this.notes.filter((n) => n.id !== note.id);
       dismissed = true;
@@ -1691,9 +1696,11 @@ class App {
     if (!kept || this.noteBusy.has(note.id)) return undefined;
     this.noteBusy.add(note.id);
     this.renderNotes();
+    const user = this.auth.subject;
     let failure: string | undefined;
     try {
       await this.prepApi.saveNote(note.id, { text: note.text, photo: kept.photo, time: note.time, mealType: note.mealType });
+      if (user !== this.auth.subject) return undefined;
       this.notesDismissed = this.notesDismissed.filter((d) => d.note.id !== note.id);
       this.notes = [...this.notes.filter((n) => n.id !== note.id), note].sort(byNoteTime);
       if (kept.photo) this.notePhotos.set(note.id, kept.photo);
