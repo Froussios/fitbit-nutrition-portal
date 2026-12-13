@@ -27,6 +27,15 @@ describe("createEntryCard", () => {
     expect(tab.getAttribute("aria-label")).toBe("Notes");
   });
 
+  it("shows no count on the Saved meals tab", () => {
+    const card = createEntryCard(document.createElement("div"), document.createElement("div"), document.createElement("div"), document.createElement("div"));
+    card.setPrep(true, 0);
+    card.setMeals(true);
+    const tab = card.element.querySelector<HTMLElement>("#tab-meals")!;
+    expect(tab.textContent).toContain("Saved meals");
+    expect(tab.querySelector(".count")).toBeNull();
+  });
+
   it("falls back to the log form's colour when the tab shown is not available", () => {
     const card = createEntryCard(document.createElement("div"), document.createElement("div"), document.createElement("div"), document.createElement("div"));
     card.show("prep");
