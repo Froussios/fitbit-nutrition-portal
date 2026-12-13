@@ -205,7 +205,7 @@ export function createIngredientAdder(opts: IngredientAdderOptions): IngredientA
   const label = opts.folded ? (opts.meals ? "Food or saved meal" : "Food") : "Add an ingredient";
   const fields = [
     el("div", { class: "field" }, el("span", {}, el("label", { for: `${opts.id}-food` }, label)), combobox.element),
-    el("div", { class: "row" }, field("Amount", amount.input), field("Unit", amount.unitSelect), el("div", { class: "field add-field" }, el("span", { "aria-hidden": "true" }, " "), addButton)),
+    el("div", { class: "row" }, field("Amount", amount.input), field("Unit", amount.unitSelect), el("div", { class: "field add-field" }, addButton)),
     amount.note,
     status,
   ];

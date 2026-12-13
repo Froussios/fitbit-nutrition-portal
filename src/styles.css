@@ -590,7 +590,10 @@ button.on-hand-item > .glyph { width: 17px; height: 17px; flex: none; color: var
 .ingredients li.changed .ingredient-energy { color: var(--text); }
 .ingredients li.left-out .ingredient-name, .ingredients li.left-out .ingredient-unit { color: var(--muted); text-decoration: line-through; }
 .ingredients li.left-out .tag { text-decoration: none; }
+/* Add lines up with the amount and unit boxes, not their labels; on a phone it wraps to its own line, with no gap for a label. */
+.ingredient-adder .row { align-items: flex-end; }
 .ingredient-adder .add-field { flex: 0 0 auto; }
+.ingredient-adder .add-field button { padding-block: 9px; }
 .ingredient-adder .status:empty { display: none; }
 .ingredient-adder .status { margin: -4px 0 12px; }
 /* Folded, it is one line under the ingredients; open, its fields follow. */
