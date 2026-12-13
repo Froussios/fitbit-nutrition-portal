@@ -126,15 +126,18 @@ jobs:
         # If the hash can't be worked out, this run's build is kept under a key no later run looks for: it rebuilds, never fails.
         run: |
           set -euo pipefail
-          builder_hash() (
-            set -euo pipefail
-            npx --no-install esbuild pipeline/build-index.ts --bundle --platform=node --format=esm --packages=external \
-              --metafile="$RUNNER_TEMP/builder-meta.json" --outfile="$RUNNER_TEMP/builder.js" --log-level=warning
-            jq -r '.inputs | keys[]' "$RUNNER_TEMP/builder-meta.json" | sort > "$RUNNER_TEMP/builder-files.txt"
-            [ -s "$RUNNER_TEMP/builder-files.txt" ]
-            xargs sha256sum < "$RUNNER_TEMP/builder-files.txt" | sha256sum | cut -c1-16
-          )
-          if hash=$(builder_hash); then
+          # Chained with &&: errexit does not apply inside an if condition, so each step must stop the chain itself.
+          builder_hash() {
+            local dir="$RUNNER_TEMP/builder-hash"
+            rm -rf "$dir" && mkdir -p "$dir" &&
+              npx --no-install esbuild pipeline/build-index.ts --bundle --platform=node --format=esm --packages=external \
+                --metafile="$dir/meta.json" --outfile="$dir/builder.js" --log-level=warning &&
+              jq -r '.inputs | keys[]' "$dir/meta.json" | sort > "$dir/files.txt" &&
+              [ -s "$dir/files.txt" ] &&
+              xargs -r sha256sum < "$dir/files.txt" > "$dir/sums.txt" &&
+              sha256sum < "$dir/sums.txt" | cut -c1-16
+          }
+          if hash=$(builder_hash) && [ -n "$hash" ]; then
             echo "hash=$hash" >> "$GITHUB_OUTPUT"
           else
             echo "::warning::Could not list the index builder's files, so this run neither reuses an index build nor keeps one for reuse."
