@@ -2,7 +2,8 @@
 
 A food diary that runs entirely in the browser and stores every entry in the user's own
 **Google Health** account (the successor of the Fitbit Web API). There is no backend and no database.
-Meal prep and saved meals add a small database for recipes, and do not copy the diary into it (DR-24, DR-29).
+Meal prep and saved meals add a small database for recipes, and do not copy the diary into it (DR-24, DR-29). Quick
+notes wait in it too, until they are logged (DR-59).
 
 This is the MVP, a proof of concept (milestone M0):
 
@@ -35,6 +36,9 @@ This is the MVP, a proof of concept (milestone M0):
 5. Where the site serves its API, cook a batch and eat it in shares (**Meal prep**), or keep meals you eat often
    (**Saved meals**). A saved meal is logged as one entry under its name. Its ingredients can be changed for that
    one entry, and a saved meal can be added to another as its ingredients.
+6. Where the site serves its API, file a **quick note** when there's no time to log properly: a line of text or a photo,
+   from the header's Quick note or from the search (Save as a quick note, Ctrl+Enter). Notes wait in the **Notes** tab,
+   and in the diary of their day, uncounted, until **Log it** turns one into diary entries on its day and time.
 
 * Design and verified API facts: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 * MVP targets, post-MVP milestones and work saved for later: [docs/ROADMAP.md](docs/ROADMAP.md)
@@ -158,12 +162,12 @@ src/
   auth/      Google sign-in: popup, checks on Google's answer
   food/      FoodCatalog interface, the static index engine and catalogue, sample foods
   ai/        the optional on-device model that reads amounts the rules refuse and suggests spellings
-  ui/        DOM helpers, log form, food search combobox, diary table, dashboard charts, meal prep and saved meal tabs and builder
-  prep/      the browser's client for the meal prep and saved meal API
+  ui/        DOM helpers, log form, food search combobox, diary table, dashboard charts, meal prep, saved meal and notes tabs, builder
+  prep/      the browser's client for the meal prep, saved meal and quick note API
   main.ts    app shell
 pipeline/    food index builder (Open Food Facts export → public/food-index/), generic foods builder
-functions/   Cloudflare Pages Function for /api/* on the food index's site (meal prep and saved meals, DR-24)
-server/      the meal prep and saved meal API: requests, ID token checks, D1 storage
+functions/   Cloudflare Pages Function for /api/* on the food index's site (meal prep, saved meals, quick notes; DR-24)
+server/      the meal prep, saved meal and quick note API: requests, ID token checks, D1 storage
 migrations/  the database's schema (D1), applied in order
 tests/       Vitest unit tests
 docs/        architecture and decisions

@@ -27,7 +27,7 @@ import { dayTotalsHeading, renderDashboard, renderDaySummary } from "./ui/dashbo
 import { el, errorMessage, replaceChildren } from "./ui/dom";
 import { getEnergyUnit, setEnergyUnit, type EnergyUnit } from "./ui/energy-unit";
 import { infoTip } from "./ui/info-tip";
-import { createLogForm, type LogForm, type PrepOutcome } from "./ui/log-form";
+import { createLogForm, NoteLogError, type LogForm, type PrepOutcome } from "./ui/log-form";
 import { createEntryCard, type EntryCard } from "./ui/entry-card";
 import { amountAi } from "./ai/amount-ai";
 import { createAiSetting } from "./ui/ai-setting";
@@ -43,6 +43,9 @@ import { createPrepBuilder, type PrepBuilder, type PrepDraft } from "./ui/prep-b
 import { createPrepCard, type PrepCard } from "./ui/prep-card";
 import { createMealCard, type MealCard } from "./ui/meal-card";
 import type { SavedMeal } from "./core/meal";
+import { byNoteTime, type NoteDraft, type QuickNote } from "./core/note";
+import { createNoteCard, noteDay, type NoteCard } from "./ui/note-card";
+import { createNoteSheet, type NoteSheet } from "./ui/note-sheet";
 import { describeError, installGlobalErrorHandlers, logger } from "./debug/log";
 import { DiaryReadError } from "./ai/chat-agent";
 import { chatModel } from "./ai/chat-model";
@@ -152,6 +155,30 @@ class App {
   private mealsDeleted: SavedMeal[] = [];
   private readonly mealBusy = new Set<string>();
   private readonly mealMessages = new Map<string, { text: string; error: boolean }>();
+  private readonly noteCard: NoteCard;
+  /** The quick note sheet (#164), opened from the header. */
+  private readonly noteSheet: NoteSheet;
+  /** The user's quick notes still waiting, as the API last listed them, oldest first. */
+  private notes: QuickNote[] = [];
+  /** False once the site's API answers that it has no quick notes: they are then offered nowhere. */
+  private notesAvailable = true;
+  private notesLoading = false;
+  private notesReload = false;
+  private notesError = "";
+  /** Notes dismissed in this session, with their photos: shown with an undo until reload. */
+  private notesDismissed: { note: QuickNote; photo: string | null }[] = [];
+  private readonly noteBusy = new Set<string>();
+  private readonly noteMessages = new Map<string, { text: string; error: boolean }>();
+  /** The notes' photos, by note, as data URLs: fetched once each, apart from the list. */
+  private readonly notePhotos = new Map<string, string>();
+  private readonly notePhotoRequests = new Set<string>();
+  /** In the header, kept across redraws: opens the quick note sheet. */
+  private readonly quickNoteButton = el("button", { type: "button", class: "quick-note-button", title: "Quick note", "aria-label": "Quick note", onclick: () => this.noteSheet.open() }, glyph("note"), el("span", { class: "quick-note-label", "aria-hidden": "true" }, "Quick note"));
+  /** Beside the day's totals, when the day has notes waiting, which the totals don't count (DR-58). */
+  private readonly noteChip = el("span", { class: "note-chip-slot" });
+  /** A short confirmation at the bottom of the screen, with an undo, kept across redraws. */
+  private readonly toast = el("div", { class: "toast", role: "status", hidden: true });
+  private toastTimer?: ReturnType<typeof setTimeout>;
   /** The user's meal preps (#55), as the API last listed them. */
   private preps: Prep[] = [];
   /** False once the site answers that it has no meal prep API: the card then stays hidden. */
@@ -254,6 +281,10 @@ class App {
         discard: (prep) => this.discardFromForm(prep),
       },
       (meal, ingredients, mealType, time) => this.logMeal(meal, ingredients, mealType, time),
+      {
+        log: (note, entries, mealType, time) => this.logNote(note, entries, mealType, time),
+        save: (text, mealType, time) => this.saveNoteFromSearch(text, mealType, time),
+      },
     );
     this.prepBuilder = createPrepBuilder({
       catalog,
@@ -309,7 +340,20 @@ class App {
       },
       this.mealBuilder.element,
     );
-    this.entryCard = createEntryCard(this.form.element, this.prepCard.element, this.mealCard.element);
+    this.noteCard = createNoteCard({
+      onNew: () => this.noteSheet.open(),
+      onLog: (note) => this.startLoggingNote(note),
+      onDismiss: (note) => void this.dismissNote(note),
+      onRestore: (note) => void this.restoreNote(note),
+    });
+    this.noteSheet = createNoteSheet({
+      onSave: async (draft) => {
+        const note = await this.addNote(draft);
+        this.showToast("Quick note saved", () => this.undoNote(note));
+      },
+    });
+    this.entryCard = createEntryCard(this.form.element, this.prepCard.element, this.mealCard.element, this.noteCard.element);
+    document.body.append(this.toast);
     this.chat = createChatPanel(chatModel, amountAi, {
       today: () => civilDate(new Date()),
       viewedDay: () => this.day(),
@@ -388,6 +432,7 @@ class App {
     if (this.entryCard) {
       this.renderPreps();
       this.renderMeals();
+      this.renderNotes();
     }
     this.editor?.setOffline(this.connection.state === "offline");
   }
@@ -442,11 +487,13 @@ class App {
     if (this.prepUser !== this.auth.subject) {
       this.resetPreps();
       this.resetMeals();
+      this.resetNotes();
       this.chat.reset();
     }
     this.prepUser = this.auth.subject;
     void this.loadPreps();
     void this.loadMeals();
+    void this.loadNotes();
     // A load from before the check failed may still be waiting for its answer.
     if (this.loading) this.reloadAfterLoad = true;
     else await this.loadDay();
@@ -1167,8 +1214,9 @@ class App {
   }
 
   private renderPreps() {
-    // Saved meals live in the same API, so they go when meal prep does.
+    // Saved meals and quick notes live in the same API, so they go when meal prep does.
     this.renderMeals();
+    this.renderNotes();
     if (!this.prepAvailable) {
       this.form.setPreps({ available: false, preps: [], busy: this.prepBusy });
       this.entryCard.setPrep(false, 0);
@@ -1453,6 +1501,306 @@ class App {
     await this.loadDay();
   }
 
+  // Quick notes (#164) ------------------------------------------------------------------------------
+
+  private resetNotes() {
+    this.notes = [];
+    this.notesReload = false;
+    this.notesError = "";
+    this.notesDismissed = [];
+    this.noteBusy.clear();
+    this.noteMessages.clear();
+    this.notePhotos.clear();
+    this.notePhotoRequests.clear();
+  }
+
+  private get notesShown(): boolean {
+    return this.prepAvailable && this.notesAvailable;
+  }
+
+  /** The notes waiting about `day`, for its diary rows and the chip beside its totals. */
+  private notesOn(day: string): QuickNote[] {
+    return this.notesShown ? this.notes.filter((n) => noteDay(n) === day) : [];
+  }
+
+  private renderNotes() {
+    const available = this.notesShown;
+    this.quickNoteButton.hidden = !available;
+    this.quickNoteButton.disabled = this.connection.state === "offline";
+    this.form.setNotes({ available, notes: available ? this.notes : [], photos: this.notePhotos });
+    this.entryCard.setNotes(available, available ? this.notes.length : 0);
+    this.noteCard.update({
+      notes: this.notes,
+      loading: this.notesLoading && this.notes.length === 0,
+      error: this.notesError,
+      offline: this.connection.state === "offline",
+      dismissed: this.notesDismissed.map((d) => d.note),
+      busy: this.noteBusy,
+      messages: this.noteMessages,
+      photos: this.notePhotos,
+      today: civilDate(new Date()),
+    });
+  }
+
+  /** The Notes tab, in view. */
+  private showNotes() {
+    this.entryCard.show("notes");
+    this.entryCard.element.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+
+  private startLoggingNote(note: QuickNote) {
+    this.entryCard.show("log");
+    this.form.chooseNote(note);
+    this.entryCard.element.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+
+  private async loadNotes() {
+    if (!this.prepAvailable || !this.notesAvailable || !this.auth.isSignedIn) return;
+    if (this.notesLoading) {
+      this.notesReload = true;
+      return;
+    }
+    const user = this.auth.subject;
+    this.notesLoading = true;
+    this.renderNotes();
+    try {
+      const notes = await this.prepApi.listNotes();
+      if (user === this.auth.subject) {
+        if (notes === undefined) {
+          appLog.info("This site's API has no quick notes; hiding them");
+          this.notesAvailable = false;
+        } else {
+          this.notes = [...notes].sort(byNoteTime);
+          this.notesError = "";
+        }
+      }
+    } catch (e) {
+      if (!(e instanceof PrepApiMissingError)) {
+        appLog.warn("Loading the quick notes failed", describeError(e));
+        this.notesError = `Could not load your quick notes: ${refusalReason(e)}`;
+      }
+    } finally {
+      this.notesLoading = false;
+      this.renderNotes();
+      this.renderDiary();
+    }
+    if (this.notesReload) {
+      this.notesReload = false;
+      await this.loadNotes();
+      return;
+    }
+    void this.loadNotePhotos();
+  }
+
+  /** Fetches the photos of the notes waiting, one at a time, each once. A note's line shows a plain tile until then. */
+  private async loadNotePhotos() {
+    for (const note of this.notes) {
+      if (!note.hasPhoto || this.notePhotos.has(note.id) || this.notePhotoRequests.has(note.id)) continue;
+      this.notePhotoRequests.add(note.id);
+      const user = this.auth.subject;
+      try {
+        const photo = await this.prepApi.notePhoto(note.id);
+        if (user !== this.auth.subject) return;
+        if (photo) this.notePhotos.set(note.id, photo);
+      } catch (e) {
+        // Asked again with the next listing.
+        this.notePhotoRequests.delete(note.id);
+        appLog.warn("Loading a note's photo failed", describeError(e));
+        return;
+      }
+      this.renderNotes();
+      this.renderDiary();
+    }
+  }
+
+  /** Saves a new note, and shows it at once. Throws why it failed. */
+  private async addNote(draft: NoteDraft): Promise<QuickNote> {
+    const id = randomId(12);
+    const user = this.auth.subject;
+    await this.prepApi.saveNote(id, draft);
+    appLog.info("Saved a quick note", { id, photo: Boolean(draft.photo), mealType: draft.mealType });
+    const note: QuickNote = { id, text: draft.text, time: draft.time, mealType: draft.mealType, hasPhoto: Boolean(draft.photo), createdAt: Date.now() };
+    // Signed out, or someone else signed in, while it was saved: the note is theirs who saved it, not this page's.
+    if (user !== this.auth.subject) return note;
+    if (draft.photo) this.notePhotos.set(id, draft.photo);
+    this.notes = [...this.notes.filter((n) => n.id !== id), note].sort(byNoteTime);
+    this.renderNotes();
+    this.renderDiary();
+    return note;
+  }
+
+  /** Takes back a note just saved. */
+  private async undoNote(note: QuickNote): Promise<string | undefined> {
+    try {
+      await this.prepApi.deleteNote(note.id);
+    } catch (e) {
+      return `Could not remove the note: ${refusalReason(e)}`;
+    }
+    this.notes = this.notes.filter((n) => n.id !== note.id);
+    this.notePhotos.delete(note.id);
+    this.renderNotes();
+    this.renderDiary();
+    return undefined;
+  }
+
+  /** What was typed in the search, kept as a quick note at the log form's time and meal. */
+  private async saveNoteFromSearch(text: string, mealType: MealType | undefined, time: Date): Promise<PrepOutcome> {
+    const at = Number.isNaN(time.getTime()) ? Date.now() : time.getTime();
+    try {
+      const note = await this.addNote({ text, photo: null, time: at, mealType: mealType ?? null });
+      return {
+        text: "Quick note saved.",
+        error: false,
+        undo: async () => {
+          const failure = await this.undoNote(note);
+          return failure ? { text: failure, error: true } : { text: "Note removed.", error: false };
+        },
+      };
+    } catch (e) {
+      appLog.warn("Saving a quick note failed", describeError(e));
+      return { text: `Could not save the note: ${refusalReason(e)}`, error: true };
+    }
+  }
+
+  /** Deletes the note, keeping it and its photo to bring back while the page is open. */
+  private async dismissNote(note: QuickNote) {
+    if (this.noteBusy.has(note.id)) return;
+    this.noteBusy.add(note.id);
+    this.noteMessages.delete(note.id);
+    this.renderNotes();
+    this.renderDiary();
+    let dismissed = false;
+    const user = this.auth.subject;
+    try {
+      const photo = note.hasPhoto ? (this.notePhotos.get(note.id) ?? (await this.prepApi.notePhoto(note.id))) : null;
+      await this.prepApi.deleteNote(note.id);
+      if (user !== this.auth.subject) return;
+      this.notesDismissed = [...this.notesDismissed.filter((d) => d.note.id !== note.id), { note, photo }];
+      this.notes = this.notes.filter((n) => n.id !== note.id);
+      dismissed = true;
+    } catch (e) {
+      appLog.warn("Dismissing a note failed", describeError(e));
+      this.noteMessages.set(note.id, { text: `Could not dismiss the note: ${refusalReason(e)}`, error: true });
+      if (this.entryCard.tab !== "notes") this.showToast(`Could not dismiss the note: ${refusalReason(e)}`);
+    } finally {
+      this.noteBusy.delete(note.id);
+      this.renderNotes();
+      this.renderDiary();
+    }
+    if (dismissed) this.showToast("Note dismissed", () => this.restoreNote(note));
+  }
+
+  /** Brings a dismissed note back, photo and all. Resolves why it failed, if it did. */
+  private async restoreNote(note: QuickNote): Promise<string | undefined> {
+    const kept = this.notesDismissed.find((d) => d.note.id === note.id);
+    if (!kept || this.noteBusy.has(note.id)) return undefined;
+    this.noteBusy.add(note.id);
+    this.renderNotes();
+    const user = this.auth.subject;
+    let failure: string | undefined;
+    try {
+      await this.prepApi.saveNote(note.id, { text: note.text, photo: kept.photo, time: note.time, mealType: note.mealType });
+      if (user !== this.auth.subject) return undefined;
+      this.notesDismissed = this.notesDismissed.filter((d) => d.note.id !== note.id);
+      this.notes = [...this.notes.filter((n) => n.id !== note.id), note].sort(byNoteTime);
+      if (kept.photo) this.notePhotos.set(note.id, kept.photo);
+      this.noteMessages.delete(note.id);
+    } catch (e) {
+      failure = `Could not bring the note back: ${refusalReason(e)}`;
+      this.noteMessages.set(note.id, { text: failure, error: true });
+    } finally {
+      this.noteBusy.delete(note.id);
+      this.renderNotes();
+      this.renderDiary();
+    }
+    return failure;
+  }
+
+  /**
+   * Logs a note's entries, each its own diary entry, in turn, then deletes the note. Stops at the first that fails,
+   * saying how many went in first, so that the form takes those off its list and trying again does not log them twice.
+   */
+  private async logNote(note: QuickNote, entries: readonly PrepIngredient[], mealType: MealType | undefined, time: Date) {
+    appLog.info("Logging a quick note", { id: note.id, entries: entries.length, mealType });
+    this.noteBusy.add(note.id);
+    this.renderNotes();
+    this.renderDiary();
+    let logged = 0;
+    try {
+      for (const entry of entries) {
+        try {
+          await this.writeNoteEntry(entry, mealType, time);
+        } catch (e) {
+          appLog.error("Logging an entry from a note failed", describeError(e));
+          this.handleError(e, false);
+          const reason = isConnectionFailure(e) ? LOG_NOT_CONFIRMED : errorMessage(e);
+          throw new NoteLogError(logged > 0 ? `Logged ${logged} of ${entries.length}. ${entries[logged]!.label}: ${reason}` : reason, logged);
+        }
+        logged++;
+      }
+      try {
+        await this.prepApi.deleteNote(note.id);
+      } catch (e) {
+        appLog.warn("Deleting a logged note failed", describeError(e));
+        throw new NoteLogError(`Logged, but the note is still waiting: ${refusalReason(e)} Dismiss it in Notes.`, logged);
+      }
+      this.notes = this.notes.filter((n) => n.id !== note.id);
+      this.notePhotos.delete(note.id);
+    } finally {
+      this.noteBusy.delete(note.id);
+      this.renderNotes();
+      if (logged > 0) await this.loadDay();
+      else this.renderDiary();
+    }
+  }
+
+  /** One of a note's entries, as the log form would log it: a catalogue food with its amount, a saved meal under its name. */
+  private async writeNoteEntry(entry: PrepIngredient, mealType: MealType | undefined, time: Date) {
+    if (canReload(entry.ref.source)) {
+      const food = await this.catalog.get(entry.ref);
+      if (!food) throw new Error(`${entry.label} is no longer in the catalogue.`);
+      const draft: LogDraft = { food, quantity: entry.quantity, unit: entry.unit, ...(mealType ? { mealType } : {}), time };
+      const id = newEntryId(food.ref, undefined, undefined, countedStep(food, entry.unit));
+      const { key } = await this.write(buildNutritionLogPoint(draft, { id, servingUnits: this.servingUnits }));
+      this.catalog.add({ id: key, ref: food.ref, label: foodLabel(food), at: time.getTime() }, food);
+      return;
+    }
+    // A saved meal: one entry under its name, as when it is logged on its own.
+    const id = newEntryId(entry.ref.source === "meal" ? entry.ref : { source: "manual", id: "custom" });
+    await this.write(buildPortionPoint({ name: entry.label, profile: entry.profile, mealType, time }, id));
+  }
+
+  /** A short confirmation at the bottom of the screen, with Undo when `undo` is given, gone after a few seconds. */
+  private showToast(text: string, undo?: () => Promise<string | undefined>) {
+    clearTimeout(this.toastTimer);
+    replaceChildren(
+      this.toast,
+      el("span", {}, text),
+      undo &&
+        el(
+          "button",
+          {
+            type: "button",
+            class: "link",
+            onclick: async () => {
+              this.hideToast();
+              const failure = await undo();
+              if (failure) this.showToast(failure);
+            },
+          },
+          "Undo",
+        ),
+    );
+    this.toast.hidden = false;
+    this.toastTimer = setTimeout(() => this.hideToast(), 8000);
+  }
+
+  private hideToast() {
+    clearTimeout(this.toastTimer);
+    this.toast.hidden = true;
+    replaceChildren(this.toast);
+  }
+
   /** Discards a prep from the log form, which says what happened and offers an undo. */
   private async discardFromForm(prep: Prep): Promise<PrepOutcome> {
     const error = await this.discardPrep(prep, true);
@@ -1610,6 +1958,9 @@ class App {
     this.catalog.clear();
     this.resetPreps();
     this.resetMeals();
+    this.resetNotes();
+    this.noteSheet.close();
+    this.hideToast();
     this.prepUser = undefined;
     // Open, either builder would save what it holds to whoever signs in next (#133).
     if (this.prepBuilder.isOpen) this.prepBuilder.close();
@@ -1675,6 +2026,7 @@ class App {
       el(
         "div",
         { class: "account" },
+        signedIn && this.ready && this.quickNoteButton,
         signedIn && this.ready && this.chatSetting.isOn() && this.chat.toggle,
         signedIn && el("button", { type: "button", onclick: () => this.signOut() }, "Sign out"),
         this.settings.element,
@@ -1734,6 +2086,7 @@ class App {
                   "div",
                   { class: "day-card-head" },
                   this.daySummaryTitle,
+                  this.noteChip,
                   !this.canReadActivity &&
                     el(
                       "button",
@@ -1793,6 +2146,7 @@ class App {
     this.renderDiary();
     this.renderPreps();
     this.renderMeals();
+    this.renderNotes();
   }
 
   /** Which unit energy is shown in, everywhere in the app. */
@@ -1879,6 +2233,13 @@ class App {
           today: day === today,
           onIncrement: (e) => void this.increment(e),
           ...(this.chatSetting.isOn() && this.chat.available ? { onAsk: (e: DiaryEntry) => this.chat.open(e) } : {}),
+          notes: {
+            list: this.notesOn(day),
+            photos: this.notePhotos,
+            busy: this.noteBusy,
+            onLog: (note: QuickNote) => this.startLoggingNote(note),
+            onDismiss: (note: QuickNote) => void this.dismissNote(note),
+          },
         }),
     );
     this.diary.querySelector(".table-wrap")?.scrollTo({ left: scrollLeft });
@@ -1916,6 +2277,18 @@ class App {
       burntStatus: this.burntError,
     };
     this.daySummaryTitle.textContent = dayTotalsHeading(day, today);
+    // The notes are about the day, but not in its figures: the chip says how many are left out, and opens them.
+    const waiting = this.notesOn(day).length;
+    replaceChildren(
+      this.noteChip,
+      waiting > 0 &&
+        el(
+          "button",
+          { type: "button", class: "note-chip", title: "Quick notes on this day aren't in these totals", onclick: () => this.showNotes() },
+          glyph("note"),
+          `${waiting} not counted`,
+        ),
+    );
     // The week in the header keeps what each listing said, so that days outside the latest week still show theirs.
     if (weekEntries) for (const d of dailyTotals(weekEntries, day, 7)) this.stripEaten.set(d.day, d.total.energyKcal);
     else if (dayEntries) this.stripEaten.set(day, totals(dayEntries).energyKcal);

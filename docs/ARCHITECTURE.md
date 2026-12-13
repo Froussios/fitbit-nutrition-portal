@@ -191,7 +191,7 @@ preps(user_id, id, name, ingredients, created_at, updated_at, discarded_at)     
 portions(user_id, id, prep_id, fraction, entry_id, state, eaten_at, created_at)    -- PRIMARY KEY (user_id, id); migrations/0001_meal_prep.sql
 ```
 
-* **Screens.** The card above the diary has three tabs (`src/ui/entry-card.ts`): Log food, Meal prep and Saved meals (section 4.6). In **Log food**, the food search also
+* **Screens.** The card above the diary has four tabs (`src/ui/entry-card.ts`): Log food, Meal prep, Saved meals (section 4.6) and Notes (section 4.8). In **Log food**, the food search also
   finds meal preps, and the preps on hand are offered under the empty search (FOOD_SEARCH.md section 3.1). A chosen
   prep shows what is left of the batch and asks for a share of it, with the meal and time as for any food, and has
   Eat the rest and Discard batch. The **Meal prep** tab (`src/ui/prep-card.ts`) lists each prep on one line with what
@@ -335,6 +335,51 @@ while the AI setting is also on and the model is ready.
   undo, meal prep portions and failure alerts behave the same.
 * **Not kept.** The chat is in memory only. Signing out, another account signing in, and turning the AI setting off end
   it and destroy the model session.
+
+### 4.8 Quick notes
+
+DR-59 ([#164](https://github.com/Froussios/fitbit-nutrition-portal/issues/164)). A quick note is a line of unpolished
+text, a photo, or both, filed when something is eaten and logged properly later. It is kept in the same database and API
+as meal prep (section 4.5) until it is logged or dismissed, and is never in the diary: it counts in no total.
+
+```sql
+notes(user_id, id, text, photo, time, meal_type, created_at)   -- PRIMARY KEY (user_id, id); photo is a JPEG data URL or NULL; migrations/0003_quick_notes.sql
+```
+
+* **Filing one.** The header's **Quick note** opens a sheet (`src/ui/note-sheet.ts`, a modal `<dialog>` that a phone shows
+  from the bottom): a line of text, a photo from the camera or the gallery, and the meal, guessed from the clock
+  (`guessMeal` in `src/core/note.ts`) and unpicked like the log form's. Its time is when it was opened. In Log food, the
+  search's last row is **Save as a quick note** (Ctrl+Enter from the field), which keeps what was typed at the form's
+  time and meal and empties the search. Both confirm with a short line and an Undo (DR-58).
+* **Photos.** The browser shrinks a photo before it is sent (`src/ui/photo.ts`): a JPEG at most 1024 pixels on its long
+  side, made smaller until it is at most 280,000 characters as a data URL (`MAX_NOTE_PHOTO`, about 210 KB). The list
+  leaves photos out (`hasPhoto`), and each is fetched once, on its own, after the list.
+* **Waiting** is shown where it applies, never as a banner (DR-58): a filled amber count on the **Notes** tab, the only
+  place every note is counted; "N not counted" beside the totals of a day with notes, which opens the tab; and on that
+  day, a slim dashed row in the diary under the note's meal, with **Log it** and Dismiss. The row is as wide as the
+  table's visible part and held at its left, so that a phone's sideways scroll never hides Log it. The **Notes** tab
+  (`src/ui/note-card.ts`) lists the notes by day, oldest first, with Log it and Dismiss. Dismiss deletes the note; it
+  comes back, photo and all, with Undo until the page is reloaded.
+* **Logging one.** Log it opens Log food with the note pinned where the search was, and the day's other notes on one line
+  under it, for context such as a note filed twice. The note's time and meal are the form's until changed. Its entries
+  are made like a saved meal's ingredients (section 4.6), for familiarity: a list of rows with an amount each, and a
+  search to add another. Each row becomes its own diary entry: a catalogue food as if logged on its own (its amount, its
+  ID's food reference), a saved meal as one entry under its name, as in section 4.6. Once all are written the note is
+  deleted. If one fails, those before it stay logged and leave the list, so that trying again does not log them twice.
+  An entry whose write went unanswered (offline, DR-18) stays on the list, and may be in the diary already, as for any
+  entry logged on its own.
+* **Limits.** A note's text is at most 500 characters. One user's notes may take up to 2 MB (`MAX_NOTE_BYTES` in
+  `server/store.ts`, about a dozen with photos), counted as for recipes but apart from them, so that waiting notes never
+  stop a recipe being saved. A note's body is read up to `MAX_NOTE_BODY` (288 KB); other routes keep 160 KB.
+* **Older API.** An API without `/api/notes` answers its own 404, and the app offers quick notes nowhere.
+* **API.**
+
+  | Request | Does |
+  |---|---|
+  | `GET /api/notes` | The user's notes, oldest first, without their photos |
+  | `GET /api/notes/:id/photo` | `{ photo }`: the note's photo as a data URL, or null |
+  | `PUT /api/notes/:id` | `{ text, photo, time, mealType }`: creates a note, or replaces it; 409 with `limit` if out of room |
+  | `DELETE /api/notes/:id` | Deletes a note, when it is logged or dismissed; deleting one that is gone succeeds |
 
 ## 5. Authentication
 

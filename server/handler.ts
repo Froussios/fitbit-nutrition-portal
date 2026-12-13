@@ -10,16 +10,21 @@
  *   GET    /api/meals                      the user's saved meals
  *   PUT    /api/meals/:id                  create a saved meal, or replace its name and ingredients; 409 if out of room
  *   DELETE /api/meals/:id                  delete a saved meal
+ *   GET    /api/notes                      the user's quick notes, without their photos
+ *   GET    /api/notes/:id/photo            { photo }: the note's photo as a data URL, or null
+ *   PUT    /api/notes/:id                  create a quick note, or replace it; 409 if out of room
+ *   DELETE /api/notes/:id                  delete a quick note (it was logged or dismissed)
  *
  * Every request carries a Google ID token, and the user is whoever it names. Nothing in the
  * request can choose another user.
  */
 
 import { MEAL_ID } from "../src/core/meal";
+import { MAX_NOTE_PHOTO, MAX_NOTE_TEXT, NOTE_ID, NOTE_MEALS, PHOTO_DATA_URL } from "../src/core/note";
 import { ENTRY_ID, FRACTION_EPSILON, MAX_NAME, PORTION_ID, PREP_ID, checkIngredients } from "../src/core/prep";
 import { AuthError, GoogleKeys, verifyIdToken, type KeyLookup } from "./auth";
 import type { D1Database } from "./d1";
-import { MAX_USER_BYTES, MealStore, PrepStore } from "./store";
+import { MAX_NOTE_BYTES, MAX_USER_BYTES, MealStore, NoteStore, PrepStore } from "./store";
 
 export interface Env {
   readonly DB: D1Database;
@@ -39,6 +44,8 @@ export interface Deps {
  * whose every field is at its limit and written in 3-byte characters (a test checks it fits).
  */
 export const MAX_BODY = 160 * 1024;
+/** The largest quick note body read: a photo at MAX_NOTE_PHOTO and text at MAX_NOTE_TEXT in 3-byte characters, with room to spare. */
+export const MAX_NOTE_BODY = MAX_NOTE_PHOTO + 8 * 1024;
 /** Shared by every request this Function instance serves, so that Google's keys are fetched rarely. */
 const googleKeys = new GoogleKeys();
 const defaults: Deps = { keys: googleKeys.lookup, now: Date.now };
@@ -74,10 +81,10 @@ function reply(request: Request, env: Env, status: number, body?: unknown): Resp
   });
 }
 
-/** The body's bytes, refusing it with 413 once it is over MAX_BODY. Stops reading there, whatever Content-Length said. */
-async function readBytes(request: Request): Promise<Uint8Array> {
+/** The body's bytes, refusing it with 413 once it is over `limit`. Stops reading there, whatever Content-Length said. */
+async function readBytes(request: Request, limit: number): Promise<Uint8Array> {
   const declared = Number(request.headers.get("Content-Length"));
-  if (declared > MAX_BODY) throw new HttpError(413, "The request is too large.");
+  if (declared > limit) throw new HttpError(413, "The request is too large.");
   if (!request.body) return new Uint8Array();
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -86,7 +93,7 @@ async function readBytes(request: Request): Promise<Uint8Array> {
     const { done, value } = await reader.read();
     if (done) break;
     size += value.byteLength;
-    if (size > MAX_BODY) {
+    if (size > limit) {
       await reader.cancel().catch(() => undefined);
       throw new HttpError(413, "The request is too large.");
     }
@@ -101,8 +108,8 @@ async function readBytes(request: Request): Promise<Uint8Array> {
   return bytes;
 }
 
-async function readBody(request: Request): Promise<Record<string, unknown>> {
-  const bytes = await readBytes(request);
+async function readBody(request: Request, limit = MAX_BODY): Promise<Record<string, unknown>> {
+  const bytes = await readBytes(request, limit);
   let value: unknown;
   try {
     value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
@@ -117,6 +124,12 @@ async function readBody(request: Request): Promise<Record<string, unknown>> {
 const full = () =>
   new HttpError(409, `There's no room to save this: your preps and saved meals are using all ${MAX_USER_BYTES / 1024 / 1024} MB of space. Delete a saved meal, or make this one smaller.`, {
     limit: MAX_USER_BYTES,
+  });
+
+/** A note refused because the user's quick notes would take more than MAX_NOTE_BYTES. */
+const notesFull = () =>
+  new HttpError(409, `There's no room for this note: your quick notes are using all ${MAX_NOTE_BYTES / 1024 / 1024} MB of space. Log or dismiss some of them first.`, {
+    limit: MAX_NOTE_BYTES,
   });
 
 const isTime = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v > 0 && v < 1e14;
@@ -217,6 +230,39 @@ export async function handle(request: Request, env: Env, deps: Deps = defaults):
       }
       if (method === "DELETE") {
         await meals.remove(user, id);
+        return reply(request, env, 204);
+      }
+    }
+
+    if (path === "/api/notes" && method === "GET") return reply(request, env, 200, { notes: await new NoteStore(env.DB).list(user) });
+
+    if ((m = /^\/api\/notes\/([^/]+)\/photo$/.exec(path)) && method === "GET") {
+      const id = m[1]!;
+      if (!NOTE_ID.test(id)) throw new HttpError(400, "Bad note ID.");
+      const photo = await new NoteStore(env.DB).photo(user, id);
+      if (photo === undefined) throw new HttpError(404, "No such note.");
+      return reply(request, env, 200, { photo });
+    }
+
+    if ((m = /^\/api\/notes\/([^/]+)$/.exec(path))) {
+      const id = m[1]!;
+      if (!NOTE_ID.test(id)) throw new HttpError(400, "Bad note ID.");
+      const notes = new NoteStore(env.DB);
+      if (method === "PUT") {
+        const body = await readBody(request, MAX_NOTE_BODY);
+        const text = typeof body["text"] === "string" ? body["text"].trim() : undefined;
+        const photo = body["photo"] ?? null;
+        const mealType = body["mealType"] ?? null;
+        if (text === undefined || text.length > MAX_NOTE_TEXT) throw new HttpError(400, `A note's text is up to ${MAX_NOTE_TEXT} characters.`);
+        if (photo !== null && (typeof photo !== "string" || photo.length > MAX_NOTE_PHOTO || !PHOTO_DATA_URL.test(photo))) throw new HttpError(400, "A note's photo is a JPEG data URL.");
+        if (!text && photo === null) throw new HttpError(400, "A note needs text or a photo.");
+        if (!isTime(body["time"])) throw new HttpError(400, "Bad time.");
+        if (mealType !== null && !NOTE_MEALS.some((t) => t === mealType)) throw new HttpError(400, "Bad meal.");
+        if (!(await notes.save(user, id, { text, photo, time: body["time"], mealType: mealType as (typeof NOTE_MEALS)[number] | null }, now))) throw notesFull();
+        return reply(request, env, 204);
+      }
+      if (method === "DELETE") {
+        await notes.remove(user, id);
         return reply(request, env, 204);
       }
     }

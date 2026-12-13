@@ -182,3 +182,70 @@ test("an explanation opens from its (i) button", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(note).toBeHidden();
 });
+
+test("the notes tab", async ({ page }) => {
+  // The tab counts every note waiting, filled, as work still to do (DR-58).
+  await expect(page.locator("#tab-notes .count.waiting")).toHaveText("3");
+  await page.locator("#tab-notes").click();
+  const panel = page.locator("#panel-notes");
+  await expect(panel.locator(".note-item")).toHaveCount(3);
+  await expect(panel.locator(".note-thumb img")).toBeVisible();
+  expect(await layoutProblems(page.locator(".entry-card"))).toEqual([]);
+  await expect(page.locator(".entry-card")).toHaveScreenshot("notes.png");
+});
+
+test("a quick note waiting in the diary", async ({ page }) => {
+  // Not counted in the day's totals, and says so beside them; in the diary, a slim row under its meal.
+  await expect(page.locator(".note-chip")).toHaveText("1 not counted");
+  const row = page.locator("tr.note-row");
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText("half a ham sandwich, flat white");
+  await expect(row.locator(".note-thumb img")).toBeVisible();
+  expect(await layoutProblems(page.locator(".diary-card"))).toEqual([]);
+  await expect(page.locator(".diary-card")).toHaveScreenshot("diary-note.png");
+});
+
+test("logging a quick note", async ({ page }) => {
+  await page.locator("tr.note-row").getByRole("button", { name: /^Log the note/ }).click();
+  const form = page.locator("#panel-log");
+  await expect(form.locator(".note-pin")).toContainText("half a ham sandwich, flat white");
+  // The note's time and meal, unless they are changed.
+  await expect(form.locator("#time")).toHaveValue("2026-11-19T12:40");
+  await expect(form.locator("#meal-lunch")).toBeChecked();
+  await expect(form.locator("#note-add-food")).toBeFocused();
+  await form.locator("#note-add-food").fill("oats");
+  await form.locator(".opt").filter({ hasText: "Rolled oats" }).first().click();
+  await form.locator("#note-add-qty").fill("40 g");
+  await form.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(form.locator(".note-fields .ingredients li")).toHaveCount(1);
+  await expect(form.getByRole("button", { name: "Log 1 entry" })).toBeVisible();
+  expect(await layoutProblems(page.locator(".entry-card"))).toEqual([]);
+  await expect(page.locator(".entry-card")).toHaveScreenshot("log-note.png");
+});
+
+test("saving a quick note from the search", async ({ page }) => {
+  const food = page.locator("#food");
+  await food.fill("pho from the stall");
+  const row = page.getByRole("option", { name: /Save as a quick note/ });
+  await expect(row).toBeVisible();
+  expect(await layoutProblems(page.getByRole("listbox", { name: "Matching foods" }))).toEqual([]);
+  await food.press("Control+Enter");
+  await expect(page.locator("#panel-log .form-status")).toContainText("Quick note saved.");
+  await expect(food).toHaveValue("");
+  await expect(page.locator("#tab-notes .count.waiting")).toHaveText("4");
+});
+
+test("the quick note sheet", async ({ page }) => {
+  await page.getByRole("button", { name: "Quick note" }).click();
+  const sheet = page.locator("dialog.note-sheet");
+  await expect(sheet).toBeVisible();
+  await expect(sheet.locator("#note-text")).toBeFocused();
+  // The meal is guessed from the clock: 13:05 is lunch.
+  await expect(sheet.getByRole("button", { name: "Lunch" })).toHaveAttribute("aria-pressed", "true");
+  await sheet.locator("#note-text").fill("leftover pasta, a few spoons");
+  expect(await layoutProblems(sheet)).toEqual([]);
+  await expect(page).toHaveScreenshot("quick-note-sheet.png");
+  await sheet.getByRole("button", { name: "Save note" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.locator(".toast")).toContainText("Quick note saved");
+});

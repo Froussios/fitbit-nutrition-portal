@@ -4,8 +4,9 @@ import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
 import { AuthError, GoogleKeys, verifyIdToken } from "../server/auth";
 import type { D1Database, D1PreparedStatement, D1Result } from "../server/d1";
-import { MAX_BODY, handle, type Env } from "../server/handler";
-import { MAX_USER_BYTES, ROW_OVERHEAD } from "../server/store";
+import { MAX_BODY, MAX_NOTE_BODY, handle, type Env } from "../server/handler";
+import { MAX_NOTE_BYTES, MAX_USER_BYTES, ROW_OVERHEAD } from "../server/store";
+import { MAX_NOTE_PHOTO, MAX_NOTE_TEXT, type QuickNote } from "../src/core/note";
 import type { SavedMeal } from "../src/core/meal";
 import { KEEP_ENDED_MS, MAX_FOOD_ID, MAX_INGREDIENTS, MAX_LABEL, MAX_NAME, MAX_UNIT, type Prep } from "../src/core/prep";
 import { NUTRIENT_KEYS } from "../src/core/nutrients";
@@ -447,6 +448,86 @@ describe("meal prep API", () => {
     it("refuses a bad meal ID", async () => {
       expect((await call("PUT", "/api/meals/BAD!", { name: "Bowl", ingredients })).status).toBe(400);
       expect((await call("PATCH", "/api/meals/bowl0001", { name: "Bowl" })).status).toBe(404);
+    });
+  });
+
+  describe("quick notes", () => {
+    const notes = async (user = "alice") => ((await call("GET", "/api/notes", undefined, { user })).body!["notes"] as QuickNote[]);
+    const photo = (size = 100) => `data:image/jpeg;base64,${"A".repeat(size - "data:image/jpeg;base64,".length)}`;
+
+    it("stores a note, lists it without its photo, returns the photo on its own, and deletes it", async () => {
+      expect(await notes()).toEqual([]);
+      const pic = photo();
+      expect((await call("PUT", "/api/notes/note0001", { text: " half a ham sandwich ", photo: pic, time: NOW - 60_000, mealType: "LUNCH" })).status).toBe(204);
+      expect(await notes()).toEqual([{ id: "note0001", text: "half a ham sandwich", time: NOW - 60_000, mealType: "LUNCH", hasPhoto: true, createdAt: NOW }]);
+      expect((await call("GET", "/api/notes/note0001/photo")).body).toEqual({ photo: pic });
+      expect((await call("DELETE", "/api/notes/note0001")).status).toBe(204);
+      expect(await notes()).toEqual([]);
+      expect((await call("GET", "/api/notes/note0001/photo")).status).toBe(404);
+      expect((await call("DELETE", "/api/notes/note0001")).status).toBe(204);
+    });
+
+    it("keeps a note with text only, lists notes oldest first, and brings a deleted one back", async () => {
+      await call("PUT", "/api/notes/note0002", { text: "2 biscuits", photo: null, time: NOW, mealType: null });
+      await call("PUT", "/api/notes/note0001", { text: "flat white", time: NOW - 1000 });
+      expect((await notes()).map((n) => [n.id, n.hasPhoto, n.mealType])).toEqual([["note0001", false, null], ["note0002", false, null]]);
+      expect((await call("GET", "/api/notes/note0001/photo")).body).toEqual({ photo: null });
+      await call("DELETE", "/api/notes/note0002");
+      expect((await call("PUT", "/api/notes/note0002", { text: "2 biscuits", photo: null, time: NOW, mealType: null })).status).toBe(204);
+      expect(await notes()).toHaveLength(2);
+    });
+
+    it("keeps each user's notes apart", async () => {
+      await call("PUT", "/api/notes/note0001", { text: "flat white", time: NOW });
+      expect(await notes("bob")).toEqual([]);
+      expect((await call("GET", "/api/notes/note0001/photo", undefined, { user: "bob" })).status).toBe(404);
+      await call("DELETE", "/api/notes/note0001", undefined, { user: "bob" });
+      expect(await notes()).toHaveLength(1);
+    });
+
+    it("refuses requests without a valid ID token", async () => {
+      expect((await call("GET", "/api/notes", undefined, { token: null })).status).toBe(401);
+      expect((await call("PUT", "/api/notes/note0001", { text: "x", time: NOW }, { token: null })).status).toBe(401);
+    });
+
+    it.each([
+      ["nothing in it", { text: " ", photo: null, time: NOW }],
+      ["no text field", { photo: photo(), time: NOW }],
+      ["text that is too long", { text: "x".repeat(MAX_NOTE_TEXT + 1), time: NOW }],
+      ["a photo that is not a JPEG data URL", { text: "", photo: "data:image/png;base64,AAAA", time: NOW }],
+      ["a photo that is a link", { text: "", photo: "https://example.com/a.jpg", time: NOW }],
+      ["a photo that is too big", { text: "", photo: photo(MAX_NOTE_PHOTO + 4), time: NOW }],
+      ["no time", { text: "x" }],
+      ["a meal the form doesn't offer", { text: "x", time: NOW, mealType: "ANYTIME" }],
+    ])("refuses a note with %s", async (_name, body) => {
+      expect((await call("PUT", "/api/notes/note0001", body)).status).toBe(400);
+    });
+
+    it("refuses a bad note ID", async () => {
+      expect((await call("PUT", "/api/notes/BAD!", { text: "x", time: NOW })).status).toBe(400);
+      expect((await call("GET", "/api/notes/BAD!/photo")).status).toBe(400);
+    });
+
+    it("accepts the largest valid note, and refuses a larger body", async () => {
+      const largest = { text: "€".repeat(MAX_NOTE_TEXT), photo: photo(MAX_NOTE_PHOTO), time: NOW, mealType: "DINNER" };
+      expect(new TextEncoder().encode(JSON.stringify(largest)).length).toBeLessThanOrEqual(MAX_NOTE_BODY);
+      expect((await call("PUT", "/api/notes/note0001", largest)).status).toBe(204);
+      expect((await call("PUT", "/api/notes/note0002", JSON.stringify({ ...largest, pad: "x".repeat(MAX_NOTE_BODY) }))).status).toBe(413);
+      // Other routes keep their own, smaller limit.
+      expect(MAX_BODY).toBeLessThan(MAX_NOTE_BODY);
+    });
+
+    it("refuses a new note once the user's notes would be over their cap, apart from recipes", async () => {
+      const pic = photo(MAX_NOTE_PHOTO);
+      const fits = Math.floor(MAX_NOTE_BYTES / (MAX_NOTE_PHOTO + ROW_OVERHEAD));
+      for (let i = 0; i < fits; i++) expect((await call("PUT", `/api/notes/note${String(i).padStart(4, "0")}`, { text: "", photo: pic, time: NOW })).status).toBe(204);
+      const over = await call("PUT", "/api/notes/note9999", { text: "", photo: pic, time: NOW });
+      expect(over.status).toBe(409);
+      expect(over.body!["error"]).toMatch(/quick notes/);
+      // Replacing one without growing it still works, and a recipe can still be saved.
+      expect((await call("PUT", "/api/notes/note0000", { text: "", photo: pic, time: NOW + 1 })).status).toBe(204);
+      expect((await call("PUT", "/api/meals/bowl0001", { name: "Bowl", ingredients })).status).toBe(204);
+      expect((await call("PUT", "/api/notes/note9999", { text: "", photo: pic, time: NOW }, { user: "bob" })).status).toBe(204);
     });
   });
 

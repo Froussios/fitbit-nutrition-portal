@@ -1,9 +1,12 @@
 import { KCAL_PER_GRAM, MACROS } from "../core/dashboard";
 import { sumProfiles } from "../core/nutrients";
+import type { QuickNote } from "../core/note";
 import { byMeal, isSavedMeal, mealLabel, type DiaryEntry } from "../health/mapping";
+import type { MealType } from "../health/types";
 import { MACRO_SERIES } from "./dashboard";
 import { el } from "./dom";
-import { mealGlyph } from "./glyphs";
+import { glyph, mealGlyph } from "./glyphs";
+import { clockTime, noteLabel, noteThumb } from "./note-card";
 import { formatAmount } from "../core/units";
 import { amountText, energyLabel, fmtEnergy, fmtGrams } from "./format";
 import type { RowEditor } from "./row-editor";
@@ -33,6 +36,49 @@ export interface DiaryTableOptions {
   readonly emptyText?: string;
   /** Opens the chat about this entry (DR-41). Left out while the chat can't be used, and the rows then have no chat button. */
   readonly onAsk?: (entry: DiaryEntry) => void;
+  /** The day's quick notes still waiting (#164): a row each, under its meal, counted in no total. */
+  readonly notes?: DiaryNotes;
+}
+
+export interface DiaryNotes {
+  readonly list: readonly QuickNote[];
+  /** Photos loaded so far, by note. */
+  readonly photos: ReadonlyMap<string, string>;
+  /** Notes with an action under way. */
+  readonly busy: ReadonlySet<string>;
+  readonly onLog: (note: QuickNote) => void;
+  readonly onDismiss: (note: QuickNote) => void;
+}
+
+/** A row of the table: an entry, or a note waiting to be logged, which sorts by its meal and time like an entry. */
+type Row = { readonly kind: "entry"; readonly entry: DiaryEntry; readonly mealType: MealType; readonly start: Date; readonly id: string } | { readonly kind: "note"; readonly note: QuickNote; readonly mealType: MealType; readonly start: Date; readonly id: string };
+
+const entryRow = (entry: DiaryEntry): Row => ({ kind: "entry", entry, mealType: entry.mealType, start: entry.start, id: entry.id });
+const noteRow = (note: QuickNote): Row => ({ kind: "note", note, mealType: note.mealType ?? "MEAL_TYPE_UNSPECIFIED", start: new Date(note.time), id: `note-${note.id}` });
+
+/**
+ * A quick note in the diary: one slim dashed row across the table, under its meal, so that it is seen where it
+ * belongs without taking an entry's room (DR-58). It says it is not counted; Log it opens it in the log form.
+ */
+function noteTableRow(note: QuickNote, notes: DiaryNotes, offline: boolean): HTMLElement {
+  const busy = notes.busy.has(note.id);
+  const label = noteLabel(note);
+  return el(
+    "tr",
+    { class: "note-row", "data-note-row": note.id },
+    el(
+      "td",
+      { colspan: 7 },
+      el(
+        "div",
+        { class: "note-line" },
+        noteThumb(note, notes.photos.get(note.id)) || el("span", { class: "note-thumb text-only", "aria-hidden": "true" }, glyph("note")),
+        el("span", { class: "note-body" }, el("span", { class: "note-text", title: label }, label), el("span", { class: "note-meta" }, `${clockTime(note.time)}, not counted`)),
+        el("button", { type: "button", class: "primary note-log", disabled: busy, "aria-label": `Log the note ${label}`, onclick: () => notes.onLog(note) }, "Log it"),
+        el("button", { type: "button", class: "icon", disabled: busy || offline, title: "Dismiss", "aria-label": `Dismiss the note ${label}`, onclick: () => notes.onDismiss(note) }, glyph("cross")),
+      ),
+    ),
+  );
 }
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -118,9 +164,9 @@ function amountCell(e: DiaryEntry): HTMLElement | string {
   return e.amount === undefined && isSavedMeal(e) ? el("span", { class: "from-meal", title: "Logged from a saved meal, as one entry with no amount of its own" }, text) : text;
 }
 
-/** Consecutive entries of the same meal, in the table's order: each meal is a tbody of its own, headed by its name and figures. */
-function mealGroups(sorted: readonly DiaryEntry[]): DiaryEntry[][] {
-  const groups: DiaryEntry[][] = [];
+/** Consecutive rows of the same meal, in the table's order: each meal is a tbody of its own, headed by its name and figures. */
+function mealGroups(sorted: readonly Row[]): Row[][] {
+  const groups: Row[][] = [];
   for (const e of sorted) {
     const last = groups.at(-1);
     if (last && last[0]!.mealType === e.mealType) last.push(e);
@@ -135,7 +181,7 @@ function macroKcal(p: ReturnType<typeof sumProfiles>): number[] {
 }
 
 /** "Breakfast", "Before lunch", "No meal": the meal named on its own, as the heading of its entries. */
-function mealName(e: DiaryEntry): string {
+function mealName(e: Pick<DiaryEntry, "mealType">): string {
   const label = e.mealType === "MEAL_TYPE_UNSPECIFIED" ? "no meal" : mealLabel(e.mealType);
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
@@ -147,7 +193,7 @@ function mealName(e: DiaryEntry): string {
  * print nothing, and their tooltips and the bar's accessible name give the grams. A meal whose entries are all deleted
  * keeps its name, with no figures.
  */
-function mealHead(first: DiaryEntry, live: readonly DiaryEntry[], sum: ReturnType<typeof sumProfiles>, largest: number): HTMLElement {
+function mealHead(first: Pick<DiaryEntry, "mealType">, live: readonly DiaryEntry[], sum: ReturnType<typeof sumProfiles>, largest: number): HTMLElement {
   const name = mealName(first);
   const head = el("th", { scope: "rowgroup", colspan: 2 }, el("span", { class: "meal-name" }, mealGlyph(first.mealType), name));
   if (live.length === 0) return el("tr", { class: "meal-head" }, head, el("td", { colspan: 5 }));
@@ -179,16 +225,17 @@ function mealHead(first: DiaryEntry, live: readonly DiaryEntry[], sum: ReturnTyp
   );
 }
 
-export function renderDiaryTable({ entries, pendingIds, deleted, busy, offline, editing, onEdit, onDelete, onUndo, onRepeat, today = false, onIncrement, emptyText = "Nothing logged today yet.", onAsk }: DiaryTableOptions): HTMLElement {
-  if (entries.length === 0 && deleted.length === 0) {
+export function renderDiaryTable({ entries, pendingIds, deleted, busy, offline, editing, onEdit, onDelete, onUndo, onRepeat, today = false, onIncrement, emptyText = "Nothing logged today yet.", onAsk, notes }: DiaryTableOptions): HTMLElement {
+  const noteList = notes?.list ?? [];
+  if (entries.length === 0 && deleted.length === 0 && noteList.length === 0) {
     return el("p", { class: "empty" }, emptyText);
   }
 
   const total = sumProfiles(entries.map((e) => e.profile));
   const deletedIds = new Set(deleted.map((e) => e.id));
-  // Each meal's rows, deleted ones included, and the sum of the rest, which its stats show.
-  const meals = mealGroups([...entries, ...deleted].sort(byMeal)).map((rows) => {
-    const live = rows.filter((e) => !deletedIds.has(e.id));
+  // Each meal's rows, deleted ones and notes included, and the sum of its entries that count, which its stats show.
+  const meals = mealGroups([...entries.map(entryRow), ...deleted.map(entryRow), ...noteList.map(noteRow)].sort(byMeal)).map((rows) => {
+    const live = rows.flatMap((r) => (r.kind === "entry" && !deletedIds.has(r.id) ? [r.entry] : []));
     return { rows, live, sum: sumProfiles(live.map((e) => e.profile)) };
   });
   // The meal with the most energy from its macronutrients: its bar is the full width, and every other meal's is to scale.
@@ -216,7 +263,9 @@ export function renderDiaryTable({ entries, pendingIds, deleted, busy, offline, 
           "tbody",
           {},
           mealHead(rows[0]!, live, sum, largest),
-          ...rows.map((e) => {
+          ...rows.map((row) => {
+            if (row.kind === "note") return noteTableRow(row.note, notes!, offline);
+            const e = row.entry;
             const editor = editing?.id === e.id ? editing : undefined;
             // Whether the row has an Edit button (a meal prep share is changed from its batch), and whether it is enabled.
             // A double-click on the row opens the editor under the same conditions.
