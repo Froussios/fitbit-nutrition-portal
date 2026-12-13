@@ -1387,7 +1387,7 @@ class App {
   private renderMeals() {
     const available = this.prepAvailable && this.mealsAvailable;
     this.form.setMeals({ available, meals: available ? this.meals : [] });
-    this.entryCard.setMeals(available, this.meals.length);
+    this.entryCard.setMeals(available);
     if (!available) return;
     this.mealCard.update({
       meals: this.meals,

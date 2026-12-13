@@ -7,7 +7,7 @@ describe("createEntryCard", () => {
     const card = createEntryCard(document.createElement("div"), document.createElement("div"), document.createElement("div"), document.createElement("div"));
     expect(card.element.dataset.tab).toBe("log");
     card.setPrep(true, 0);
-    card.setMeals(true, 0);
+    card.setMeals(true);
     card.show("prep");
     expect(card.element.dataset.tab).toBe("prep");
     card.show("meals");
