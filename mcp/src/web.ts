@@ -161,7 +161,13 @@ async function connectCallback(request: Request, env: Env, deps: WebDeps): Promi
   const code = url.searchParams.get("code");
   if (!code) return redirect(deniedRedirect(resumed.request, "Google sign-in was cancelled."), resumed.headers);
 
-  const signedIn = await exchangeCode(google(env, deps), { code, verifier: resumed.data.verifier, redirectUri: callbackUrl(request), keys: deps.keys, ...(deps.now ? { now: deps.now() } : {}) });
+  let signedIn: Awaited<ReturnType<typeof exchangeCode>>;
+  try {
+    signedIn = await exchangeCode(google(env, deps), { code, verifier: resumed.data.verifier, redirectUri: callbackUrl(request), keys: deps.keys, ...(deps.now ? { now: deps.now() } : {}) });
+  } catch {
+    // Google refused the code (used twice, expired) or its ID token didn't check out.
+    return refuse("Google sign-in didn't finish", "Google didn't complete the sign-in. Connect again from Claude.", "Google sign-in could not be completed.");
+  }
   const { sub, tokens, scopes } = signedIn;
   if (!allowedSubs(env).has(sub)) {
     return refuse("This Google account can't connect", html`This server isn't open to this Google account yet. Its ID is <span class="mono">${sub}</span>.`, "This Google account is not allowed on this server.");
@@ -206,7 +212,14 @@ async function setupCallback(request: Request, env: Env, deps: WebDeps): Promise
   headers.append("Set-Cookie", clearCookie(SETUP_LOGIN));
   const code = url.searchParams.get("code");
   if (!login || login.state !== url.searchParams.get("state") || !code) return redirect("/setup", headers);
-  const { sub } = await exchangeCode(google(env, deps), { code, verifier: login.verifier, redirectUri: callbackUrl(request), keys: deps.keys, ...(deps.now ? { now: deps.now() } : {}) });
+  let sub: string;
+  try {
+    ({ sub } = await exchangeCode(google(env, deps), { code, verifier: login.verifier, redirectUri: callbackUrl(request), keys: deps.keys, ...(deps.now ? { now: deps.now() } : {}) }));
+  } catch {
+    const res = messagePage("Google sign-in didn't finish", "Google didn't complete the sign-in.", 400, html`<p><a href="/setup">Try again</a></p>`);
+    res.headers.append("Set-Cookie", clearCookie(SETUP_LOGIN));
+    return res;
+  }
   headers.append("Set-Cookie", setCookie(SETUP_SESSION, await seal(env.COOKIE_KEY, { sub }, SESSION_TTL_MS), SESSION_TTL_MS / 1000));
   return redirect("/setup", headers);
 }

@@ -89,7 +89,7 @@ export async function handleMcp(request: Request, host: () => Promise<ToolHost>)
   const length = Number(request.headers.get("Content-Length") ?? 0);
   if (length > MAX_BODY_BYTES) return json(rpcError(null, INVALID_REQUEST, "Request too large."), 413);
   const body = await request.text();
-  if (body.length > MAX_BODY_BYTES) return json(rpcError(null, INVALID_REQUEST, "Request too large."), 413);
+  if (new TextEncoder().encode(body).length > MAX_BODY_BYTES) return json(rpcError(null, INVALID_REQUEST, "Request too large."), 413);
   let message: unknown;
   try {
     message = JSON.parse(body);

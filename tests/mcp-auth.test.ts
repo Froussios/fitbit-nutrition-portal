@@ -108,6 +108,17 @@ describe("connecting Claude", () => {
     expect(completed).toHaveLength(0);
   });
 
+  it("shows a page with a way back when Google refuses the code, rather than failing", async () => {
+    const kv = new MemoryKv();
+    await setClientOwner(kv, "claude-1", "alice");
+    const completed: { userId: string; props: GrantProps }[] = [];
+    const refused = (async () => Response.json({ error: "invalid_grant" }, { status: 400 })) as typeof fetch;
+    const res = await handleWeb(callback(), env(kv), { helpers: helpers(completed), keys, fetchImpl: refused, now: () => NOW });
+    expect(res.status).toBe(403);
+    expect(await res.text()).toMatch(/Back to Claude/);
+    expect(completed).toHaveLength(0);
+  });
+
   it("compares scopes exactly, apart from sign-in ones", () => {
     expect(exactScopes(new Set(DIARY_SCOPES), DIARY_SCOPES)).toBe(true);
     expect(exactScopes(new Set([...DIARY_SCOPES, "https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly"]), DIARY_SCOPES)).toBe(false);
