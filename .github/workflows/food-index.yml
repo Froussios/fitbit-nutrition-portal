@@ -21,9 +21,21 @@ name: Food index
 # this workflow only ever touches PAGES_PROJECT, and refuses to deploy to an
 # existing project unless its live site serves food-index-owner.json naming this
 # repository (or it has never been deployed).
+#
+# Reusing the index: a Pages deploy replaces the whole site, so even an API change must
+# upload an index with it. Every build is kept in the Actions cache. A run from the Actions
+# tab reuses the newest one unless asked to rebuild, so that shipping the API takes minutes,
+# not the 40 of a rebuild. The weekly run always rebuilds. If no build is cached (a cache
+# unused for 7 days is evicted), the run rebuilds anyway.
 
 on:
   workflow_dispatch:
+    inputs:
+      index:
+        description: "Food index: reuse the last build (to ship the API), or rebuild it from the Open Food Facts export"
+        type: choice
+        options: [reuse, rebuild]
+        default: reuse
   schedule:
     # Weekly, Sunday 16:17 UTC (early Monday morning in Sydney).
     - cron: "17 16 * * 0"
@@ -37,6 +49,8 @@ concurrency:
 
 env:
   PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT || 'food-diary-index' }}
+  # Only a run from the Actions tab may skip the rebuild; the weekly one always rebuilds.
+  REUSE_INDEX: ${{ github.event_name == 'workflow_dispatch' && inputs.index != 'rebuild' }}
 
 jobs:
   build-and-deploy:
@@ -105,7 +119,26 @@ jobs:
       - run: npm ci
       - run: npm test
 
+      # The key never matches, so the newest build whose key starts with food-index- is restored.
+      - name: Restore the last index build
+        id: reuse
+        if: env.REUSE_INDEX == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: food-index-dist
+          key: food-index-reuse
+          restore-keys: food-index-
+
+      - name: Say which index this deploy carries
+        run: |
+          if [ -n "${{ steps.reuse.outputs.cache-matched-key }}" ]; then
+            echo "Reused the index built by \`${{ steps.reuse.outputs.cache-matched-key }}\` (version $(jq -r .version food-index-dist/current.json)); the Open Food Facts export was not read." | tee -a "$GITHUB_STEP_SUMMARY"
+          elif [ "$REUSE_INDEX" = true ]; then
+            echo "::warning::No index build is cached (the cache drops builds unused for 7 days), so this run rebuilds it."
+          fi
+
       - name: Build the index from the Open Food Facts export
+        if: steps.reuse.outputs.cache-matched-key == ''
         env:
           EXPORT_URL: https://static.openfoodfacts.org/data/openfoodfacts-products.jsonl.gz
           USER_AGENT: FoodDiaryIndexBuilder/1.0 (+https://github.com/Froussios/fitbit-nutrition-portal)
@@ -120,6 +153,14 @@ jobs:
                 --version "$(date -u +%Y%m%dT%H%M%SZ)-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
                 --source-url "$EXPORT_URL" --last-modified "$LAST_MODIFIED" \
             | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # Kept for runs that ship the API without rebuilding. Saved before the API step, which may take _routes.json out.
+      - name: Keep this index build
+        if: steps.reuse.outputs.cache-matched-key == ''
+        uses: actions/cache/save@v4
+        with:
+          path: food-index-dist
+          key: food-index-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Prepare the meal prep API
         env:

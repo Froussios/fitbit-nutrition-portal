@@ -260,7 +260,8 @@ portions(user_id, id, prep_id, fraction, entry_id, state, eaten_at, created_at) 
   echo request data. `src/core/prep.ts` holds the shapes and checks that the browser and API share.
 * **Deployment.** The Functions live at `/api/*` in the `food-diary-index` Pages project, and `_routes.json` (written by the
   index build) keeps every other request static, so food search does not use the Functions allowance. A Pages deploy replaces
-  the whole site, so API changes ship only through the Food index workflow. It creates the database if needed, applies
+  the whole site, so API changes ship only through the Food index workflow. Run by hand, it redeploys the last index build
+  (kept in the Actions cache) by default, rather than rebuilding it, so shipping the API takes minutes. It creates the database if needed, applies
   `migrations/` first with `CLOUDFLARE_D1_TOKEN`, then deploys with the Pages token, since attaching a database needs no
   D1 permission. Without that secret it warns and leaves the API out, still publishing the index. With it, a token that
   can't reach D1, or a failure to prepare or deploy the API, fails the run before anything is deployed, so the live site
