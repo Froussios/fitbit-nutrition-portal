@@ -92,7 +92,7 @@ export const TOOLS: readonly ToolDef[] = [
   {
     name: "log_custom_food",
     title: "Log a food from its label",
-    description: "Logs a food that isn't in the databases, from figures per 100 g or ml that the person gave, such as a nutrition label. Not for guesses.",
+    description: "Logs a food that isn't in the databases, from figures per 100 g or ml that the person gave, such as a nutrition label. Not for guesses. Per 100 g, protein, carbs and fat together can't be over 105 g.",
     inputSchema: {
       type: "object",
       properties: {
@@ -275,7 +275,7 @@ export async function callTool(host: ToolHost, name: string, rawArgs: unknown): 
           if (v !== undefined) nutrients[key] = v;
         }
         // 100 g of food can't hold more than 100 g of these together (a little over is allowed for label rounding).
-        const macros = Object.values(nutrients).reduce((a, b) => a + b, 0);
+        const macros = Math.round(Object.values(nutrients).reduce((a, b) => a + b, 0) * 10) / 10;
         if (per === "100 g" && macros > 105) throw new DiaryRefusal(`Protein, carbs and fat add up to ${macros} g in 100 g. Check the label's figures.`);
         const food: FoodItem = { ref: { source: "manual", id: "custom" }, name: foodName, basis: per === "100 g" ? "g" : "ml", per100: { energyKcal: number(args, "kcal", true, 2000)!, nutrients }, portions: [] };
         const day = diary.day(text(args, "day"));

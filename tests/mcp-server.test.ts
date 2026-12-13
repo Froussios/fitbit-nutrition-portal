@@ -210,6 +210,8 @@ describe("diary tools", () => {
     const tooMuch = await call("log_custom_food", { ...base, kcal: 400, fat_g: 60, carbs_g: 60, protein_g: 10 });
     expect(tooMuch.isError).toBe(true);
     expect(tooMuch.text).toMatch(/add up to 130 g/);
+    const decimals = await call("log_custom_food", { ...base, kcal: 400, fat_g: 60.1, carbs_g: 40.1, protein_g: 10.1 });
+    expect(decimals.text).toMatch(/add up to 110.3 g in 100 g/);
     expect(google.points.size).toBe(0);
   });
 
