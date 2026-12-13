@@ -123,12 +123,17 @@ jobs:
       # The files the builder imports, as esbuild resolves them: a build from other code is never reused.
       - name: Hash the index builder's code
         id: builder
+        # If the hash can't be worked out, this run's build is kept under a key no later run looks for: it rebuilds, never fails.
         run: |
           set -euo pipefail
-          npx esbuild pipeline/build-index.ts --bundle --platform=node --format=esm --packages=external \
-            --metafile="$RUNNER_TEMP/builder-meta.json" --outfile="$RUNNER_TEMP/builder.js" --log-level=warning
-          jq -r '.inputs | keys[]' "$RUNNER_TEMP/builder-meta.json" | sort > "$RUNNER_TEMP/builder-files.txt"
-          echo "hash=$(xargs sha256sum < "$RUNNER_TEMP/builder-files.txt" | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+          if npx --no-install esbuild pipeline/build-index.ts --bundle --platform=node --format=esm --packages=external \
+               --metafile="$RUNNER_TEMP/builder-meta.json" --outfile="$RUNNER_TEMP/builder.js" --log-level=warning; then
+            jq -r '.inputs | keys[]' "$RUNNER_TEMP/builder-meta.json" | sort > "$RUNNER_TEMP/builder-files.txt"
+            echo "hash=$(xargs sha256sum < "$RUNNER_TEMP/builder-files.txt" | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Could not list the index builder's files, so this run neither reuses an index build nor keeps one for reuse."
+            echo "hash=unhashed-$GITHUB_RUN_ID" >> "$GITHUB_OUTPUT"
+          fi
 
       # The key never matches, so the newest build from this builder code is restored.
       - name: Restore the last index build
