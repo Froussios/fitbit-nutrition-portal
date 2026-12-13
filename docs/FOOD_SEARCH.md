@@ -593,6 +593,11 @@ serves it at `https://food-index.froussios.com/`. Nothing is committed. To build
 7. **Deploy** the folder to Cloudflare Pages (workflow). A deploy replaces the previous one; a session that
    still holds the old version gets a 404, rereads `current.json` and carries on.
 
+Each build is also kept in the GitHub Actions cache. A run from the Actions tab skips steps 1–6 and redeploys the newest
+cached build, unless it is run with **index: rebuild**, so that an API change (DR-24) ships in minutes. A build is reused
+only if every file the builder imports (as esbuild resolves them) is unchanged, so a change to the builder rebuilds. The
+weekly run always rebuilds; so does a run that finds no matching build, since the cache drops entries unused for 7 days.
+
 Not built yet: the relevance suite against the real index (section 10) and the per-query byte budget check.
 The unit tests run the builder and engine on a small fixture.
 
