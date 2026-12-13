@@ -315,7 +315,7 @@ export function renderDiaryTable({ entries, pendingIds, deleted, busy, offline, 
                   : undefined,
               },
               // While editing, the meal and the day sit under the food's name, since the meal heads the rows rather than having a column.
-              el("td", { class: "food" }, e.displayName, rowTag(e.id, deletedIds, busy, pendingIds), editor && el("div", { class: "when-edit" }, editor.meal, editor.day)),
+              el("td", { class: "food" }, e.displayName, e.byAssistant ? el("span", { class: "by-assistant", title: "Logged by Claude" }, "Claude") : undefined, rowTag(e.id, deletedIds, busy, pendingIds), editor && el("div", { class: "when-edit" }, editor.meal, editor.day)),
               el("td", { class: "num" }, editor ? editor.amount : amountCell(e)),
               el("td", { class: "num" }, editor ? editor.energy : fmtEnergy(e.profile.energyKcal)),
               el("td", { class: "num" }, editor ? editor.protein : fmtGrams(e.profile.nutrients.protein)),

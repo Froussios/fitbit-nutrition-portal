@@ -8,12 +8,13 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.pipeline.json",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.pipeline.json && tsc --noEmit -p mcp",
     "test": "vitest run",
     "test:screenshots": "playwright test",
     "build:index": "node --max-old-space-size=6144 --import tsx pipeline/build-index.ts",
     "build:generics": "node --import tsx pipeline/build-generics.ts",
-    "build:time-zones": "node --import tsx pipeline/build-time-zones.ts"
+    "build:time-zones": "node --import tsx pipeline/build-time-zones.ts",
+    "mcp:dev": "npx --yes wrangler@4 dev -c mcp/wrangler.jsonc"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",
@@ -26,6 +27,7 @@
     "vitest": "^5.0.5"
   },
   "dependencies": {
+    "@cloudflare/workers-oauth-provider": "1.4.2",
     "@fontsource-variable/instrument-sans": "^5.3.0"
   }
 }

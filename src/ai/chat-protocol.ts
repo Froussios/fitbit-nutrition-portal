@@ -306,7 +306,7 @@ export function dayWords(day: string, today: string): string {
 function ownerText(e: DiaryEntry): string {
   if (!e.own) return `logged by ${e.sourceLabel ?? "another app"}, cannot be changed here`;
   if (e.ref?.source === "prep") return "a meal prep share, can be deleted but not changed";
-  return "logged by this app";
+  return e.byAssistant ? "logged by Claude for this app" : "logged by this app";
 }
 
 /** One line about an entry for the model. Its handle stands in for the ID, which the model never sees. */
@@ -346,9 +346,14 @@ function totalOf(entries: readonly DiaryEntry[]): NutrientProfile {
 
 /** A day's diary for the model: every entry with its handle, then the total, so the model never adds anything up. */
 export function describeDay(day: string, today: string, entries: readonly DiaryEntry[], handles: ChatHandles, unit: EnergyUnitName): string {
+  return describeDayWith(day, today, entries, (e) => handles.entryHandle(e), unit);
+}
+
+/** `describeDay` with each entry named by `nameOf`: the diary's MCP server names them by their IDs, which last. */
+export function describeDayWith(day: string, today: string, entries: readonly DiaryEntry[], nameOf: (e: DiaryEntry) => string, unit: EnergyUnitName): string {
   const head = `${formatCivilDate(day)}${day === today ? " (today)" : day === addCivilDays(today, -1) ? " (yesterday)" : ""}`;
   if (entries.length === 0) return `${head}: nothing logged.`;
-  const lines = entries.map((e) => describeEntry(handles.entryHandle(e), e, unit));
+  const lines = entries.map((e) => describeEntry(nameOf(e), e, unit));
   return [`${head}: ${entries.length} ${entries.length === 1 ? "entry" : "entries"}`, ...lines, `Total: ${profileText(totalOf(entries), unit)}${totalGaps(entries)}`].join("\n");
 }
 

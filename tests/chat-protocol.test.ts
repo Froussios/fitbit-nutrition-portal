@@ -145,6 +145,13 @@ describe("describing the diary", () => {
     expect(line).not.toContain(breakfast.id);
   });
 
+  it("says when Claude logged an entry for this app, and that the app's other entries are its own", () => {
+    const byClaude = entryOf(oats, 40, "g", `${TODAY}T08:05:00`, { mealType: "BREAKFAST", id: "a-abc-ab12-off-1" });
+    expect(byClaude.byAssistant).toBe(true);
+    expect(describeEntry("E1", byClaude, "kcal")).toMatch(/, logged by Claude for this app$/);
+    expect(breakfast.byAssistant).toBeFalsy();
+  });
+
   it("says energy is not recorded rather than 0, and that the entry is incomplete", () => {
     const line = describeEntry("E1", withoutEnergy(breakfast), "kcal");
     expect(line).toBe("E1: Oats, 40 g, breakfast, energy not recorded (protein 4 g, carbs 24 g, fat 2 g), incomplete, not recorded: energy, at 8:05 am, logged by this app");

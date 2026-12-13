@@ -10,7 +10,7 @@ describe("entry ids", () => {
     const copy = copiedEntryId(original, now + 60_000, "cd34");
     expect(copy).toMatch(ID_PATTERN);
     expect(copy).not.toBe(original);
-    expect(parseEntryId(copy)).toEqual({ kind: "entry", loggedAt: new Date(now + 60_000), ref: { source: "off", id: "9300633000001" } });
+    expect(parseEntryId(copy)).toEqual({ kind: "entry", writer: "app", loggedAt: new Date(now + 60_000), ref: { source: "off", id: "9300633000001" } });
   });
 
   it("keeps the source of an ID with no food, and a food ID with hyphens", () => {
@@ -27,7 +27,7 @@ describe("entry ids", () => {
   it("round-trips the food reference", () => {
     const id = newEntryId({ source: "off", id: "9300633000001" }, now, "ab12");
     expect(id).toMatch(ID_PATTERN);
-    expect(parseEntryId(id)).toEqual({ kind: "entry", loggedAt: new Date(now), ref: { source: "off", id: "9300633000001" } });
+    expect(parseEntryId(id)).toEqual({ kind: "entry", writer: "app", loggedAt: new Date(now), ref: { source: "off", id: "9300633000001" } });
   });
 
   it("keeps generic sources apart, so usage can be counted per database", () => {
@@ -49,6 +49,22 @@ describe("entry ids", () => {
       expect(id).toMatch(ID_PATTERN);
       expect(parseEntryId(id)?.ref).toBeUndefined();
     }
+  });
+
+  it("marks an assistant's entries with a- and keeps everything else as the app's format (DR-60)", () => {
+    const id = newEntryId({ source: "afcd", id: "F005634" }, now, "ab12", 35, "assistant");
+    expect(id).toBe(`a-${now.toString(36)}-ab12${(3500).toString(36)}-afcd-f005634`);
+    expect(id).toMatch(ID_PATTERN);
+    expect(parseEntryId(id)).toEqual({ kind: "entry", writer: "assistant", loggedAt: new Date(now), ref: { source: "afcd", id: "f005634" } });
+    expect(entryStep(id)).toBe(35);
+  });
+
+  it("gives a copy the prefix of whoever makes it", () => {
+    const byClaude = newEntryId({ source: "off", id: "123" }, now, "ab12", undefined, "assistant");
+    const corrected = copiedEntryId(byClaude, now + 1000, "cd34");
+    expect(corrected.startsWith("e-")).toBe(true);
+    expect(parseEntryId(corrected)?.ref).toEqual({ source: "off", id: "123" });
+    expect(copiedEntryId("e-abc-ab12-man", now, "cd34", null, "assistant")).toBe(`a-${now.toString(36)}-cd34-man`);
   });
 
   it("ignores ids from other clients", () => {

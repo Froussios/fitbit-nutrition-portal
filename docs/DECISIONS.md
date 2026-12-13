@@ -14,6 +14,7 @@ labelled `decision`; when one closes, its outcome is added here. Supporting fact
 
 ### DR-01 No custom backend
 Revised by DR-24: meal prep may keep user data in a database, so its API is not stateless. Everything else stays as below.
+Revised by DR-60: the Claude connector (`mcp/`) keeps users' Google refresh tokens at rest, encrypted in its grants.
 **Decision.** The app is a static site. Everything runs in the browser. A server-side component is allowed
 only as a recorded exception here, and must be stateless (no user data at rest).
 **Why.** Owner requirement: keep all data in existing services, with no database of our own.
@@ -916,3 +917,26 @@ is not kept anywhere once it is logged. A note never expires on its own. Logging
 with no transaction: a failure part way leaves the earlier entries logged, and the form takes them off its list.
 **Reopen if.** Users keep notes long enough to reach the cap, or want a note's photo kept with its entries.
 
+
+### DR-60 Claude reaches the diary through its own Worker, which keeps a Google sign-in per connected user
+**Decision.** A separate Cloudflare Worker (`mcp/`, at diary-mcp.froussios.com) is an MCP server that lets Claude read
+the diary, look foods up and log, change or delete entries, as the user. It is an OAuth server for Claude and a Google
+client with the app's own client ID, so entries it writes are the app's own and can be edited later by either. Each
+user makes a client ID and secret for Claude on the Worker's setup page and pastes them into Claude; connecting shows
+the Worker's own consent page before Google, and the Google account must be the one that made the client. The Google
+refresh token is kept in Workers KV inside the encrypted grant, for 30 days of no use and 180 days at most. Entries
+Claude writes have ids starting `a-` instead of `e-` and are badged in the diary. Every write is logged per user for 180
+days and listed on the setup page. Disconnecting only deletes the grant: it never revokes at Google, because that would
+sign the app out too.
+**Why.** Owner request (#165, 13 December 2026): Claude should manage the log on his say-so, report every write, never
+revise past entries unasked, and justify estimates from real foods; a prototype for one account that could be opened to
+the public later. Google lets a client change only its own entries, so the app's client ID is the only way to edit
+what the app logged. Claude has no browser to hold a short sign-in, so the Worker must keep a refresh token, which D1's
+stateless broker avoids for the app. Per-user pre-registered clients and our own consent page stop someone else's
+Claude from being handed a user's diary (the confused-deputy finding of the design's security review).
+**Consequence.** An exception to DR-01: this Worker holds user credentials at rest. The OAuth app must be in Production
+or every refresh token dies after 7 days. Until the OAuth app is verified, the allowlist `ALLOWED_SUBS` keeps it to known
+accounts. Saved meals and preps are not searchable from Claude, and Claude can't change a prep share or another app's
+entry. #24 is still to build; the Worker's Google code is separate from the app's so #24's routes can join it later.
+**Reopen if.** The app opens to the public (then the allowlist goes and verification is due), or Google lets a client
+edit other clients' entries.
