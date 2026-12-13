@@ -879,3 +879,18 @@ own, were judged too restrictive.
 **Consequence.** An answer that drops a word and fixes a typo elsewhere ("banana bread" for "bannana bread loaf")
 is still offered.
 **Reopen if.** The model often drops or swaps words alongside a real fix.
+
+### DR-58 The page is for returning users; teaching is there when asked for
+**Decision.** Screen space goes to what a returning user acts on. Explaining how something works is for the first few
+uses only, so it never takes room on the page, in a row or in a dropdown: it sits behind an (i) (DR-51) or in the docs,
+and an option or a button is named in a few words with nothing under it. A state that comes back often, such as work
+waiting to be done, is shown where it applies, as a count beside a tab, a mark beside a figure or a row in a list, never
+as a banner across the page.
+**Why.** Owner request (13 December 2026), on the quick notes design (#164): the explanation under "Save as a quick
+note" took too much of the search dropdown, which is valuable space; user education should be available, but is only
+needed at the start, so optimise for returning users. Banner warnings take too much space at the top, and pending
+notes will often be there.
+**Consequence.** A first-time user finds less guidance on the page, as with DR-51. Confirmations are short ("Quick
+note saved", with Undo) and do not repeat what the user just did.
+**Reopen if.** New users regularly miss something they must know before acting: then that one line comes back on the
+page, beside the thing it explains.
