@@ -148,6 +148,12 @@ function callbackUrl(request: Request): string {
   return new URL("/callback", request.url).href;
 }
 
+/** Why a Google sign-in failed, for the Worker's logs. Error messages here carry no codes or tokens (google.ts, server/auth.ts). */
+function logSignInFailure(where: "connect" | "setup", e: unknown): void {
+  const message = e instanceof Error ? `${e.name}: ${e.message}` : "unknown error";
+  console.error(`Google sign-in failed (${where}): ${message.slice(0, 300)}`);
+}
+
 async function connectCallback(request: Request, env: Env, deps: WebDeps): Promise<Response> {
   const { helpers } = deps;
   const url = new URL(request.url);
@@ -164,8 +170,9 @@ async function connectCallback(request: Request, env: Env, deps: WebDeps): Promi
   let signedIn: Awaited<ReturnType<typeof exchangeCode>>;
   try {
     signedIn = await exchangeCode(google(env, deps), { code, verifier: resumed.data.verifier, redirectUri: callbackUrl(request), keys: deps.keys, ...(deps.now ? { now: deps.now() } : {}) });
-  } catch {
+  } catch (e) {
     // Google refused the code (used twice, expired) or its ID token didn't check out.
+    logSignInFailure("connect", e);
     return refuse("Google sign-in didn't finish", "Google didn't complete the sign-in. Connect again from Claude.", "Google sign-in could not be completed.");
   }
   const { sub, tokens, scopes } = signedIn;
@@ -215,7 +222,8 @@ async function setupCallback(request: Request, env: Env, deps: WebDeps): Promise
   let sub: string;
   try {
     ({ sub } = await exchangeCode(google(env, deps), { code, verifier: login.verifier, redirectUri: callbackUrl(request), keys: deps.keys, ...(deps.now ? { now: deps.now() } : {}) }));
-  } catch {
+  } catch (e) {
+    logSignInFailure("setup", e);
     const res = messagePage("Google sign-in didn't finish", "Google didn't complete the sign-in.", 400, html`<p><a href="/setup">Try again</a></p>`);
     res.headers.append("Set-Cookie", clearCookie(SETUP_LOGIN));
     return res;
