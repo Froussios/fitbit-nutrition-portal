@@ -1718,7 +1718,7 @@ class App {
 
   /**
    * Logs a note's entries, each its own diary entry, in turn, then deletes the note. Stops at the first that fails,
-   * saying how many went in first, so that the form takes those off its list and trying again logs none twice.
+   * saying how many went in first, so that the form takes those off its list and trying again does not log them twice.
    */
   private async logNote(note: QuickNote, entries: readonly PrepIngredient[], mealType: MealType | undefined, time: Date) {
     appLog.info("Logging a quick note", { id: note.id, entries: entries.length, mealType });
