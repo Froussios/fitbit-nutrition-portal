@@ -365,8 +365,8 @@ notes(user_id, id, text, photo, time, meal_type, created_at)   -- PRIMARY KEY (u
   under it, for context such as a note filed twice. The note's time and meal are the form's until changed. Its entries
   are made like a saved meal's ingredients (section 4.6), for familiarity: a list of rows with an amount each, and a
   search to add another. Each row becomes its own diary entry: a catalogue food as if logged on its own (its amount, its
-  ID's food reference), a saved meal as one entry under its name, as in section 4.6. Once all are written the note is
-  deleted. If one fails, those before it stay logged and leave the list, so that trying again does not log them twice.
+  ID's food reference), a saved meal as one entry under its name, as in section 4.6. The button says **Log and remove
+  note**, so the form needs no further explanation. Once all are written the note is deleted. If one fails, those before it stay logged and leave the list, so that trying again does not log them twice.
   An entry whose write went unanswered (offline, DR-18) stays on the list, and may be in the diary already, as for any
   entry logged on its own.
 * **Limits.** A note's text is at most 500 characters. One user's notes may take up to 2 MB (`MAX_NOTE_BYTES` in

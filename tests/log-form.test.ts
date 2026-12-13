@@ -648,7 +648,7 @@ describe("log form, quick notes", () => {
     expect($<HTMLInputElement>("#time").value).toBe("2026-11-10T12:40");
     expect($<HTMLInputElement>("#meal-lunch").checked).toBe(true);
     // The note's day is not today, so the button says which day.
-    expect($("[type=submit]").textContent).toBe("Log entries for yesterday");
+    expect($("[type=submit]").textContent).toBe("Log and remove note for yesterday");
   });
 
   it("logs each entry, a saved meal as one, then starts again from the search", async () => {
@@ -657,7 +657,7 @@ describe("log form, quick notes", () => {
     await addEntry($, "Chickpeas", "80 g");
     await addEntry($, "Chicken burrito bowl", "1");
     expect([...$(".note-fields").querySelectorAll(".ingredient-name")].map((n) => n.textContent)).toEqual(["Chickpeas", "Chicken burrito bowl"]);
-    expect($("[type=submit]").textContent).toContain("Log 2 entries");
+    expect($("[type=submit]").textContent).toContain("Log and remove note");
     await submit(form.element as HTMLFormElement);
     expect(noteActions.log).toHaveBeenCalledWith(
       NOTE,
