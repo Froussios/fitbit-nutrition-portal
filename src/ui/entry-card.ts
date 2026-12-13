@@ -74,10 +74,10 @@ export function createEntryCard(logPanel: HTMLElement, prepPanel: HTMLElement, m
     sync();
   }
 
-  /** Whether the site has saved meals, and how many there are. */
-  function setMeals(isAvailable: boolean, count: number) {
+  /** Whether the site has saved meals. The tab shows no count: how many are saved is neither news nor changing. */
+  function setMeals(isAvailable: boolean) {
     mealsAvailable = isAvailable;
-    tabs.meals.replaceChildren(glyph("bookmark"), el("span", { class: "tab-label" }, "Saved meals"), count > 0 ? el("span", { class: "count" }, String(count)) : "");
+    tabs.meals.replaceChildren(glyph("bookmark"), el("span", { class: "tab-label" }, "Saved meals"));
     sync();
   }
 
@@ -93,7 +93,7 @@ export function createEntryCard(logPanel: HTMLElement, prepPanel: HTMLElement, m
   }
 
   setPrep(false, 0);
-  setMeals(false, 0);
+  setMeals(false);
   setNotes(false, 0);
   return {
     element,

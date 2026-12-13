@@ -1037,7 +1037,7 @@ dialog.note-sheet::backdrop { background: rgb(10 14 28 / 0.45); }
   .quick-note-label { display: none; }
   .note-photo { width: 112px; height: 84px; }
 }
-/* On the narrowest phones the tabs fit, whatever the font, only without their counts of meal preps and saved meals. */
+/* On the narrowest phones the tabs fit, whatever the font, only without the count of meal preps. */
 @media (max-width: 400px) {
   .tabs .count { display: none; }
   /* Except the notes waiting: that count is work still to do (DR-58). */

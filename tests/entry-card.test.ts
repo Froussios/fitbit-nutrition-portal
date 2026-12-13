@@ -7,7 +7,7 @@ describe("createEntryCard", () => {
     const card = createEntryCard(document.createElement("div"), document.createElement("div"), document.createElement("div"), document.createElement("div"));
     expect(card.element.dataset.tab).toBe("log");
     card.setPrep(true, 0);
-    card.setMeals(true, 0);
+    card.setMeals(true);
     card.show("prep");
     expect(card.element.dataset.tab).toBe("prep");
     card.show("meals");
@@ -25,6 +25,15 @@ describe("createEntryCard", () => {
     card.setNotes(true, 0);
     expect(tab.querySelector(".count")).toBeNull();
     expect(tab.getAttribute("aria-label")).toBe("Notes");
+  });
+
+  it("shows no count on the Saved meals tab", () => {
+    const card = createEntryCard(document.createElement("div"), document.createElement("div"), document.createElement("div"), document.createElement("div"));
+    card.setPrep(true, 0);
+    card.setMeals(true);
+    const tab = card.element.querySelector<HTMLElement>("#tab-meals")!;
+    expect(tab.textContent).toContain("Saved meals");
+    expect(tab.querySelector(".count")).toBeNull();
   });
 
   it("falls back to the log form's colour when the tab shown is not available", () => {
