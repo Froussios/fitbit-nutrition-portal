@@ -14,6 +14,7 @@ labelled `decision`; when one closes, its outcome is added here. Supporting fact
 
 ### DR-01 No custom backend
 Revised by DR-24: meal prep may keep user data in a database, so its API is not stateless. Everything else stays as below.
+Revised by DR-60: the Claude connector (`mcp/`) keeps users' Google refresh tokens at rest, encrypted in its grants.
 **Decision.** The app is a static site. Everything runs in the browser. A server-side component is allowed
 only as a recorded exception here, and must be stateless (no user data at rest).
 **Why.** Owner requirement: keep all data in existing services, with no database of our own.

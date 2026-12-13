@@ -157,7 +157,7 @@ export interface ToolHost {
 /** Control characters and direction overrides out, and a length cap, for text that came from other people. */
 export function cleanText(text: string, max = MAX_TEXT): string {
   // eslint-disable-next-line no-control-regex
-  const clean = text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f​-‏‪-‮⁦-⁩]/g, "").trim();
+  const clean = text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, "").trim();
   return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean;
 }
 
@@ -191,13 +191,13 @@ function text(args: Args, key: string, required = false): string | undefined {
   return v;
 }
 
-function number(args: Args, key: string, required = false): number | undefined {
+function number(args: Args, key: string, required = false, max = Number.MAX_VALUE): number | undefined {
   const v = args[key];
   if (v === undefined || v === null) {
     if (required) throw new DiaryRefusal(`${key} is required.`);
     return undefined;
   }
-  if (typeof v !== "number" || !Number.isFinite(v) || v < 0) throw new DiaryRefusal(`${key} must be a number, 0 or more.`);
+  if (typeof v !== "number" || !Number.isFinite(v) || v < 0 || v > max) throw new DiaryRefusal(`${key} must be a number from 0 to ${max}.`);
   return v;
 }
 
@@ -271,10 +271,13 @@ export async function callTool(host: ToolHost, name: string, rawArgs: unknown): 
         if (!foodName) throw new DiaryRefusal("name is required.");
         const nutrients: Record<string, number> = {};
         for (const [key, field] of [["protein", "protein_g"], ["carbohydrates", "carbs_g"], ["fat", "fat_g"]] as const) {
-          const v = number(args, field);
+          const v = number(args, field, false, 100);
           if (v !== undefined) nutrients[key] = v;
         }
-        const food: FoodItem = { ref: { source: "manual", id: "custom" }, name: foodName, basis: per === "100 g" ? "g" : "ml", per100: { energyKcal: number(args, "kcal", true)!, nutrients }, portions: [] };
+        // 100 g of food can't hold more than 100 g of these together (a little over is allowed for label rounding).
+        const macros = Object.values(nutrients).reduce((a, b) => a + b, 0);
+        if (per === "100 g" && macros > 105) throw new DiaryRefusal(`Protein, carbs and fat add up to ${macros} g in 100 g. Check the label's figures.`);
+        const food: FoodItem = { ref: { source: "manual", id: "custom" }, name: foodName, basis: per === "100 g" ? "g" : "ml", per100: { energyKcal: number(args, "kcal", true, 2000)!, nutrients }, portions: [] };
         const day = diary.day(text(args, "day"));
         const entry = await diary.logFood(food, text(args, "amount", true)!, { day, time: text(args, "time"), meal: text(args, "meal") });
         await host.record({ tool: name, entryId: entry.id, food: entry.displayName, day: entry.day, note: reason });
@@ -286,8 +289,13 @@ export async function callTool(host: ToolHost, name: string, rawArgs: unknown): 
         const before = await diary.entry(day, text(args, "entry_id", true)!);
         const { entry, originalLeft } = await diary.change(before, { amount: text(args, "amount"), meal: text(args, "meal"), day: text(args, "new_day"), time: text(args, "time") });
         await host.record({ tool: name, entryId: entry.id, replaced: before.id, food: entry.displayName, day: entry.day, note: reason });
-        const left = originalLeft ? `\nThe original could not be deleted, so the diary has both for now. Delete ${before.id} on ${before.day} to finish.` : "";
-        return ok(`Changed. Before (${before.day}):\n${entryLine(before)}\nNow (${entry.day}), with a new ID:\n${entryLine(entry)}${left}`);
+        if (originalLeft) {
+          return ok(
+            `Only half done: the changed copy is logged, but the original could not be deleted, so the diary counts this food twice. Tell the person, and delete ${before.id} on ${before.day} to finish.\n` +
+              `Original (${before.day}):\n${entryLine(before)}\nChanged copy (${entry.day}), with a new ID:\n${entryLine(entry)}`,
+          );
+        }
+        return ok(`Changed. Before (${before.day}):\n${entryLine(before)}\nNow (${entry.day}), with a new ID:\n${entryLine(entry)}`);
       }
       case "delete_entry": {
         const reason = reasonOf(args);

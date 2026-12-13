@@ -10,7 +10,8 @@ import { GoogleKeys } from "../../server/auth";
 import { cacheServingUnits, cachedServingUnits, recordWrite, type ServingUnitIds } from "./store";
 import { Diary } from "./diary";
 import type { Env } from "./env";
-import { makeCatalog } from "./catalog";
+import { genericIndex, makeCatalog } from "./catalog";
+import type { GenericIndex } from "../../src/food/generic-search";
 import { onTokenExchange, RefreshRefused, REFRESH_TOKEN_IDLE_TTL_S, REFRESH_TOKEN_TTL_S, ACCESS_TOKEN_TTL_S, type AccessProps, type GrantProps } from "./grant";
 import { handleMcp } from "./mcp";
 import { DIARY_SCOPE, handleWeb } from "./web";
@@ -19,11 +20,14 @@ import { HealthClient } from "../../src/health/client";
 import { findServingUnits } from "../../src/health/mapping";
 
 const keys = new GoogleKeys();
-let catalog: FoodCatalog | undefined;
+/** Built once per isolate and shared: it holds settled data only (catalog.ts). */
+let genericFoods: { home: string | undefined; index: GenericIndex } | undefined;
 
+/** A fresh catalogue for each request, over the shared generic index. */
 function catalogFor(env: Env): FoodCatalog {
-  catalog ??= makeCatalog({ indexUrl: env.FOOD_INDEX_URL, generics, ...(env.HOME_COUNTRY ? { home: env.HOME_COUNTRY } : {}) });
-  return catalog;
+  const home = env.HOME_COUNTRY || undefined;
+  if (!genericFoods || genericFoods.home !== home) genericFoods = { home, index: genericIndex(generics, home) };
+  return makeCatalog({ indexUrl: env.FOOD_INDEX_URL, generics: genericFoods.index, ...(home ? { home } : {}) });
 }
 
 async function servingUnits(env: Env, health: HealthClient, sub: string): Promise<ServingUnitIds> {

@@ -64,6 +64,7 @@ flowchart LR
 | Auth | `src/auth/`, `public/auth-callback.*` | Popup sign-in returning an access token and an ID token (section 5). |
 | On-device AI | `src/ai/` | Chrome's built-in model, used only if the user ticks the setting. Its answers about amounts are checked by rules in `src/core/amount-answer.ts` (DR-26), and its spelling suggestions for the food search by `src/core/spelling-answer.ts` (DR-52). It also runs the chat (section 4.7, DR-41). |
 | UI | `src/ui/`, `src/main.ts` | Plain TypeScript and DOM. Three screens; no framework yet. |
+| Claude connector | `mcp/` | A separate Cloudflare Worker: an MCP server and OAuth server for Claude, reusing the health client and food catalogues (section 4.9, DR-60). |
 
 Hosting is the static build (`vite build`), deployed to GitHub Pages by `.github/workflows/ci.yml`.
 
@@ -118,7 +119,13 @@ Google `food` resources. Anonymous logs cannot be updated, so an edit writes a c
 
 ```
 e-<logged-at base36>-<random4>[<step base36>]-<source>[-<food id>]     e.g. e-mvxb00vd-9gcl-smp-oats, e-mvxb00vd-9gcl2p8-man
+a-<logged-at base36>-<random4>[<step base36>]-<source>[-<food id>]     the same, logged by Claude through mcp/ (section 4.9)
 ```
+
+The first letter says who wrote the entry: `e` the app, `a` Claude (DR-60). Both are the app's own entries, written
+with its client ID, so either can change the other's. A copy that replaces an entry (an edit, DR-22) takes the prefix of
+whoever makes it, so an `a-` entry the user edits in the app comes back as `e-`. The diary shows a "Claude" badge on
+`a-` entries, and the chat describes them as logged by Claude for this app.
 
 `source` is `off`, `afcd`, `aus` (AUSNUT), `fnds` (USDA FNDDS), `usda`, `smp` (sample), `man` (manual), `prep` (a meal prep
 portion, section 4.5) or `meal` (a saved meal, section 4.6), so usage per database can be counted from the diary. The food ID is dropped when it does not
@@ -382,6 +389,26 @@ notes(user_id, id, text, photo, time, meal_type, created_at)   -- PRIMARY KEY (u
   | `GET /api/notes/:id/photo` | `{ photo }`: the note's photo as a data URL, or null |
   | `PUT /api/notes/:id` | `{ text, photo, time, mealType }`: creates a note, or replaces it; 409 with `limit` if out of room |
   | `DELETE /api/notes/:id` | Deletes a note, when it is logged or dismissed; deleting one that is gone succeeds |
+
+### 4.9 Claude connector (MCP server)
+
+A separate Cloudflare Worker in `mcp/`, at `diary-mcp.froussios.com`, lets Claude read and write the diary as the user
+(DR-60). Setup is in [`mcp/README.md`](../mcp/README.md).
+
+* **For Claude** it is an OAuth server (`@cloudflare/workers-oauth-provider`) and an MCP server at `/mcp` (Streamable
+  HTTP, stateless). Each user makes a client ID and secret for Claude on `/setup`: there is no dynamic registration.
+  Connecting shows the Worker's own consent page, which records the browser's time zone, then sends the user to Google.
+* **For Google** it is a client with the app's own Web client ID and secret: code flow with PKCE, offline access, the
+  two nutrition scopes. The callback checks the ID token, that the account is on the allowlist (`ALLOWED_SUBS`), that it
+  made the client, the exact scopes, and that a refresh token came back.
+* **Stored in Workers KV** (`OAUTH_KV`): the library's clients, grants and tokens, with the Google tokens and time zone
+  encrypted inside each grant's props (30 days idle, 180 days at most); who made each client (`owner:`, `clients:`); each
+  user's serving unit IDs (`units:`, 30 days); and a log of Claude's writes (`writes:`, 180 days), listed on `/setup`.
+* **Token flow:** Claude's access token lasts 55 minutes and carries a Google access token. When Claude refreshes, the
+  Worker refreshes Google's token if it has under an hour left; if Google refuses for good, the grant ends.
+* **Diary code** is the app's: `HealthClient`, the food catalogues (one per request over a shared generic index), and
+  the entry mapping, with offsets fixed from the stored time zone because the Worker runs in UTC.
+* Disconnecting deletes the grant only. It never revokes at Google, which would sign the app out too.
 
 ## 5. Authentication
 

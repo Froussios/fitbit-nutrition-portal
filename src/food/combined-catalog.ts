@@ -66,6 +66,16 @@ export class CombinedCatalog implements FoodCatalog {
     ];
   }
 
+  /**
+   * Starts with the generic foods already indexed, so nothing is downloaded. For a server that bundles the file and
+   * builds one catalogue per request (mcp/, DR-60).
+   */
+  useGenerics(index: GenericIndex): this {
+    this.ready = index;
+    this.index = Promise.resolve(index);
+    return this;
+  }
+
   /** Downloads the generic foods once. Safe to call early, so the first search doesn't wait for it. */
   load(): Promise<GenericIndex> {
     this.index ??= (async () => {
