@@ -169,6 +169,31 @@ test("searching for a food", async ({ page }) => {
   await expect(page).toHaveScreenshot("search-food.png");
 });
 
+test("tapping into the food search raises it under the header (DR-61)", async ({ page }) => {
+  const food = page.locator("#food");
+  const combo = page.locator(".log-area .combo").first();
+  // Focus that the app moves to the field leaves the page where it is.
+  await food.focus();
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  await food.blur();
+
+  await food.tap();
+  await expect(food).toBeFocused();
+  const header = (await page.locator(".top").boundingBox())!;
+  // The page's scroll padding leaves 8px under the header, give or take its rounding.
+  const gap = async () => (await combo.boundingBox())!.y - (header.y + header.height);
+  await expect.poll(gap).toBeGreaterThanOrEqual(7);
+  expect(await gap()).toBeLessThanOrEqual(10);
+
+  await food.fill("turkey drumstick");
+  const list = page.getByRole("listbox", { name: "Matching foods" });
+  await expect(list.locator(".opt").first()).toBeVisible();
+  expect(await layoutProblems(list)).toEqual([]);
+  // The list ends within the screen, where the keyboard would leave it.
+  const box = (await list.boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+});
+
 test("an explanation opens from its (i) button", async ({ page }) => {
   await page.getByRole("button", { name: "About the dashboard" }).click();
   const note = page.locator(".info-note:popover-open");
