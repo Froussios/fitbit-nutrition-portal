@@ -25,8 +25,9 @@ aren't searchable yet.
 
 ## One-time setup
 
-You need the Cloudflare account that holds froussios.com and the Google Cloud project of the diary app. Run commands
-from the repository root. Nothing here is a secret except the two `secret put` values, which never go in the repo.
+You need the Cloudflare account that holds froussios.com, the Google Cloud project of the diary app, and admin rights
+on this repository. The Cloudflare token and the Google client secret are the only secrets, and they live in GitHub's
+`diary-mcp` environment, never in the repo.
 
 ### 1. Google Cloud
 
@@ -35,34 +36,54 @@ from the repository root. Nothing here is a secret except the two `secret put` v
 2. In the OAuth consent screen, move the app to **In production** (unverified is fine for known accounts). In
    Testing, Google expires refresh tokens after 7 days and Claude would be disconnected weekly.
 
-### 2. Cloudflare
+### 2. GitHub deploy
+
+The `Claude connector` workflow (`.github/workflows/diary-mcp.yml`) deploys the Worker whenever code it uses lands on
+main, and from the Actions tab. On its first run it makes the KV namespace and a random `COOKIE_KEY`, and later runs
+reuse both.
+
+1. In Cloudflare, My Profile, API Tokens, create a token from the **Edit Cloudflare Workers** template, limited to your
+   account and the `froussios.com` zone.
+2. In GitHub, Settings, Environments, make an environment named `diary-mcp`, limited to the `main` branch. Add these
+   secrets to it:
+   - `CLOUDFLARE_API_TOKEN`: the token from step 1.
+   - `CLOUDFLARE_ACCOUNT_ID`: the account that holds froussios.com.
+   - `GOOGLE_CLIENT_SECRET`: the Web client's secret from step 1 of Google Cloud. If the console no longer shows it,
+     add a new secret on the client. The old one keeps working.
+3. In the Actions tab, run **Claude connector**. The route in `wrangler.jsonc` makes the `diary-mcp.froussios.com`
+   custom domain.
+
+### 3. Allow your account
+
+1. Open https://diary-mcp.froussios.com/setup and sign in with Google. It shows your Google account ID and says it
+   isn't allowed yet.
+2. Add a variable `ALLOWED_SUBS` to the `diary-mcp` environment with that ID (comma-separated for more than one), and
+   run **Claude connector** again. The ID stays out of the repo, which is public.
+
+<details><summary>Deploying by hand instead</summary>
 
 ```sh
 npx wrangler@4 login
 npx wrangler@4 kv namespace create OAUTH_KV
 ```
 
-Put the printed `id` in `mcp/wrangler.jsonc` in place of `00000000000000000000000000000000`. Then set the two secrets:
+Put the printed `id` in `mcp/wrangler.jsonc` in place of `00000000000000000000000000000000`, and your account ID in
+`ALLOWED_SUBS` (don't commit either). Then:
 
 ```sh
 npx wrangler@4 secret put GOOGLE_CLIENT_SECRET -c mcp/wrangler.jsonc
 openssl rand -base64 48 | npx wrangler@4 secret put COOKIE_KEY -c mcp/wrangler.jsonc
-```
-
-`GOOGLE_CLIENT_SECRET` is the Web client's secret from step 1. `COOKIE_KEY` signs the setup page's cookies (at least 32
-characters).
-
-### 3. Deploy and allow your account
-
-```sh
 npx wrangler@4 deploy -c mcp/wrangler.jsonc
 ```
 
-The route in `wrangler.jsonc` makes the `diary-mcp.froussios.com` custom domain on deploy.
+`COOKIE_KEY` signs the setup page's cookies (at least 32 characters). Every deploy replaces the Worker's variables, so a
+by-hand deploy without your ID in `ALLOWED_SUBS` locks everyone out until the next one.
 
-1. Open https://diary-mcp.froussios.com/setup and sign in with Google. It shows your Google account ID and says it
-   isn't allowed yet.
-2. Put that ID in `ALLOWED_SUBS` in `mcp/wrangler.jsonc` (comma-separated for more than one) and deploy again.
+To move a by-hand deploy to the workflow, set the environment's `KV_TITLE` variable to your namespace's title (shown in
+the Cloudflare dashboard under Workers KV). Otherwise the workflow makes a new, empty namespace: Claude has to connect
+again and the setup page's write log starts over.
+
+</details>
 
 ### 4. Connect Claude
 

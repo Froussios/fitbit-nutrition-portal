@@ -114,6 +114,9 @@ client ID instead.
 
 Any static host works. The build uses relative paths, so it can live under a sub-path.
 
+`.github/workflows/diary-mcp.yml` deploys the Claude connector (`mcp/`, a Cloudflare Worker) when code it uses lands
+on `main`. Its setup is in [mcp/README.md](mcp/README.md).
+
 ### Food index
 
 Food search reads a static index of the Open Food Facts database hosted on **Cloudflare Pages** (design:
