@@ -59,6 +59,9 @@ The **Food** field in the log form becomes a text input with a dropdown under it
    buttons, then up to 8 saved meals by name. The log form's other fields stay hidden until something is chosen; a
    meal prep then asks for a share of the batch instead of an amount and unit, and a saved meal shows its ingredients,
    whose amounts can be changed for that one entry.
+6. On a phone (DR-61), the tap that puts the cursor in the field scrolls the page so that the field sits just under
+   the header, and the dropdown ends above the on-screen keyboard, so that more rows are in sight. A field that the app
+   focuses, and the field on a desktop browser, leave the page where it is.
 
 | State | Shown |
 |---|---|

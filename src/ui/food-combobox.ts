@@ -9,6 +9,7 @@ import { describeError, logger } from "../debug/log";
 import { INITIAL, MIN_QUERY, fieldText, reduce, type ComboEvent, type ComboState } from "./combobox-state";
 import { el, replaceChildren } from "./dom";
 import { energyLabel, fmtEnergy } from "./format";
+import { phoneSearch } from "./phone-search";
 import { SearchController, type SearchUpdate } from "./search-controller";
 
 const log = logger("search");
@@ -134,6 +135,8 @@ export function createFoodCombobox(catalog: FoodCatalog, opts: FoodComboboxOptio
   const suggestion = el("p", { class: "combo-suggestion", role: "status", hidden: true });
   // Under the field, so the list opens below it.
   const element = el("div", { class: "combo" }, input, suggestion, list, live);
+  // Before the field's own focus handler, so that a tap raises the field before its dropdown opens and is fitted.
+  const phone = phoneSearch(element, input, list);
 
   let state: ComboState = INITIAL;
   let hits: readonly FoodSearchHit[] = [];
@@ -193,6 +196,7 @@ export function createFoodCombobox(catalog: FoodCatalog, opts: FoodComboboxOptio
     const searchingFoods = foods();
     const show = state.open && (searchingFoods ? status !== "idle" : searchable(state.query));
     list.hidden = !show;
+    phone.fit();
     input.setAttribute("aria-expanded", String(show));
     if (show && state.active >= 0) input.setAttribute("aria-activedescendant", optionId(state.active));
     else input.removeAttribute("aria-activedescendant");
@@ -422,6 +426,7 @@ export function createFoodCombobox(catalog: FoodCatalog, opts: FoodComboboxOptio
     },
     dispose() {
       hideSuggestion();
+      phone.dispose();
       unfollow?.();
     },
   };

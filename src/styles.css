@@ -463,7 +463,8 @@ summary { cursor: pointer; color: var(--muted); margin-bottom: 8px; }
   left: 0;
   right: 0;
   top: calc(100% + 4px);
-  max-height: min(60vh, 520px);
+  /* On a phone, --combo-room keeps the list above the on-screen keyboard (DR-61). */
+  max-height: min(60vh, 520px, var(--combo-room, 100vh));
   overflow-y: auto;
   margin: 0;
   padding: 4px 0;
