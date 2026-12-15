@@ -107,9 +107,15 @@ jobs:
       - name: Find the workers.dev address
         run: |
           set -euo pipefail
-          curl -sS --fail-with-body -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" > subdomain.json || true
-          sub=$(jq -r '.result.subdomain // empty' subdomain.json 2>/dev/null || true)
+          code=$(curl -sS -o subdomain.json -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain")
+          sub=""
+          case "$code" in
+            200) sub=$(jq -r '.result.subdomain // empty' subdomain.json) ;;
+            404) ;; # No subdomain chosen yet.
+            *) echo "::error::Couldn't read the account's workers.dev subdomain (HTTP $code). Check CLOUDFLARE_ACCOUNT_ID, and that the token has Workers Scripts: Edit on it."
+               cat subdomain.json; exit 1 ;;
+          esac
           if [ -z "$sub" ]; then
             echo "::error::The account has no workers.dev subdomain yet. In Cloudflare, open Workers & Pages once to choose one, then run this again."
             cat subdomain.json; exit 1

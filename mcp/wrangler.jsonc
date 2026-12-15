@@ -12,6 +12,8 @@
   // Served at the account's workers.dev address, https://food-diary-mcp.<subdomain>.workers.dev. froussios.com's DNS
   // is at GoDaddy, not Cloudflare, so a custom domain there would mean moving the domain (DR-60).
   "workers_dev": true,
+  // No per-version preview addresses: OAuth only works at PUBLIC_URL.
+  "preview_urls": false,
   "vars": {
     // Public values. PUBLIC_URL is the Worker's own address, exactly. The workflow sets it to the workers.dev address;
     // for a local run, put it in mcp/.dev.vars.

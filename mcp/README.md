@@ -26,8 +26,8 @@ aren't searchable yet.
 ## One-time setup
 
 You need a Cloudflare account with a workers.dev subdomain (open Workers & Pages once to choose one), the Google Cloud
-project of the diary app, and admin rights on this repository. The Cloudflare token and the Google client secret are the only secrets, and they live in GitHub's
-`diary-mcp` environment, never in the repo.
+project of the diary app, and admin rights on this repository. The Cloudflare token and the Google client secret are
+the only secrets, and they live in GitHub's `diary-mcp` environment, never in the repo.
 
 ### 1. Google Cloud
 
@@ -105,7 +105,8 @@ press **Disconnect** or **Remove** on the setup page. That leaves the diary app 
 npm run mcp:dev
 ```
 
-For local runs, put `PUBLIC_URL=http://localhost:8787` and the secrets in `mcp/.dev.vars` (ignored by git). Google sign-in needs `http://localhost:8787/callback` as a redirect URI on the client.
+For local runs, put `PUBLIC_URL=http://localhost:8787` and the secrets in `mcp/.dev.vars` (ignored by git). Google
+sign-in needs `http://localhost:8787/callback` as a redirect URI on the client.
 
 Tests run with the rest of the repo (`npm test`): `tests/mcp-server.test.ts` and `tests/mcp-auth.test.ts`.
 
