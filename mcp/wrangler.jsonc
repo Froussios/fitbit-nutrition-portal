@@ -1,6 +1,6 @@
 // Cloudflare Worker config for the food diary's MCP server (mcp/README.md). The Claude connector workflow
-// (.github/workflows/diary-mcp.yml) deploys it: it fills in the KV namespace ID and ALLOWED_SUBS, and sets the secrets
-// GOOGLE_CLIENT_SECRET and COOKIE_KEY, so none of those are committed here.
+// (.github/workflows/diary-mcp.yml) deploys it: it fills in the KV namespace ID, PUBLIC_URL and ALLOWED_SUBS, and sets
+// the secrets GOOGLE_CLIENT_SECRET and COOKIE_KEY, so none of those are committed here.
 {
   "name": "food-diary-mcp",
   "main": "src/index.ts",
@@ -9,11 +9,15 @@
     // The deploy workflow finds or makes the namespace and puts its ID here. Leave the zeros in the repo.
     { "binding": "OAUTH_KV", "id": "00000000000000000000000000000000" }
   ],
-  // The address Claude connects to. Change it to your own domain, or remove `routes` to use the workers.dev address.
-  "routes": [{ "pattern": "diary-mcp.froussios.com", "custom_domain": true }],
+  // Served at the account's workers.dev address, https://food-diary-mcp.<subdomain>.workers.dev. froussios.com's DNS
+  // is at GoDaddy, not Cloudflare, so a custom domain there would mean moving the domain (DR-60).
+  "workers_dev": true,
+  // No per-version preview addresses: OAuth only works at PUBLIC_URL.
+  "preview_urls": false,
   "vars": {
-    // Public values. PUBLIC_URL must match the address above exactly.
-    "PUBLIC_URL": "https://diary-mcp.froussios.com",
+    // Public values. PUBLIC_URL is the Worker's own address, exactly. The workflow sets it to the workers.dev address;
+    // for a local run, put it in mcp/.dev.vars.
+    "PUBLIC_URL": "",
     "GOOGLE_CLIENT_ID": "805673000340-lb1tc9da7kg10ia3u18pkd6fka9tv8q4.apps.googleusercontent.com",
     // Google account IDs allowed to connect, comma-separated. The setup page shows yours. Set it as the ALLOWED_SUBS
     // variable of the diary-mcp environment, not here: the repo is public.

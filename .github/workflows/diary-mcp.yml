@@ -1,14 +1,14 @@
 name: Claude connector
 
-# Deploys the food diary's Claude connector (mcp/, a Cloudflare Worker at diary-mcp.froussios.com) whenever code it
-# uses lands on main, and on demand from the Actions tab. See mcp/README.md and DR-60.
+# Deploys the food diary's Claude connector (mcp/, a Cloudflare Worker at the account's workers.dev address) whenever
+# code it uses lands on main, and on demand from the Actions tab. See mcp/README.md and DR-60.
 #
 # Everything comes from the "diary-mcp" environment. Restrict it to the main branch so only reviewed code can use
 # the token.
 #   Secrets:
-#     CLOUDFLARE_API_TOKEN   Made from the "Edit Cloudflare Workers" template (Workers Scripts, Workers KV Storage
-#                            and Workers Routes: Edit), for the account and the froussios.com zone.
-#     CLOUDFLARE_ACCOUNT_ID  The Cloudflare account that holds froussios.com.
+#     CLOUDFLARE_API_TOKEN   Made from the "Edit Cloudflare Workers" template (it needs Workers Scripts and Workers KV
+#                            Storage: Edit), for the account. No zone is needed.
+#     CLOUDFLARE_ACCOUNT_ID  The Cloudflare account to deploy to. It needs a workers.dev subdomain.
 #     GOOGLE_CLIENT_SECRET   The secret of the app's Web client in Google Cloud.
 #   Variable:
 #     ALLOWED_SUBS           Google account IDs allowed to connect, comma-separated. The setup page shows yours.
@@ -104,6 +104,25 @@ jobs:
           sed -i "s/00000000000000000000000000000000/$id/" "$CONFIG"
           grep -q "\"id\": \"$id\"" "$CONFIG"
 
+      - name: Find the workers.dev address
+        run: |
+          set -euo pipefail
+          code=$(curl -sS -o subdomain.json -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain")
+          sub=""
+          case "$code" in
+            200) sub=$(jq -r '.result.subdomain // empty' subdomain.json) ;;
+            404) ;; # No subdomain chosen yet.
+            *) echo "::error::Couldn't read the account's workers.dev subdomain (HTTP $code). Check CLOUDFLARE_ACCOUNT_ID, and that the token has Workers Scripts: Edit on it."
+               cat subdomain.json; exit 1 ;;
+          esac
+          if [ -z "$sub" ]; then
+            echo "::error::The account has no workers.dev subdomain yet. In Cloudflare, open Workers & Pages once to choose one, then run this again."
+            cat subdomain.json; exit 1
+          fi
+          [[ "$sub" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?$ ]] || { echo "::error::Unexpected workers.dev subdomain '$sub'."; exit 1; }
+          echo "PUBLIC_URL=https://$WORKER.$sub.workers.dev" >> "$GITHUB_ENV"
+
       - name: Deploy the Worker with its secrets
         run: |
           set -euo pipefail
@@ -124,7 +143,7 @@ jobs:
               '{GOOGLE_CLIENT_SECRET: $g, COOKIE_KEY: $c}' > secrets.json
             echo "Made a new COOKIE_KEY." | tee -a "$GITHUB_STEP_SUMMARY"
           fi
-          args=(--secrets-file secrets.json)
+          args=(--secrets-file secrets.json --var "PUBLIC_URL:$PUBLIC_URL")
           if [ -n "$ALLOWED_SUBS" ]; then
             args+=(--var "ALLOWED_SUBS:$ALLOWED_SUBS")
           else
@@ -134,4 +153,8 @@ jobs:
           npx --yes wrangler@4 deploy -c "$CONFIG" "${args[@]}" || status=$?
           rm -f secrets.json existing.json
           [ "$status" -eq 0 ] || exit "$status"
-          echo "Deployed the connector: https://diary-mcp.froussios.com/setup" | tee -a "$GITHUB_STEP_SUMMARY"
+          {
+            echo "Deployed the connector: $PUBLIC_URL/setup"
+            echo ""
+            echo "Google sign-in needs \`$PUBLIC_URL/callback\` as an authorised redirect URI on the app's Web client."
+          } | tee -a "$GITHUB_STEP_SUMMARY"
