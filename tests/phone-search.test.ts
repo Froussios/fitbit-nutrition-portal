@@ -80,7 +80,7 @@ describe("raising the food search on a phone", () => {
     expect(document.documentElement.classList.contains(RAISED_CLASS)).toBe(false);
   });
 
-    it("leaves the page and the header where they are when the app moves focus to the field", () => {
+  it("leaves the page and the header where they are when the app moves focus to the field", () => {
     const { input, scroll } = track(setup());
     input.focus();
     expect(scroll).not.toHaveBeenCalled();

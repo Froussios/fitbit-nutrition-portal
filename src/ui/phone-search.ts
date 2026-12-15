@@ -113,6 +113,7 @@ export function phoneSearch(box: HTMLElement, input: HTMLInputElement, list: HTM
     const wasRaised = raised;
     lower();
     // The header sticks again, over the top of the screen: the field that takes focus next, such as Amount, stays in sight.
+    // After lower(), so that the scroll padding makes room for the header again.
     if (wasRaised && ev.relatedTarget instanceof HTMLElement) ev.relatedTarget.scrollIntoView({ block: "nearest", behavior: "instant" });
   };
 
