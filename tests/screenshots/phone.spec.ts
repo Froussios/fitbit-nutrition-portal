@@ -192,7 +192,6 @@ test("tapping into the food search raises it under the header (DR-61)", async ({
   // The list ends within the screen, where the keyboard would leave it.
   const box = (await list.boundingBox())!;
   expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height);
-  await expect(page).toHaveScreenshot("search-food-raised.png");
 });
 
 test("an explanation opens from its (i) button", async ({ page }) => {

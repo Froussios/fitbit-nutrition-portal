@@ -149,7 +149,7 @@ describe("fitting the dropdown above the keyboard", () => {
 
 describe("the food search", () => {
   it("is raised on a phone when tapped", () => {
-    vi.spyOn(window, "matchMedia").mockImplementation((query: string) => ({ matches: query === "(max-width: 600px)" }) as MediaQueryList);
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(max-width: 600px)" }));
     const combobox = createFoodCombobox(new LocalFoodCatalog([]), { id: "food", onChoose() {}, onCustom() {}, onEdit() {} });
     document.body.append(combobox.element);
     const scroll = vi.spyOn(combobox.element, "scrollIntoView").mockImplementation(() => {});

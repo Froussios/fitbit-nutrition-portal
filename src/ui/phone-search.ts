@@ -58,7 +58,10 @@ export function phoneSearch(box: HTMLElement, input: HTMLInputElement, list: HTM
     list.style.setProperty("--combo-room", `${Math.max(room, MIN_ROOM)}px`);
   };
 
-  /** The keyboard has opened or closed. Just after a raise the browser may have moved the field to show it: raise again. */
+  /**
+   * The keyboard has opened or closed. Opening just after a raise, the browser may have moved the field to show it: raise
+   * again. A keyboard closing that soon finds the field already at the top, so the raise changes nothing.
+   */
   const onResize = () => {
     if (document.activeElement !== input) return;
     if (raisedAt !== undefined && Date.now() - raisedAt < KEYBOARD_MS) box.scrollIntoView({ block: "start", behavior: "instant" });
