@@ -392,7 +392,7 @@ notes(user_id, id, text, photo, time, meal_type, created_at)   -- PRIMARY KEY (u
 
 ### 4.9 Claude connector (MCP server)
 
-A separate Cloudflare Worker in `mcp/`, at `diary-mcp.froussios.com`, lets Claude read and write the diary as the user
+A separate Cloudflare Worker in `mcp/`, at its workers.dev address, lets Claude read and write the diary as the user
 (DR-60). Setup is in [`mcp/README.md`](../mcp/README.md).
 
 * **For Claude** it is an OAuth server (`@cloudflare/workers-oauth-provider`) and an MCP server at `/mcp` (Streamable

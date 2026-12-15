@@ -25,14 +25,15 @@ aren't searchable yet.
 
 ## One-time setup
 
-You need the Cloudflare account that holds froussios.com, the Google Cloud project of the diary app, and admin rights
-on this repository. The Cloudflare token and the Google client secret are the only secrets, and they live in GitHub's
+You need a Cloudflare account with a workers.dev subdomain (open Workers & Pages once to choose one), the Google Cloud
+project of the diary app, and admin rights on this repository. The Cloudflare token and the Google client secret are the only secrets, and they live in GitHub's
 `diary-mcp` environment, never in the repo.
 
 ### 1. Google Cloud
 
 1. In APIs & Services, Credentials, open the app's **Web client** (`805673000340-lb1t…`) and add this authorised
-   redirect URI: `https://diary-mcp.froussios.com/callback`.
+   redirect URI: `https://food-diary-mcp.<subdomain>.workers.dev/callback`, with your workers.dev subdomain. Each
+   deploy's summary shows the exact address.
 2. In the OAuth consent screen, move the app to **In production** (unverified is fine for known accounts). In
    Testing, Google expires refresh tokens after 7 days and Claude would be disconnected weekly.
 
@@ -42,20 +43,21 @@ The `Claude connector` workflow (`.github/workflows/diary-mcp.yml`) deploys the 
 main, and from the Actions tab. On its first run it makes the KV namespace and a random `COOKIE_KEY`, and later runs
 reuse both.
 
-1. In Cloudflare, My Profile, API Tokens, create a token from the **Edit Cloudflare Workers** template, limited to your
-   account and the `froussios.com` zone.
+1. In Cloudflare, profile icon, Settings, User settings, API credentials, API tokens, create a token from the **Edit
+   Cloudflare Workers** template, limited to your account. It needs no zone.
 2. In GitHub, Settings, Environments, make an environment named `diary-mcp`, limited to the `main` branch. Add these
    secrets to it:
    - `CLOUDFLARE_API_TOKEN`: the token from step 1.
-   - `CLOUDFLARE_ACCOUNT_ID`: the account that holds froussios.com.
+   - `CLOUDFLARE_ACCOUNT_ID`: the account to deploy to (Ctrl+K, "Copy account ID").
    - `GOOGLE_CLIENT_SECRET`: the Web client's secret from step 1 of Google Cloud. If the console no longer shows it,
      add a new secret on the client. The old one keeps working.
-3. In the Actions tab, run **Claude connector**. The route in `wrangler.jsonc` makes the `diary-mcp.froussios.com`
-   custom domain.
+3. In the Actions tab, run **Claude connector**. It serves the Worker at the account's workers.dev address and shows it
+   in the run's summary. froussios.com's DNS is at GoDaddy, not Cloudflare, so it can't host a custom domain there
+   (DR-60).
 
 ### 3. Allow your account
 
-1. Open https://diary-mcp.froussios.com/setup and sign in with Google. It shows your Google account ID and says it
+1. Open `/setup` at the Worker's address and sign in with Google. It shows your Google account ID and says it
    isn't allowed yet.
 2. Add a variable `ALLOWED_SUBS` to the `diary-mcp` environment with that ID (comma-separated for more than one), and
    run **Claude connector** again. The ID stays out of the repo, which is public.
@@ -67,8 +69,8 @@ npx wrangler@4 login
 npx wrangler@4 kv namespace create OAUTH_KV
 ```
 
-Put the printed `id` in `mcp/wrangler.jsonc` in place of `00000000000000000000000000000000`, and your account ID in
-`ALLOWED_SUBS` (don't commit either). Then:
+Put the printed `id` in `mcp/wrangler.jsonc` in place of `00000000000000000000000000000000`, your account ID in
+`ALLOWED_SUBS` and the Worker's workers.dev address in `PUBLIC_URL` (don't commit any of them). Then:
 
 ```sh
 npx wrangler@4 secret put GOOGLE_CLIENT_SECRET -c mcp/wrangler.jsonc
@@ -89,7 +91,7 @@ again and the setup page's write log starts over.
 
 1. On the setup page, press **Make a connection for Claude**. It shows a server URL, a client ID and a client secret.
    The secret is shown once.
-2. In Claude, open Settings, Connectors, **Add custom connector**. Server URL `https://diary-mcp.froussios.com/mcp`;
+2. In Claude, open Settings, Connectors, **Add custom connector**. Server URL is the Worker's address plus `/mcp`;
    under Advanced settings, paste the client ID and secret.
 3. Press Connect. The connector's own page asks whether to let Claude in, then Google asks you to sign in. Use the
    same Google account.
@@ -103,9 +105,7 @@ press **Disconnect** or **Remove** on the setup page. That leaves the diary app 
 npm run mcp:dev
 ```
 
-For local runs, drop the `routes` block from a copy of `wrangler.jsonc` (with routes, Wrangler rewrites the host and
-the OAuth metadata won't match) and set `PUBLIC_URL` to `http://localhost:8787`. Put the secrets in `mcp/.dev.vars`
-(ignored by git). Google sign-in needs `http://localhost:8787/callback` as a redirect URI on the client.
+For local runs, put `PUBLIC_URL=http://localhost:8787` and the secrets in `mcp/.dev.vars` (ignored by git). Google sign-in needs `http://localhost:8787/callback` as a redirect URI on the client.
 
 Tests run with the rest of the repo (`npm test`): `tests/mcp-server.test.ts` and `tests/mcp-auth.test.ts`.
 

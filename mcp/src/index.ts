@@ -100,6 +100,7 @@ let provider: { url: string; instance: OAuthProvider<Env> } | undefined;
 export default {
   fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     // The resource is the Worker's public address, which only the settings know, so the provider is made on first use.
+    if (!env.PUBLIC_URL) return Promise.resolve(new Response("PUBLIC_URL isn't set (mcp/README.md).", { status: 500 }));
     if (provider?.url !== env.PUBLIC_URL) provider = { url: env.PUBLIC_URL, instance: makeProvider(env.PUBLIC_URL) };
     return provider.instance.fetch(request, env, ctx);
   },
