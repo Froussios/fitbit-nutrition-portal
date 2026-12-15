@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LocalFoodCatalog } from "../src/food/catalog";
 import { createFoodCombobox } from "../src/ui/food-combobox";
-import { phoneSearch, RAISED_CLASS, type PhoneSearch } from "../src/ui/phone-search";
+import { phoneSearch, RAISED_CLASS, SLIDE_MS, type PhoneSearch } from "../src/ui/phone-search";
 
 /** A field with its dropdown, as the food search lays them out, and whether it is on a phone. */
 function setup(onPhone = true) {
@@ -40,6 +40,24 @@ describe("raising the food search on a phone", () => {
     tap(input);
     input.focus();
     expect(scroll).toHaveBeenCalledWith({ block: "start", behavior: "instant" });
+  });
+
+  it("slides the page up to its raised place, unless the user asks for less motion", () => {
+    const { input, box } = track(setup());
+    const top = vi.spyOn(box, "getBoundingClientRect").mockReturnValueOnce({ top: 200 } as DOMRect).mockReturnValue({ top: 8 } as DOMRect);
+    const animate = vi.spyOn(document.body, "animate").mockImplementation(() => ({}) as Animation);
+    tap(input);
+    input.focus();
+    expect(top).toHaveBeenCalledTimes(2);
+    expect(animate).toHaveBeenCalledWith([{ transform: "translateY(192px)" }, { transform: "none" }], { duration: SLIDE_MS, easing: "ease-out" });
+
+    input.blur();
+    animate.mockClear();
+    top.mockReturnValueOnce({ top: 200 } as DOMRect);
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(prefers-reduced-motion: reduce)" }));
+    tap(input);
+    input.focus();
+    expect(animate).not.toHaveBeenCalled();
   });
 
   it("lets the header scroll away until the field loses focus, keeping the next field in sight", () => {

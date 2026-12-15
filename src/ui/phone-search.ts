@@ -17,6 +17,8 @@ const TAP_MS = 2000;
 const KEYBOARD_MS = 1500;
 /** The dropdown keeps at least this much height, about three rows, even when the keyboard leaves less. */
 const MIN_ROOM = 140;
+/** How long the page takes to slide up to its raised place: quick, so that it reads as a move, not a wait. */
+export const SLIDE_MS = 180;
 /** Space left between the dropdown and the keyboard. */
 const GAP = 8;
 
@@ -51,7 +53,20 @@ export function phoneSearch(box: HTMLElement, input: HTMLInputElement, list: HTM
     raised = true;
     // The header stops sticking (DR-53), and the page's scroll padding shrinks to match, so the field goes to the top.
     document.documentElement.classList.add(RAISED_CLASS);
+    const before = box.getBoundingClientRect().top;
     box.scrollIntoView({ block: "start", behavior: "instant" });
+    slide(before - box.getBoundingClientRect().top);
+  };
+
+  /**
+   * The page jumps to its raised place at once, so that the browser's own handling of the keyboard sees it there, and
+   * is then drawn sliding up the `distance` it moved: the header slides out of sight instead of vanishing.
+   */
+  const slide = (distance: number) => {
+    const page = box.closest("main") ?? document.body;
+    if (Math.abs(distance) < 1 || typeof page.animate !== "function") return;
+    if (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    page.animate([{ transform: `translateY(${distance}px)` }, { transform: "none" }], { duration: SLIDE_MS, easing: "ease-out" });
   };
 
   const fit = () => {
