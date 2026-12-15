@@ -5,6 +5,8 @@
  * be scrolled into sight. A desktop browser is left as it was.
  */
 
+/** The page's header (DR-53), which scrolls away while a raised search has focus. */
+const HEADER = "header.top";
 /** On the page's root while a raised search has focus: the stylesheet then lets the header scroll away. */
 export const RAISED_CLASS = "search-raised";
 
@@ -17,6 +19,8 @@ const TAP_MS = 2000;
 const KEYBOARD_MS = 1500;
 /** The dropdown keeps at least this much height, about three rows, even when the keyboard leaves less. */
 const MIN_ROOM = 140;
+/** How long the page takes to slide up to its raised place: quick, so that it reads as a move, not a wait. */
+export const SLIDE_MS = 180;
 /** Space left between the dropdown and the keyboard. */
 const GAP = 8;
 
@@ -46,12 +50,35 @@ export function phoneSearch(box: HTMLElement, input: HTMLInputElement, list: HTM
   const visual = () => window.visualViewport ?? undefined;
   let watched: VisualViewport | undefined;
 
+  /** The slide under way, stopped if the field loses focus before it ends. */
+  let slides: Animation[] = [];
+
   const raise = () => {
     raisedAt = Date.now();
     raised = true;
+    const header = document.querySelector<HTMLElement>(HEADER);
+    const headerBefore = header?.getBoundingClientRect().top ?? 0;
+    const before = box.getBoundingClientRect().top;
     // The header stops sticking (DR-53), and the page's scroll padding shrinks to match, so the field goes to the top.
     document.documentElement.classList.add(RAISED_CLASS);
     box.scrollIntoView({ block: "start", behavior: "instant" });
+    const distance = before - box.getBoundingClientRect().top;
+    slide(distance, header, header ? headerBefore - header.getBoundingClientRect().top - distance : 0);
+  };
+
+  /**
+   * The page jumps to its raised place at once, so that the browser's own handling of the keyboard sees it there, and
+   * is then drawn sliding up the `distance` it moved: the header slides out of sight instead of vanishing. On a page
+   * already scrolled, the header, which stuck at the top, has further to go than the rest: `headerExtra` more.
+   */
+  const slide = (distance: number, header: HTMLElement | null, headerExtra: number) => {
+    const page = box.closest("main") ?? document.body;
+    if (Math.abs(distance) < 1 || typeof page.animate !== "function") return;
+    if (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const timing = { duration: SLIDE_MS, easing: "ease-out" };
+    const from = (dy: number) => [{ transform: `translateY(${dy}px)` }, { transform: "none" }];
+    slides = [page.animate(from(distance), timing)];
+    if (header && Math.abs(headerExtra) >= 1 && page.contains(header)) slides.push(header.animate(from(headerExtra), timing));
   };
 
   const fit = () => {
@@ -95,6 +122,8 @@ export function phoneSearch(box: HTMLElement, input: HTMLInputElement, list: HTM
   };
   /** Puts the header back, and stops following the keyboard and the page. */
   const lower = () => {
+    for (const a of slides) a.cancel();
+    slides = [];
     if (raised) document.documentElement.classList.remove(RAISED_CLASS);
     raised = false;
     raisedAt = undefined;

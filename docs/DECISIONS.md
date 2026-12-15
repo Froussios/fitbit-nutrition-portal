@@ -948,14 +948,18 @@ edit other clients' entries.
 **Decision.** Below 600px (DR-23), the tap that focuses a food search field scrolls the page so that the field sits at
 the top of the screen. While it has focus, the header stops sticking (an exception to DR-53) and scrolls away with the
 page; when the field loses focus the header sticks again, and the field that takes focus next, such as Amount, is kept
-in sight under it. The dropdown's height is capped at what the on-screen keyboard leaves in sight, at least about three
-rows. If the keyboard opens within 1.5 s of the tap, the field is raised again, in case the browser moved it. Only a
-touch raises the field: focus that the app moves to a field, a tap on a field that already has focus, a mouse, and a
-screen wider than a phone leave the page and the header where they are. This holds for every food search: the log
-form's, an added ingredient's and a saved meal's ingredient rows.
+in sight under it. The page jumps to its place at once and is drawn sliding up to it over 180 ms, so the header slides
+out of sight rather than vanishing, from where it stuck if the page was already scrolled; with reduced motion asked
+for, it just jumps. The dropdown's height is capped at
+what the on-screen keyboard leaves in sight, at least about three rows. If the keyboard opens within 1.5 s of the tap,
+the field is raised again, in case the browser moved it. Only a touch raises the field: focus that the app moves to a
+field, a tap on a field that already has focus, a mouse, and a screen wider than a phone leave the page and the header
+where they are. This holds for every food search: the log form's, an added ingredient's and a saved meal's ingredient
+rows.
 **Why.** Owner request (15 December 2026): on a phone, the first focus should bring the box to the top, so that the
 dropdown gets more space. With the keyboard open, the field halfway down the screen left room for one or two rows. The
-same day, after the first version kept the header in sight: the title and day still took space while searching.
+same day, after the first version kept the header in sight: the title and day still took space while searching. Later
+that day: the header should slide away with a quick animation as it goes out of view.
 **Consequence.** Tapping into the search on a phone moves the page and hides the header, so the day isn't in sight
 while searching; it is back as soon as the search loses focus. A short page can't scroll the field all the way up; then
 it goes as far as the page allows.
