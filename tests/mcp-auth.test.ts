@@ -6,7 +6,7 @@ import { exactScopes, DIARY_SCOPES } from "../mcp/src/google";
 import { onTokenExchange, RefreshRefused, ACCESS_TOKEN_TTL_S, type GrantProps } from "../mcp/src/grant";
 import { seal, unseal } from "../mcp/src/session";
 import { clientOwner, setClientOwner } from "../mcp/src/store";
-import { handleWeb } from "../mcp/src/web";
+import { handleWeb, sameOrigin } from "../mcp/src/web";
 
 const CLIENT = "client.apps.googleusercontent.com";
 const NOW = 1_800_000_000_000;
@@ -130,6 +130,23 @@ describe("connecting Claude", () => {
     const res = await handleWeb(req, env(kv), { helpers: helpers([]), keys });
     expect(res.status).toBe(403);
     expect(await clientOwner(kv, "anything")).toBeUndefined();
+  });
+
+  it("tells this site's form posts from other sites' ones", () => {
+    const post = (headers: Record<string, string>) => new Request("https://mcp.test/setup/new-client", { method: "POST", headers });
+    expect(sameOrigin(post({ Origin: "https://mcp.test" }))).toBe(true);
+    expect(sameOrigin(post({ Origin: "https://evil.example", "Sec-Fetch-Site": "same-origin" }))).toBe(false);
+    // A strict referrer policy makes browsers send Origin: null; Sec-Fetch-Site then decides.
+    expect(sameOrigin(post({ Origin: "null", "Sec-Fetch-Site": "same-origin" }))).toBe(true);
+    expect(sameOrigin(post({ Origin: "null", "Sec-Fetch-Site": "cross-site" }))).toBe(false);
+    expect(sameOrigin(post({ Origin: "null" }))).toBe(false);
+    expect(sameOrigin(post({}))).toBe(false);
+  });
+
+  it("keeps the referrer policy that lets the setup forms through", async () => {
+    const res = await handleWeb(new Request("https://mcp.test/setup"), env(new MemoryKv()), { helpers: helpers([]), keys });
+    expect(res.headers.get("Referrer-Policy")).toBe("same-origin");
+    expect(await res.text()).toContain('<meta name="referrer" content="same-origin">');
   });
 });
 

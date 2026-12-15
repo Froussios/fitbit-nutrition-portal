@@ -55,9 +55,14 @@ export function deniedRedirect(request: Pick<AuthRequest, "redirectUri" | "state
   return url.href;
 }
 
-/** A form POST from this site: browsers send Origin on every POST, and another site's is refused. */
-function sameOrigin(request: Request): boolean {
-  return request.headers.get("Origin") === new URL(request.url).origin;
+/**
+ * A form POST from this site. Browsers send Origin on every POST, and another site's is refused. Where a browser sends
+ * `Origin: null` or none (a strict referrer policy can cause it), Sec-Fetch-Site, which pages can't set, decides.
+ */
+export function sameOrigin(request: Request): boolean {
+  const origin = request.headers.get("Origin");
+  if (origin && origin !== "null") return origin === new URL(request.url).origin;
+  return request.headers.get("Sec-Fetch-Site") === "same-origin";
 }
 
 /** The form fields of a POST, or undefined when the body isn't a form (never throws). */
