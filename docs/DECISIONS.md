@@ -783,6 +783,7 @@ debug log records each question and answer. Not yet tried against the real model
 
 ### DR-53 The day shown is chosen in the page header, which stays in sight
 Amended by DR-55: the week sits between the arrows as a way to pick a day; another day is lilac, and Refresh is its icon alone.
+Amended by DR-61: on a phone, the header scrolls away while a food search that was tapped into has focus.
 **Decision.** The day's controls (previous and next day, the calendar, Today) and Refresh are in the page header,
 between the app's name and the account's buttons, instead of the diary card's header. The header sticks to the top of
 the screen, with a shadow once the page has scrolled. Another day than today shows as an amber pill, the colour of the
@@ -942,15 +943,19 @@ entry. #24 is still to build; the Worker's Google code is separate from the app'
 **Reopen if.** The app opens to the public (then the allowlist goes and verification is due), or Google lets a client
 edit other clients' entries.
 
-### DR-61 On a phone, tapping into a food search raises it to the top of the screen
-**Decision.** Below 600px (DR-23), the tap that focuses a food search field scrolls the page so that the field sits just
-under the header (DR-53), and the dropdown's height is capped at what the on-screen keyboard leaves in sight, at least
-about three rows. If the keyboard opens within 1.5 s of the tap, the field is raised again, in case the browser moved
-it. Only a touch raises the field: focus that the app moves to a field, a tap on a field that already has focus, a
-mouse, and a screen wider than a phone leave the page where it is. This holds for every food search: the log form's,
-an added ingredient's and a saved meal's ingredient rows.
+### DR-61 On a phone, tapping into a food search raises it to the top of the screen, past the header
+**Decision.** Below 600px (DR-23), the tap that focuses a food search field scrolls the page so that the field sits at
+the top of the screen. While it has focus, the header stops sticking (an exception to DR-53) and scrolls away with the
+page; when the field loses focus the header sticks again, and the field that takes focus next, such as Amount, is kept
+in sight under it. The dropdown's height is capped at what the on-screen keyboard leaves in sight, at least about three
+rows. If the keyboard opens within 1.5 s of the tap, the field is raised again, in case the browser moved it. Only a
+touch raises the field: focus that the app moves to a field, a tap on a field that already has focus, a mouse, and a
+screen wider than a phone leave the page and the header where they are. This holds for every food search: the log
+form's, an added ingredient's and a saved meal's ingredient rows.
 **Why.** Owner request (15 December 2026): on a phone, the first focus should bring the box to the top, so that the
-dropdown gets more space. With the keyboard open, the field halfway down the screen left room for one or two rows.
-**Consequence.** Tapping into the search on a phone moves the page, which may hide what was above the log form until
-the user scrolls back. A short page can't scroll the field all the way up; then it goes as far as the page allows.
-**Reopen if.** The jump is more trouble than the room it gives, or the header is no longer sticky.
+dropdown gets more space. With the keyboard open, the field halfway down the screen left room for one or two rows. The
+same day, after the first version kept the header in sight: the title and day still took space while searching.
+**Consequence.** Tapping into the search on a phone moves the page and hides the header, so the day isn't in sight
+while searching; it is back as soon as the search loses focus. A short page can't scroll the field all the way up; then
+it goes as far as the page allows.
+**Reopen if.** The jump is more trouble than the room it gives, or the day needs to stay in sight while searching.

@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LocalFoodCatalog } from "../src/food/catalog";
 import { createFoodCombobox } from "../src/ui/food-combobox";
-import { phoneSearch, type PhoneSearch } from "../src/ui/phone-search";
+import { phoneSearch, RAISED_CLASS, type PhoneSearch } from "../src/ui/phone-search";
 
 /** A field with its dropdown, as the food search lays them out, and whether it is on a phone. */
 function setup(onPhone = true) {
@@ -29,6 +29,7 @@ beforeEach(() => {
 afterEach(() => {
   for (const s of searches) s.dispose();
   document.body.replaceChildren();
+  document.documentElement.classList.remove(RAISED_CLASS);
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -41,10 +42,25 @@ describe("raising the food search on a phone", () => {
     expect(scroll).toHaveBeenCalledWith({ block: "start", behavior: "instant" });
   });
 
-  it("leaves the page where it is when the app moves focus to the field", () => {
+  it("lets the header scroll away until the field loses focus, keeping the next field in sight", () => {
+    const { input, box } = track(setup());
+    const amount = document.createElement("input");
+    box.after(amount);
+    const amountScroll = vi.spyOn(amount, "scrollIntoView").mockImplementation(() => {});
+    const root = document.documentElement.classList;
+    tap(input);
+    input.focus();
+    expect(root.contains(RAISED_CLASS)).toBe(true);
+    amount.focus();
+    expect(root.contains(RAISED_CLASS)).toBe(false);
+    expect(amountScroll).toHaveBeenCalledWith({ block: "nearest", behavior: "instant" });
+  });
+
+  it("leaves the page and the header where they are when the app moves focus to the field", () => {
     const { input, scroll } = track(setup());
     input.focus();
     expect(scroll).not.toHaveBeenCalled();
+    expect(document.documentElement.classList.contains(RAISED_CLASS)).toBe(false);
   });
 
   it("leaves the page where it is for a tap on a field that already has focus, and for focus after it", () => {
