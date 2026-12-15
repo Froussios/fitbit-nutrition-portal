@@ -13,6 +13,7 @@ name: Claude connector
 #   Variable:
 #     ALLOWED_SUBS           Google account IDs allowed to connect, comma-separated. The setup page shows yours.
 #                            Kept out of the repo, which is public. Empty means nobody can connect yet.
+#     KV_TITLE (optional)    The KV namespace's title, to keep one made by hand. Default food-diary-mcp-OAUTH_KV.
 #
 # On the first run it makes the KV namespace and a random COOKIE_KEY. Later runs reuse both, so a deploy never
 # signs anyone out. GOOGLE_CLIENT_SECRET is written on every run, so changing the secret here and re-running is
@@ -23,7 +24,7 @@ on:
     branches: [main]
     paths:
       - "mcp/**"
-      - "src/food/**"
+      - "src/**"
       - "server/**"
       - "package.json"
       - "package-lock.json"
@@ -47,7 +48,8 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
       ALLOWED_SUBS: ${{ vars.ALLOWED_SUBS }}
-      KV_TITLE: food-diary-mcp-OAUTH_KV
+      # A KV namespace made by hand earlier can be reused by naming it in the KV_TITLE variable.
+      KV_TITLE: ${{ vars.KV_TITLE || 'food-diary-mcp-OAUTH_KV' }}
       WORKER: food-diary-mcp # The name in mcp/wrangler.jsonc.
       CONFIG: mcp/wrangler.jsonc
     steps:
@@ -91,8 +93,11 @@ jobs:
             page=$((page + 1))
           done
           if [ -z "$id" ]; then
-            id=$(curl -sS --fail-with-body -H "$auth" -H "Content-Type: application/json" \
-              --data "$(jq -n --arg t "$KV_TITLE" '{title: $t}')" "$api" | jq -r '.result.id')
+            curl -sS --fail-with-body -H "$auth" -H "Content-Type: application/json" \
+              --data "$(jq -n --arg t "$KV_TITLE" '{title: $t}')" "$api" > created.json || {
+              echo "::error::Couldn't make the KV namespace $KV_TITLE. The token needs Workers KV Storage: Edit."
+              cat created.json; exit 1; }
+            id=$(jq -r '.result.id' created.json)
             echo "Made the KV namespace **$KV_TITLE**." | tee -a "$GITHUB_STEP_SUMMARY"
           fi
           [[ "$id" =~ ^[0-9a-f]{32}$ ]] || { echo "::error::Unexpected KV namespace id '$id'."; exit 1; }

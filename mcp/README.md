@@ -76,8 +76,12 @@ openssl rand -base64 48 | npx wrangler@4 secret put COOKIE_KEY -c mcp/wrangler.j
 npx wrangler@4 deploy -c mcp/wrangler.jsonc
 ```
 
-`COOKIE_KEY` signs the setup page's cookies (at least 32 characters). A by-hand namespace is named differently from
-the workflow's, so use one way or the other.
+`COOKIE_KEY` signs the setup page's cookies (at least 32 characters). Every deploy replaces the Worker's variables, so a
+by-hand deploy without your ID in `ALLOWED_SUBS` locks everyone out until the next one.
+
+To move a by-hand deploy to the workflow, set the environment's `KV_TITLE` variable to your namespace's title (shown in
+the Cloudflare dashboard under Workers KV). Otherwise the workflow makes a new, empty namespace: Claude has to connect
+again and the setup page's write log starts over.
 
 </details>
 
