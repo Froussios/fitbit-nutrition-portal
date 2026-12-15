@@ -45,7 +45,7 @@ describe("raising the food search on a phone", () => {
   it("slides the page up to its raised place, unless the user asks for less motion", () => {
     const { input, box } = track(setup());
     const top = vi.spyOn(box, "getBoundingClientRect").mockReturnValueOnce({ top: 200 } as DOMRect).mockReturnValue({ top: 8 } as DOMRect);
-    const animate = vi.spyOn(document.body, "animate").mockImplementation(() => ({}) as Animation);
+    const animate = vi.spyOn(document.body, "animate").mockImplementation(() => ({ cancel() {} }) as unknown as Animation);
     tap(input);
     input.focus();
     expect(top).toHaveBeenCalledTimes(2);
@@ -58,6 +58,27 @@ describe("raising the food search on a phone", () => {
     tap(input);
     input.focus();
     expect(animate).not.toHaveBeenCalled();
+  });
+
+  it("slides the header from where it stuck when the page was already scrolled, and stops the slide on blur", () => {
+    const main = document.createElement("main");
+    const header = document.createElement("header");
+    header.className = "top";
+    document.body.append(main);
+    const { input, box } = track(setup());
+    main.append(header, box);
+    // Scrolled 500px down: the header stuck at the top; the raise moves the field up 192px and the header out of sight.
+    vi.spyOn(box, "getBoundingClientRect").mockReturnValueOnce({ top: 200 } as DOMRect).mockReturnValue({ top: 8 } as DOMRect);
+    vi.spyOn(header, "getBoundingClientRect").mockReturnValueOnce({ top: 0 } as DOMRect).mockReturnValue({ top: -692 } as DOMRect);
+    const cancel = vi.fn();
+    const pageSlide = vi.spyOn(main, "animate").mockImplementation(() => ({ cancel }) as unknown as Animation);
+    const headerSlide = vi.spyOn(header, "animate").mockImplementation(() => ({ cancel }) as unknown as Animation);
+    tap(input);
+    input.focus();
+    expect(pageSlide.mock.calls[0]![0]).toEqual([{ transform: "translateY(192px)" }, { transform: "none" }]);
+    expect(headerSlide.mock.calls[0]![0]).toEqual([{ transform: "translateY(500px)" }, { transform: "none" }]);
+    input.blur();
+    expect(cancel).toHaveBeenCalledTimes(2);
   });
 
   it("lets the header scroll away until the field loses focus, keeping the next field in sight", () => {

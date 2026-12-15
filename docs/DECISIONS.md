@@ -949,7 +949,8 @@ edit other clients' entries.
 the top of the screen. While it has focus, the header stops sticking (an exception to DR-53) and scrolls away with the
 page; when the field loses focus the header sticks again, and the field that takes focus next, such as Amount, is kept
 in sight under it. The page jumps to its place at once and is drawn sliding up to it over 180 ms, so the header slides
-out of sight rather than vanishing; with reduced motion asked for, it just jumps. The dropdown's height is capped at
+out of sight rather than vanishing, from where it stuck if the page was already scrolled; with reduced motion asked
+for, it just jumps. The dropdown's height is capped at
 what the on-screen keyboard leaves in sight, at least about three rows. If the keyboard opens within 1.5 s of the tap,
 the field is raised again, in case the browser moved it. Only a touch raises the field: focus that the app moves to a
 field, a tap on a field that already has focus, a mouse, and a screen wider than a phone leave the page and the header
