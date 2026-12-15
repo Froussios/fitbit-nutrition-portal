@@ -1,0 +1,132 @@
+name: Claude connector
+
+# Deploys the food diary's Claude connector (mcp/, a Cloudflare Worker at diary-mcp.froussios.com) whenever code it
+# uses lands on main, and on demand from the Actions tab. See mcp/README.md and DR-60.
+#
+# Everything comes from the "diary-mcp" environment. Restrict it to the main branch so only reviewed code can use
+# the token.
+#   Secrets:
+#     CLOUDFLARE_API_TOKEN   Made from the "Edit Cloudflare Workers" template (Workers Scripts, Workers KV Storage
+#                            and Workers Routes: Edit), for the account and the froussios.com zone.
+#     CLOUDFLARE_ACCOUNT_ID  The Cloudflare account that holds froussios.com.
+#     GOOGLE_CLIENT_SECRET   The secret of the app's Web client in Google Cloud.
+#   Variable:
+#     ALLOWED_SUBS           Google account IDs allowed to connect, comma-separated. The setup page shows yours.
+#                            Kept out of the repo, which is public. Empty means nobody can connect yet.
+#
+# On the first run it makes the KV namespace and a random COOKIE_KEY. Later runs reuse both, so a deploy never
+# signs anyone out. GOOGLE_CLIENT_SECRET is written on every run, so changing the secret here and re-running is
+# how to rotate it.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "mcp/**"
+      - "src/food/**"
+      - "server/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/diary-mcp.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: diary-mcp
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: diary-mcp
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+      ALLOWED_SUBS: ${{ vars.ALLOWED_SUBS }}
+      KV_TITLE: food-diary-mcp-OAUTH_KV
+      WORKER: food-diary-mcp # The name in mcp/wrangler.jsonc.
+      CONFIG: mcp/wrangler.jsonc
+    steps:
+      - name: Check the credentials
+        run: |
+          set -euo pipefail
+          missing=""
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID GOOGLE_CLIENT_SECRET; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Add these secrets to the diary-mcp environment:$missing (mcp/README.md). Nothing was deployed." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - name: Type-check and test the connector
+        run: |
+          npx tsc --noEmit -p mcp
+          npx vitest run tests/mcp-server.test.ts tests/mcp-auth.test.ts
+
+      - name: Find or make the KV namespace
+        run: |
+          set -euo pipefail
+          api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/storage/kv/namespaces"
+          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          id=""
+          page=1
+          while [ -z "$id" ]; do
+            curl -sS --fail-with-body -H "$auth" "$api?per_page=100&page=$page" > namespaces.json || {
+              echo "::error::The token can't list KV namespaces. It needs Workers KV Storage: Edit on account $CLOUDFLARE_ACCOUNT_ID."
+              cat namespaces.json; exit 1; }
+            id=$(jq -r --arg t "$KV_TITLE" '.result[] | select(.title == $t) | .id' namespaces.json | head -n1)
+            [ "$(jq '.result | length' namespaces.json)" -lt 100 ] && break
+            page=$((page + 1))
+          done
+          if [ -z "$id" ]; then
+            id=$(curl -sS --fail-with-body -H "$auth" -H "Content-Type: application/json" \
+              --data "$(jq -n --arg t "$KV_TITLE" '{title: $t}')" "$api" | jq -r '.result.id')
+            echo "Made the KV namespace **$KV_TITLE**." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          [[ "$id" =~ ^[0-9a-f]{32}$ ]] || { echo "::error::Unexpected KV namespace id '$id'."; exit 1; }
+          sed -i "s/00000000000000000000000000000000/$id/" "$CONFIG"
+          grep -q "\"id\": \"$id\"" "$CONFIG"
+
+      - name: Deploy the Worker with its secrets
+        run: |
+          set -euo pipefail
+          umask 077
+          # COOKIE_KEY is made once and kept: a new one would sign everyone out of the setup page.
+          code=$(curl -sS -o existing.json -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$WORKER/secrets")
+          case "$code" in
+            200) has_key=$(jq -r 'any(.result[]; .name == "COOKIE_KEY")' existing.json) ;;
+            404) has_key=false ;; # The first deploy: the Worker doesn't exist yet.
+            *) echo "::error::Couldn't read the Worker's secrets (HTTP $code). The token needs Workers Scripts: Edit."
+               cat existing.json; exit 1 ;;
+          esac
+          if [ "$has_key" = "true" ]; then
+            jq -n --arg g "$GOOGLE_CLIENT_SECRET" '{GOOGLE_CLIENT_SECRET: $g}' > secrets.json
+          else
+            jq -n --arg g "$GOOGLE_CLIENT_SECRET" --arg c "$(openssl rand -base64 48)" \
+              '{GOOGLE_CLIENT_SECRET: $g, COOKIE_KEY: $c}' > secrets.json
+            echo "Made a new COOKIE_KEY." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          args=(--secrets-file secrets.json)
+          if [ -n "$ALLOWED_SUBS" ]; then
+            args+=(--var "ALLOWED_SUBS:$ALLOWED_SUBS")
+          else
+            echo "::warning::The ALLOWED_SUBS variable is empty, so nobody can connect yet. Sign in on /setup to see your account ID (mcp/README.md)." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          status=0
+          npx --yes wrangler@4 deploy -c "$CONFIG" "${args[@]}" || status=$?
+          rm -f secrets.json existing.json
+          [ "$status" -eq 0 ] || exit "$status"
+          echo "Deployed the connector: https://diary-mcp.froussios.com/setup" | tee -a "$GITHUB_STEP_SUMMARY"
