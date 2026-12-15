@@ -1,8 +1,12 @@
 /**
- * The food search on a phone (DR-61). Tapping into the field raises it to the top of the screen, under the header, so
- * that its dropdown has the room between the field and the on-screen keyboard; and the dropdown is kept above the
- * keyboard, so that its last rows can be scrolled into sight. A desktop browser is left as it was.
+ * The food search on a phone (DR-61). Tapping into the field raises it to the top of the screen, and the header (the
+ * app's name and the day) scrolls away with the page until the field loses focus, so that the dropdown has all the room
+ * between the field and the on-screen keyboard; and the dropdown is kept above the keyboard, so that its last rows can
+ * be scrolled into sight. A desktop browser is left as it was.
  */
+
+/** On the page's root while a raised search has focus: the stylesheet then lets the header scroll away. */
+export const RAISED_CLASS = "search-raised";
 
 /** Whether the screen is phone-sized: the stylesheet's phone breakpoint (DR-23). */
 export const phoneScreen = (): boolean => typeof matchMedia === "function" && matchMedia("(max-width: 600px)").matches;
@@ -36,13 +40,17 @@ export function phoneSearch(box: HTMLElement, input: HTMLInputElement, list: HTM
   const phone = opts.phone ?? phoneScreen;
   let tappedAt: number | undefined;
   let raisedAt: number | undefined;
+  /** Whether this field has raised itself and holds the header out of the way. */
+  let raised = false;
   /** The part of the page in sight, which the keyboard shrinks; absent in older browsers. */
   const visual = () => window.visualViewport ?? undefined;
   let watched: VisualViewport | undefined;
 
   const raise = () => {
     raisedAt = Date.now();
-    // The page's scroll padding keeps the sticky header (DR-53) from covering the field.
+    raised = true;
+    // The header stops sticking (DR-53), and the page's scroll padding shrinks to match, so the field goes to the top.
+    document.documentElement.classList.add(RAISED_CLASS);
     box.scrollIntoView({ block: "start", behavior: "instant" });
   };
 
@@ -85,12 +93,28 @@ export function phoneSearch(box: HTMLElement, input: HTMLInputElement, list: HTM
     watched?.addEventListener("scroll", onScroll);
     window.addEventListener("scroll", onScroll, { passive: true });
   };
-  const onBlur = () => {
+  /** Puts the header back, and stops following the keyboard and the page. */
+  const lower = () => {
+    if (raised) document.documentElement.classList.remove(RAISED_CLASS);
+    raised = false;
     raisedAt = undefined;
     watched?.removeEventListener("resize", onResize);
     watched?.removeEventListener("scroll", onScroll);
     watched = undefined;
     window.removeEventListener("scroll", onScroll);
+  };
+  const onBlur = (ev: FocusEvent) => {
+    // Switching to another app or tab: the field gets focus back on return, raised as it was, header still away. If
+    // the browser gives focus to nothing on return, the header comes back then.
+    if (raised && !document.hasFocus()) {
+      window.addEventListener("focus", () => setTimeout(() => document.activeElement !== input && lower()), { once: true });
+      return;
+    }
+    const wasRaised = raised;
+    lower();
+    // The header sticks again, over the top of the screen: the field that takes focus next, such as Amount, stays in sight.
+    // After lower(), so that the scroll padding makes room for the header again.
+    if (wasRaised && ev.relatedTarget instanceof HTMLElement) ev.relatedTarget.scrollIntoView({ block: "nearest", behavior: "instant" });
   };
 
   input.addEventListener("pointerdown", onPointerDown);
@@ -102,7 +126,7 @@ export function phoneSearch(box: HTMLElement, input: HTMLInputElement, list: HTM
   return {
     fit,
     dispose() {
-      onBlur();
+      lower();
       input.removeEventListener("pointerdown", onPointerDown);
       input.removeEventListener("pointercancel", forgetTap);
       input.removeEventListener("click", forgetTap);

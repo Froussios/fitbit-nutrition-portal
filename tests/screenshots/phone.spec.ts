@@ -169,7 +169,7 @@ test("searching for a food", async ({ page }) => {
   await expect(page).toHaveScreenshot("search-food.png");
 });
 
-test("tapping into the food search raises it under the header (DR-61)", async ({ page }) => {
+test("tapping into the food search raises it to the top, past the header (DR-61)", async ({ page }) => {
   const food = page.locator("#food");
   const combo = page.locator(".log-area .combo").first();
   // Focus that the app moves to the field leaves the page where it is.
@@ -179,11 +179,11 @@ test("tapping into the food search raises it under the header (DR-61)", async ({
 
   await food.tap();
   await expect(food).toBeFocused();
+  // The header scrolls away with the page, and the page's scroll padding leaves 8px above the field.
+  await expect.poll(async () => (await combo.boundingBox())!.y).toBeLessThanOrEqual(10);
+  expect((await combo.boundingBox())!.y).toBeGreaterThanOrEqual(7);
   const header = (await page.locator(".top").boundingBox())!;
-  // The page's scroll padding leaves 8px under the header, give or take its rounding.
-  const gap = async () => (await combo.boundingBox())!.y - (header.y + header.height);
-  await expect.poll(gap).toBeGreaterThanOrEqual(7);
-  expect(await gap()).toBeLessThanOrEqual(10);
+  expect(header.y + header.height).toBeLessThanOrEqual(0);
 
   await food.fill("turkey drumstick");
   const list = page.getByRole("listbox", { name: "Matching foods" });
@@ -192,6 +192,10 @@ test("tapping into the food search raises it under the header (DR-61)", async ({
   // The list ends within the screen, where the keyboard would leave it.
   const box = (await list.boundingBox())!;
   expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+
+  // Once the search loses focus, the header is back at the top.
+  await food.blur();
+  await expect.poll(async () => (await page.locator(".top").boundingBox())!.y).toBe(0);
 });
 
 test("an explanation opens from its (i) button", async ({ page }) => {
