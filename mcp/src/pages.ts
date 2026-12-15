@@ -42,7 +42,7 @@ form.inline{display:inline}
 export function page(title: string, body: Html, opts: { nonce: string; script?: string; status?: number; headers?: Headers }): Response {
   const doc = html`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="referrer" content="no-referrer">
+<meta name="referrer" content="same-origin">
 <title>${title}</title><style nonce="${opts.nonce}">${raw(STYLE)}</style></head>
 <body>${body}${opts.script ? html`<script nonce="${opts.nonce}">${raw(opts.script)}</script>` : ""}</body></html>`;
   const headers = new Headers(opts.headers);
@@ -53,7 +53,9 @@ export function page(title: string, body: Html, opts: { nonce: string; script?: 
     `default-src 'none'; style-src 'nonce-${opts.nonce}'; script-src 'nonce-${opts.nonce}'; form-action 'self' https://accounts.google.com; frame-ancestors 'none'; base-uri 'none'`,
   );
   headers.set("X-Frame-Options", "DENY");
-  headers.set("Referrer-Policy", "no-referrer");
+  // same-origin, not no-referrer: with no-referrer, browsers send `Origin: null` on this site's own form posts, and the
+  // setup forms' origin check refuses them. Other sites still get no Referer.
+  headers.set("Referrer-Policy", "same-origin");
   headers.set("X-Content-Type-Options", "nosniff");
   return new Response(doc.html, { status: opts.status ?? 200, headers });
 }
