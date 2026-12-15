@@ -56,7 +56,31 @@ describe("raising the food search on a phone", () => {
     expect(amountScroll).toHaveBeenCalledWith({ block: "nearest", behavior: "instant" });
   });
 
-  it("leaves the page and the header where they are when the app moves focus to the field", () => {
+  it("keeps the header away while the user is in another app or tab", () => {
+    const { input } = track(setup());
+    tap(input);
+    input.focus();
+    vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    input.blur();
+    expect(document.documentElement.classList.contains(RAISED_CLASS)).toBe(true);
+    vi.mocked(document.hasFocus).mockReturnValue(true);
+    input.focus();
+    input.blur();
+    expect(document.documentElement.classList.contains(RAISED_CLASS)).toBe(false);
+  });
+
+  it("brings the header back if the field doesn't get focus back on return to the page", async () => {
+    const { input } = track(setup());
+    tap(input);
+    input.focus();
+    vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    input.blur();
+    window.dispatchEvent(new Event("focus"));
+    await new Promise((r) => setTimeout(r));
+    expect(document.documentElement.classList.contains(RAISED_CLASS)).toBe(false);
+  });
+
+    it("leaves the page and the header where they are when the app moves focus to the field", () => {
     const { input, scroll } = track(setup());
     input.focus();
     expect(scroll).not.toHaveBeenCalled();

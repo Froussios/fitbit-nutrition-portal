@@ -104,6 +104,12 @@ export function phoneSearch(box: HTMLElement, input: HTMLInputElement, list: HTM
     window.removeEventListener("scroll", onScroll);
   };
   const onBlur = (ev: FocusEvent) => {
+    // Switching to another app or tab: the field gets focus back on return, raised as it was, header still away. If
+    // the browser gives focus to nothing on return, the header comes back then.
+    if (raised && !document.hasFocus()) {
+      window.addEventListener("focus", () => setTimeout(() => document.activeElement !== input && lower()), { once: true });
+      return;
+    }
     const wasRaised = raised;
     lower();
     // The header sticks again, over the top of the screen: the field that takes focus next, such as Amount, stays in sight.

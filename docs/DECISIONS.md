@@ -250,7 +250,7 @@ ingredients in the log form, the saved meal and meal prep lists) give the name i
 (`tests/screenshots/`, `npm run test:screenshots`) run the real app at 360px and 412px with a faked sign-in and diary,
 and fail when the page scrolls sideways, something sticks out of the screen, or text is squeezed into a sliver. The
 diary table still scrolls sideways inside its card.
-**See also** DR-61 (15 December 2026): on a phone, tapping into a food search raises it under the header.
+**See also** DR-61 (15 December 2026): on a phone, tapping into a food search raises it to the top of the screen, and the header scrolls away while it has focus.
 
 ### DR-24 Meal prep keeps its recipes in a database, in the food index's Cloudflare project
 **Decision.** One-off meal prep ([#55](https://github.com/Froussios/fitbit-nutrition-portal/issues/55)) stores recipes and what is left of them in a Cloudflare D1 database, behind Pages Functions
