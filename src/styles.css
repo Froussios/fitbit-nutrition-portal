@@ -776,23 +776,13 @@ button.day-pick svg { display: block; width: 1em; height: 1em; }
 .race:hover .race-math, .race:focus .race-math { visibility: visible; opacity: 1; }
 .race-math dl { margin: 0; display: grid; grid-template-columns: auto auto; column-gap: 20px; }
 .race-math dl > div { display: contents; }
-.race-math dt { display: flex; align-items: center; color: var(--muted); }
+.race-math dt { color: var(--text); }
 .race-math dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.race-math-unit { font-weight: 400; font-size: 0.9em; color: var(--muted); }
 .race-math hr { grid-column: 1 / -1; width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--border); }
-.race-math-sum dt { color: var(--text); }
-.race-math p { display: flex; align-items: center; margin: 6px 0 0; color: var(--muted); font-size: 0.76rem; }
-/* Each line's key, drawn like the mark it stands for on the bar. */
-.race-key { position: relative; display: inline-block; flex: none; width: 18px; height: 10px; margin-right: 8px; vertical-align: -1px; }
-.race-key-eaten { height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--meal-breakfast), var(--meal-lunch) 50%, var(--meal-dinner)); }
-.race-key-over { height: 8px; border-radius: 4px; background: var(--over); }
-.race-key-projected { height: 8px; border-radius: 4px; background: var(--chart-grid) repeating-linear-gradient(-45deg, color-mix(in srgb, var(--burnt) 30%, transparent) 0 2px, transparent 2px 5px); }
-/* The BMR: the triangle alone. Active: from the triangle to the finish line. Burnt: the finish line. */
-.race-key-bmr::before, .race-key-active::before { content: ""; position: absolute; bottom: 0; width: 0; height: 0; border: 4.5px solid transparent; border-top: 0; border-bottom: 6px solid color-mix(in srgb, var(--muted) 70%, transparent); }
-.race-key-bmr::before { left: 4.5px; }
-.race-key-active::before { left: 0; }
-.race-key-active { width: 22px; margin-right: 6px; background: linear-gradient(color-mix(in srgb, var(--muted) 60%, transparent), color-mix(in srgb, var(--muted) 60%, transparent)) 9px 100% / calc(100% - 9px) 1px no-repeat; }
-.race-key-active::after, .race-key-burnt::after { content: ""; position: absolute; top: -2px; bottom: -2px; right: 0; width: 2px; border-radius: 1px; background: var(--burnt); }
-.race-key-burnt::after { right: 8px; }
+.race-math-sum dt { font-weight: 650; }
+.race-math-over dt, .race-math-over dd, .race-math-over .race-math-unit { color: var(--over); }
+.race-math p { margin: 6px 0 0; color: var(--muted); font-size: 0.76rem; }
 @media (prefers-reduced-motion: reduce) { .race-math { transition: none; } }
 .day-macros { min-width: 0; list-style: none; display: grid; gap: 2px; padding: 0; margin: 0; font-size: 0.8rem; line-height: 1.25; }
 .day-macros li { display: grid; grid-template-columns: minmax(0, 1fr) auto 2.6em; column-gap: 6px; align-items: baseline; }

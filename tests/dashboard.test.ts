@@ -357,7 +357,7 @@ describe("dashboard view", () => {
       const math = view.querySelector(".race-math")!;
       expect(view.querySelector(".race")?.getAttribute("aria-describedby")).toBe(math.id);
       // Without the active share, the sum is eaten − burnt.
-      expect(sum(view)).toEqual(["Eaten1,200", "Burnt−1,500", "Deficit−300 kcal"]);
+      expect(sum(view)).toEqual(["+ Eaten1,200 kcal", "− Burnt1,500 kcal", "= Deficit300 kcal"]);
       expect(view.textContent).not.toContain("midnight");
     });
 
@@ -369,16 +369,16 @@ describe("dashboard view", () => {
       const parts = [...view.querySelectorAll<HTMLElement>(".race-part")];
       expect(parts.map((p) => p.className)).toEqual(["race-part", "race-part", "race-part race-over"]);
       expect(parts.map((p) => p.style.width)).toEqual([`${(400 / 1200) * 100}%`, `${(600 / 1200) * 100}%`, `${(200 / 1200) * 100}%`]);
-      expect(sum(view)).toEqual(["Eaten1,200", "Burnt−1,000", "Surplus+200 kcal"]);
-      expect(view.querySelector(".race-math-sum .race-key")?.className).toBe("race-key race-key-over");
+      expect(sum(view)).toEqual(["+ Eaten1,200 kcal", "− Burnt1,000 kcal", "= Surplus200 kcal"]);
+      expect(view.querySelector(".race-math-sum")?.className).toBe("race-math-sum race-math-over");
     });
 
     it("sums eaten − BMR − active, the BMR being total − active, in figures that add up as shown", () => {
       const view = renderDaySummary({ ...past, dayEntries, burnt: new Map([[day, 1500.6]]), activeBurnt: new Map([[day, 400.4]]) });
       // 1,501 burnt as shown: 1,100 BMR and 401 active, not 400.
-      expect(sum(view)).toEqual(["Eaten1,200", "BMR−1,100", "Active−401", "Deficit−301 kcal"]);
-      // Each line is keyed by its mark on the bar.
-      expect([...view.querySelectorAll(".race-math dt .race-key")].map((k) => k.className)).toEqual(["race-key race-key-eaten", "race-key race-key-bmr", "race-key race-key-active", "race-key race-key-none"]);
+      expect(sum(view)).toEqual(["+ Eaten1,200 kcal", "− BMR1,100 kcal", "− Active401 kcal", "= Deficit301 kcal"]);
+      // Never the total and its parts together.
+      expect(view.querySelector(".race-math")?.textContent).not.toContain("Burnt");
       // The BMR's mark: 1,100 of 1,500.6 along.
       expect(view.querySelector<HTMLElement>(".race-bmr")?.style.left).toMatch(/^73\.317/);
       expect(view.querySelector(".day-delta")?.textContent).toBe("−301 kcal deficit");
@@ -390,7 +390,7 @@ describe("dashboard view", () => {
       // Worked out from the figures as shown: 1,199.6 and 1,200.4 both show as 1,200, so they are even, not 1 apart.
       const close = [{ ...dayEntries[0]!, profile: { energyKcal: 1199.6, nutrients: {} } }];
       const view = renderDaySummary({ ...past, dayEntries: close, burnt: new Map([[day, 1200.4]]) });
-      expect(sum(view)).toEqual(["Eaten1,200", "Burnt−1,200", "Even0 kcal"]);
+      expect(sum(view)).toEqual(["+ Eaten1,200 kcal", "− Burnt1,200 kcal", "= Even0 kcal"]);
       expect(view.querySelector(".day-delta")?.textContent).toBe("Even");
       // 1,200.4 and 1,500.6 show as 1,200 and 1,501: the headline says 301, not the raw 300.2 rounded to 300.
       expect(renderDaySummary({ ...past, dayEntries: [{ ...dayEntries[0]!, profile: { energyKcal: 1200.4, nutrients: {} } }], burnt: new Map([[day, 1500.6]]) }).querySelector(".day-delta")?.textContent).toBe("−301 kcal deficit");
@@ -406,7 +406,7 @@ describe("dashboard view", () => {
       expect(view.querySelector(".day-delta")?.textContent).toBe("−1,200 kcal deficit by midnight");
       expect(view.querySelector<HTMLElement>(".race-projected")?.style.left).toBe("62.5%");
       expect(view.querySelector(".race")?.getAttribute("aria-label")).toBe("Eaten 1,200 kcal, burnt about 2,400 kcal by midnight");
-      expect(sum(view)).toEqual(["Eaten1,200", "Burnt−2,400", "Deficit−1,200 kcal"]);
+      expect(sum(view)).toEqual(["+ Eaten1,200 kcal", "− Burnt2,400 kcal", "= Deficit1,200 kcal"]);
       expect(view.querySelector(".race-math p")?.textContent).toBe("Projected to midnight, 1,500 kcal burnt so far");
       // Without a complete day to go by, today's figure is what was burnt so far.
       const alone = renderDaySummary({ day, today: day, dayEntries, burnt: new Map([[day, 1500]]), now: evening });

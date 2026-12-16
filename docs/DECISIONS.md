@@ -970,7 +970,8 @@ it goes as far as the page allows.
 **Reopen if.** The jump is more trouble than the room it gives, or the day needs to stay in sight while searching.
 
 ### DR-62 The totals card races the energy eaten against the calories burnt, projected to midnight, in one bar
-Revises DR-49's ring. Revised by DR-64: today's projection is a day's BMR plus activity hour by hour.
+Revises DR-49's ring. Revised by DR-64: today's projection is a day's BMR plus activity hour by hour; and by DR-65: the
+sum is arithmetic, without keys.
 **Decision.** In the totals card beside the log, the ring by meal and its percentage ("414%", "of burnt") give way to
 one bar. Its track is as long as the day's calories burnt and ends at a finish line; the energy eaten fills it in its
 meals' colours, and whatever was eaten past the line takes a surplus colour of its own (`--over`, a red). The scale is
@@ -1046,3 +1047,18 @@ the bar's active share follows the hourly one and the floor the daily one; activ
 far fall back to DR-62's projection.
 **Reopen if.** V15 turns out otherwise (for example, unsynced hours come back as 0 and quiet hours as missing), or the
 projection misleads in use.
+
+### DR-65 The sum behind the totals bar is written as arithmetic, every figure positive
+Revises DR-62's sum.
+**Decision.** The tooltip on the totals bar is a sum written out: "+ Eaten", "− BMR", "− Active", a rule, then
+"= Deficit", "= Surplus" or "= Even", each name after its sign and each figure positive with its unit
+("1,700 kcal"). A surplus's line is red. Without the split, burnt is one line, "− Burnt"; the total and its parts are
+never shown together. The keys drawn like the bar's marks are gone, from the lines and from the note on today's
+projection. The headline keeps its signed difference.
+**Why.** Owner request (16 December 2026): showing the BMR and active calories as negative is confusing; they are not
+negative, they are taken away. Of four ways mocked up (burnt as a subtotal with its parts, the signs in a margin,
+eaten and burnt side by side, a sentence), the owner found the first two closest and asked for arithmetic, with the
+minus before the name, not both the sum of burnt and its parts, and without the keys, which looked arbitrary. Then a
+plus before Eaten, so that BMR and Active do not read as parts of it.
+**Consequence.** Nothing in the tooltip says any longer that the triangle marks where the BMR ends.
+**Reopen if.** The triangle turns out not to be understood without a key.
