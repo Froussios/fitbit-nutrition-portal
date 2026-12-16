@@ -302,7 +302,7 @@ describe("dashboard view", () => {
       expect(view.querySelector<HTMLElement>(".race-track")?.style.width).toBe("100%");
       expect([...view.querySelectorAll<HTMLElement>(".race-part")].map((p) => p.style.width)).toEqual([`${(400 / 1500) * 100}%`, `${(800 / 1500) * 100}%`]);
       expect(view.querySelector<HTMLElement>(".race-finish")?.style.left).toBe("100%");
-      expect(view.querySelector(".race-projected, .race-over")).toBeNull();
+      expect(view.querySelector(".race-projected, .race-over, .race-bmr")).toBeNull();
       expect(view.querySelector(".race")?.getAttribute("aria-label")).toBe("Eaten 1,200 kcal, burnt 1,500 kcal");
       // Without the active share, the sum is eaten − burnt.
       expect(sum(view)).toEqual(["Eaten1,200", "Burnt−1,500", "Deficit−300 kcal"]);
@@ -324,6 +324,8 @@ describe("dashboard view", () => {
       const view = renderDaySummary({ ...past, dayEntries, burnt: new Map([[day, 1500.6]]), activeBurnt: new Map([[day, 400.4]]) });
       // 1,501 burnt as shown: 1,100 BMR and 401 active, not 400.
       expect(sum(view)).toEqual(["Eaten1,200", "BMR−1,100", "Active−401", "Deficit−301 kcal"]);
+      // The BMR's mark: 1,100 of 1,500.6 along.
+      expect(view.querySelector<HTMLElement>(".race-bmr")?.style.left).toMatch(/^73\.317/);
       expect(view.querySelector(".day-delta")?.textContent).toBe("−301 kcal deficit");
     });
 

@@ -197,8 +197,8 @@ function raceMath(eatenKcal: number, burnt: DayBurnt): HTMLElement {
 /**
  * The energy eaten racing the calories burnt, in one bar (DR-62). The track is as long as the day's calories burnt
  * (today's projected to midnight: solid to now, hatched on) and ends at a finish line; the energy eaten fills it in
- * its meals' colours, and whatever was eaten past the line takes the colour of a surplus. The scale is the larger of
- * the two. Without calories burnt, the energy eaten by meal fills the bar.
+ * its meals' colours, and whatever was eaten past the line takes the colour of a surplus. A small triangle under the
+ * track marks where the BMR ends, so the rest up to the line is the active part. The scale is the larger of the two. Without calories burnt, the energy eaten by meal fills the bar.
  */
 function race(meals: Record<MealGroup, Totals>, eatenKcal: number, burnt: DayBurnt | undefined): HTMLElement {
   const end = burnt?.total;
@@ -235,6 +235,8 @@ function race(meals: Record<MealGroup, Totals>, eatenKcal: number, burnt: DayBur
         ...parts,
       ),
       burnt && el("span", { class: "race-finish", style: `left: ${pct(burnt.total)}` }),
+      // A softer mark under the track where the BMR ends: from it to the finish line is what activity burnt.
+      burnt?.basal !== undefined && el("span", { class: "race-bmr", style: `left: ${pct(burnt.basal)}` }),
     ),
     burnt && raceMath(eatenKcal, burnt),
   );

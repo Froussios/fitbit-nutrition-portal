@@ -752,7 +752,7 @@ button.day-pick svg { display: block; width: 1em; height: 1em; }
  * at a finish line; the energy eaten fills it in its meals' colours, and past the line in the surplus colour. Hovering,
  * focusing or tapping it shows the sum behind the headline.
  */
-.race { position: relative; margin: 0 0 14px; padding: 4px 0; --lane: 14px; border-radius: 4px; }
+.race { position: relative; margin: 0 0 12px; padding: 4px 0 10px; --lane: 14px; border-radius: 4px; }
 .race:focus-visible { outline: 2px solid var(--accent-fg); outline-offset: 2px; }
 .race-bar { position: relative; display: block; height: var(--lane); }
 /* Clipped to a rounded bar as wide as the larger figure; the finish line stands proud of it. */
@@ -764,6 +764,8 @@ button.day-pick svg { display: block; width: 1em; height: 1em; }
 .race-part:last-child { box-shadow: none; }
 .race-over { background: var(--over); }
 .race-finish { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--burnt); box-shadow: 0 0 0 1.5px var(--surface); }
+/* The BMR: a soft triangle under the track, pointing up at where it ends. */
+.race-bmr { position: absolute; top: calc(100% + 2px); width: 0; height: 0; margin-left: -4.5px; border: 4.5px solid transparent; border-top: 0; border-bottom: 6px solid color-mix(in srgb, var(--muted) 70%, transparent); }
 /* The sum: a small card under the bar, figures lined up on the right. */
 .race-math { position: absolute; z-index: 2; top: calc(100% + 4px); left: 0; min-width: 13em; padding: 8px 12px; border-radius: 10px; background: var(--surface); box-shadow: 0 8px 28px rgb(0 0 0 / 0.28), 0 0 0 1px var(--border); font-size: 0.82rem; line-height: 1.45; visibility: hidden; opacity: 0; transition: opacity 0.12s; pointer-events: none; }
 .race:hover .race-math, .race:focus .race-math { visibility: visible; opacity: 1; }
