@@ -167,15 +167,16 @@ function balance(eatenKcal: number, burntKcal: number, projected: boolean): HTML
   return el("p", { class: "day-delta" }, el("strong", {}, signed(gap)), ` ${energyLabel()} ${gap < 0 ? "deficit" : "surplus"}${when}`);
 }
 
-/** Lays out a `race-math` row: what it is, after its sign in the sum, and its figure, never negative. */
-const mathRow = (cls: string, sign: string, name: string, value: number) =>
-  el("div", { class: cls }, el("dt", {}, `${sign} ${name}`), el("dd", {}, formatNumber(value, 0), " ", el("span", { class: "race-math-unit" }, energyLabel())));
+/** Lays out a `race-math` row: what it is, after its sign in the sum, and its figure. */
+const mathRow = (cls: string, sign: string, name: string, figure: string) =>
+  el("div", { class: cls }, el("dt", {}, `${sign} ${name}`), el("dd", {}, figure, " ", el("span", { class: "race-math-unit" }, energyLabel())));
 
 /**
  * The sum behind the headline, shown on hovering, focusing or tapping the bar (DR-62, DR-65): + eaten − BMR − active =
- * the balance, as arithmetic, in figures as shown so that they add up. Every figure is positive: the sign before each
- * name says what the sum does with it, so the calories burnt read as taken away, not as negative. Total calories
- * burnt include the BMR, so without the split the sum is + eaten − burnt; never the total and its parts together.
+ * the balance, as arithmetic, in figures as shown so that they add up. The calories eaten and burnt are positive: the
+ * sign before each name says what the sum does with them, so the calories burnt read as taken away, not as negative.
+ * The balance is signed, as in the headline. Total calories burnt include the BMR, so without the split the sum is
+ * + eaten − burnt; never the total and its parts together.
  */
 function raceMath(id: string, eatenKcal: number, burnt: DayBurnt): HTMLElement {
   const shown = (kcal: number) => Math.round(energyValue(kcal));
@@ -189,10 +190,10 @@ function raceMath(id: string, eatenKcal: number, burnt: DayBurnt): HTMLElement {
     el(
       "dl",
       {},
-      mathRow("", "+", "Eaten", eaten),
-      ...(basal !== undefined ? [mathRow("", "−", "BMR", basal), mathRow("", "−", "Active", total - basal)] : [mathRow("", "−", "Burnt", total)]),
+      mathRow("", "+", "Eaten", formatNumber(eaten, 0)),
+      ...(basal !== undefined ? [mathRow("", "−", "BMR", formatNumber(basal, 0)), mathRow("", "−", "Active", formatNumber(total - basal, 0))] : [mathRow("", "−", "Burnt", formatNumber(total, 0))]),
       el("hr", {}),
-      mathRow(`race-math-sum${gap > 0 ? " race-math-over" : ""}`, "=", gap === 0 ? "Even" : gap < 0 ? "Deficit" : "Surplus", Math.abs(gap)),
+      mathRow(`race-math-sum${gap > 0 ? " race-math-over" : ""}`, "=", gap === 0 ? "Even" : gap < 0 ? "Deficit" : "Surplus", signed(gap)),
     ),
     burnt.soFar !== undefined && el("p", {}, `Projected to midnight, ${energyShown(shown(burnt.soFar))} burnt so far`),
   );
