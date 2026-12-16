@@ -268,21 +268,24 @@ describe("HealthClient.dailyCaloriesBurnt (DR-46)", () => {
   });
 
   it("adds up a local hour that comes twice, at the end of daylight saving", async () => {
-    // Two windows an hour apart that the local clock gives the same hour, whatever this machine's time zone.
-    const first = new Date(2026, 3, 5, 2);
-    const second = new Date(first.getTime() + 3_600_000);
-    const { client } = capture([
-      {
-        rollupDataPoints: [
-          { startTime: first.toISOString(), activeEnergyBurned: { kcalSum: 10 } },
-          { startTime: second.toISOString(), activeEnergyBurned: { kcalSum: 15 } },
-        ],
-      },
-    ]);
-    const hourly = await client.hourlyActiveCaloriesBurnt(new Date(2026, 3, 5), new Date(2026, 3, 6));
-    const day = hourly.get("2026-04-05")!;
-    if (second.getHours() === first.getHours()) expect(day[first.getHours()]).toBe(25);
-    else expect([day[first.getHours()], day[second.getHours()]]).toEqual([10, 15]);
+    const tz = process.env.TZ;
+    process.env.TZ = "Australia/Sydney";
+    try {
+      // 2am to 3am local comes twice on 5 April 2026, when Sydney's daylight saving ends: 15:00 and 16:00 UTC.
+      const { client } = capture([
+        {
+          rollupDataPoints: [
+            { startTime: "2026-04-04T15:00:00Z", activeEnergyBurned: { kcalSum: 10 } },
+            { startTime: "2026-04-04T16:00:00Z", activeEnergyBurned: { kcalSum: 15 } },
+          ],
+        },
+      ]);
+      const hourly = await client.hourlyActiveCaloriesBurnt(new Date(2026, 3, 5), new Date(2026, 3, 6));
+      expect(hourly.get("2026-04-05")![2]).toBe(25);
+    } finally {
+      if (tz === undefined) delete process.env.TZ;
+      else process.env.TZ = tz;
+    }
   });
 
   it("rolls up the active share the same way, keeping a day with none (DR-62)", async () => {
