@@ -142,7 +142,12 @@ html.search-raised .top { position: relative; }
   .top { animation: top-lift linear both; animation-timeline: scroll(root); animation-range: 0 24px; }
 }
 @keyframes top-lift { to { box-shadow: 0 1px 0 var(--border), 0 8px 12px -10px rgb(0 0 0 / 0.3); } }
-.top h1 { grid-area: title; }
+.top h1 { grid-area: title; display: flex; align-items: center; gap: 10px; }
+/* The app's icon beside its name (DR-63). Phones leave it out: the header's one line has no room to spare there. */
+.app-icon { width: 1.4em; height: 1.4em; flex: none; border-radius: 22.5%; }
+@container page (max-width: 480px) {
+  .app-icon { display: none; }
+}
 .top .account { grid-area: account; justify-self: end; }
 .day-bar { grid-area: day; justify-self: center; display: flex; align-items: center; gap: 12px; --bar-button: 2.5rem; }
 .account { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; white-space: nowrap; }

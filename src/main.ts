@@ -2027,7 +2027,7 @@ class App {
     const header = el(
       "header",
       { class: "top" },
-      el("h1", {}, "Food Diary"),
+      el("h1", {}, el("img", { class: "app-icon", src: "icon.svg", alt: "", width: "28", height: "28" }), "Food Diary"),
       signedIn &&
         this.ready &&
         el(
