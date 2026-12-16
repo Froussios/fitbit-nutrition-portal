@@ -167,27 +167,20 @@ function balance(eatenKcal: number, burntKcal: number, projected: boolean): HTML
   return el("p", { class: "day-delta" }, el("strong", {}, signed(gap)), ` ${energyLabel()} ${gap < 0 ? "deficit" : "surplus"}${when}`);
 }
 
-/**
- * A key drawn like the bar's mark it explains: the eaten fill, the BMR's triangle, the finish line, a surplus, the
- * hatch.
- */
-type MathKey = "eaten" | "bmr" | "active" | "burnt" | "over" | "projected" | "none";
-const mathKey = (key: MathKey) => el("span", { class: `race-key race-key-${key}`, "aria-hidden": "true" });
-
-/** Lays out a `race-math` row: the key to its mark on the bar, what it is, and its figure. */
-const mathRow = (cls: string, key: MathKey, name: string, figure: string) => el("div", { class: cls }, el("dt", {}, mathKey(key), name), el("dd", {}, figure));
+/** Lays out a `race-math` row: what it is, after its sign in the sum, and its figure, never negative. */
+const mathRow = (cls: string, sign: string, name: string, value: number) =>
+  el("div", { class: cls }, el("dt", {}, `${sign} ${name}`), el("dd", {}, formatNumber(value, 0), " ", el("span", { class: "race-math-unit" }, energyLabel())));
 
 /**
- * The sum behind the headline, shown on hovering, focusing or tapping the bar (DR-62): eaten − BMR − active = the
- * balance, in figures as shown, so that they add up. Total calories burnt include the BMR, so without the split it is
- * eaten − burnt. Each line is keyed by the mark it stands for on the bar, so that the sum also teaches the bar: the
- * BMR is up to the triangle, activity from the triangle to the finish line, a surplus is red, and the hatch projected.
+ * The sum behind the headline, shown on hovering, focusing or tapping the bar (DR-62, DR-65): + eaten − BMR − active =
+ * the balance, as arithmetic, in figures as shown so that they add up. Every figure is positive: the sign before each
+ * name says what the sum does with it, so the calories burnt read as taken away, not as negative. Total calories
+ * burnt include the BMR, so without the split the sum is + eaten − burnt; never the total and its parts together.
  */
 function raceMath(id: string, eatenKcal: number, burnt: DayBurnt): HTMLElement {
   const shown = (kcal: number) => Math.round(energyValue(kcal));
   const eaten = shown(eatenKcal);
   const total = shown(burnt.total);
-  const minus = (v: number) => `−${formatNumber(v, 0)}`;
   const gap = eaten - total;
   const basal = burnt.basal !== undefined ? shown(burnt.basal) : undefined;
   return el(
@@ -196,14 +189,12 @@ function raceMath(id: string, eatenKcal: number, burnt: DayBurnt): HTMLElement {
     el(
       "dl",
       {},
-      mathRow("race-math-eaten", "eaten", "Eaten", formatNumber(eaten, 0)),
-      ...(basal !== undefined
-        ? [mathRow("", "bmr", "BMR", minus(basal)), mathRow("", "active", "Active", minus(total - basal))]
-        : [mathRow("", "burnt", "Burnt", minus(total))]),
+      mathRow("", "+", "Eaten", eaten),
+      ...(basal !== undefined ? [mathRow("", "−", "BMR", basal), mathRow("", "−", "Active", total - basal)] : [mathRow("", "−", "Burnt", total)]),
       el("hr", {}),
-      mathRow("race-math-sum", gap > 0 ? "over" : "none", gap === 0 ? "Even" : gap < 0 ? "Deficit" : "Surplus", `${signed(gap)} ${energyLabel()}`),
+      mathRow(`race-math-sum${gap > 0 ? " race-math-over" : ""}`, "=", gap === 0 ? "Even" : gap < 0 ? "Deficit" : "Surplus", Math.abs(gap)),
     ),
-    burnt.soFar !== undefined && el("p", {}, mathKey("projected"), `Projected to midnight, ${energyShown(shown(burnt.soFar))} burnt so far`),
+    burnt.soFar !== undefined && el("p", {}, `Projected to midnight, ${energyShown(shown(burnt.soFar))} burnt so far`),
   );
 }
 
