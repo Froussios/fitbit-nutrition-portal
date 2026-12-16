@@ -1,8 +1,8 @@
 /**
- * The food search on a phone (DR-61). Tapping into the field raises it to the top of the screen, and the header (the
- * app's name and the day) scrolls away with the page until the field loses focus, so that the dropdown has all the room
- * between the field and the on-screen keyboard; and the dropdown is kept above the keyboard, so that its last rows can
- * be scrolled into sight. A desktop browser is left as it was.
+ * The food search on a phone (DR-61). Tapping into the field raises it to the top of the screen, the page gliding up on
+ * a spring, and the header (the app's name and the day) goes away with the page until the field loses focus, so that
+ * the dropdown has all the room between the field and the on-screen keyboard; and the dropdown is kept above the
+ * keyboard, so that its last rows can be scrolled into sight. A desktop browser is left as it was.
  */
 
 /** The page's header (DR-53), which scrolls away while a raised search has focus. */
@@ -19,8 +19,13 @@ const TAP_MS = 2000;
 const KEYBOARD_MS = 1500;
 /** The dropdown keeps at least this much height, about three rows, even when the keyboard leaves less. */
 const MIN_ROOM = 140;
-/** How long the page takes to slide up to its raised place: quick, so that it reads as a move, not a wait. */
-export const SLIDE_MS = 180;
+/**
+ * How briskly the page glides to its raised place, per second: the rate of a critically damped spring. The page sets off
+ * from rest, so it has some weight, and eases into place without going past it; it looks settled after about 0.4 s.
+ */
+export const SPRING_RATE = 14;
+/** Space left above the raised field: the stylesheet's scroll padding while raised. */
+const TOP_GAP = 8;
 /** Space left between the dropdown and the keyboard. */
 const GAP = 8;
 
@@ -50,35 +55,96 @@ export function phoneSearch(box: HTMLElement, input: HTMLInputElement, list: HTM
   const visual = () => window.visualViewport ?? undefined;
   let watched: VisualViewport | undefined;
 
-  /** The slide under way, stopped if the field loses focus before it ends. */
-  let slides: Animation[] = [];
+  /** The page's glide to the raised field, under way; it follows the field if the keyboard moves it. */
+  let glide: Glide | undefined;
 
   const raise = () => {
     raisedAt = Date.now();
     raised = true;
+    // The header stops sticking (DR-53) and goes back to its place at the top of the page, but is drawn where it stuck,
+    // so that it leaves with the page instead of vanishing: `offset` is how far it has to go besides.
     const header = document.querySelector<HTMLElement>(HEADER);
-    const headerBefore = header?.getBoundingClientRect().top ?? 0;
-    const before = box.getBoundingClientRect().top;
-    // The header stops sticking (DR-53), and the page's scroll padding shrinks to match, so the field goes to the top.
+    const stuck = header?.getBoundingClientRect().top ?? 0;
     document.documentElement.classList.add(RAISED_CLASS);
-    box.scrollIntoView({ block: "start", behavior: "instant" });
-    const distance = before - box.getBoundingClientRect().top;
-    slide(distance, header, header ? headerBefore - header.getBoundingClientRect().top - distance : 0);
+    const offset = header ? stuck - header.getBoundingClientRect().top : 0;
+    glideTo(target(), header, offset);
   };
 
-  /**
-   * The page jumps to its raised place at once, so that the browser's own handling of the keyboard sees it there, and
-   * is then drawn sliding up the `distance` it moved: the header slides out of sight instead of vanishing. On a page
-   * already scrolled, the header, which stuck at the top, has further to go than the rest: `headerExtra` more.
-   */
-  const slide = (distance: number, header: HTMLElement | null, headerExtra: number) => {
-    const page = box.closest("main") ?? document.body;
-    if (Math.abs(distance) < 1 || typeof page.animate !== "function") return;
-    if (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const timing = { duration: SLIDE_MS, easing: "ease-out" };
-    const from = (dy: number) => [{ transform: `translateY(${dy}px)` }, { transform: "none" }];
-    slides = [page.animate(from(distance), timing)];
-    if (header && Math.abs(headerExtra) >= 1 && page.contains(header)) slides.push(header.animate(from(headerExtra), timing));
+  /** Where the page is scrolled to with the field at the top of the screen, as far as the page goes. */
+  const target = () => {
+    const root = document.documentElement;
+    const end = Math.max(0, root.scrollHeight - window.innerHeight);
+    return Math.min(Math.max(window.scrollY + box.getBoundingClientRect().top - TOP_GAP, 0), end);
+  };
+
+  /** Moves the page to `to`, gliding unless the user asks for less motion, with the header (if any) `offset` behind. */
+  const glideTo = (to: number, header: HTMLElement | null = null, offset = 0) => {
+    stop();
+    const from = window.scrollY;
+    const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (Math.abs(to - from) < 1 || still || typeof requestAnimationFrame !== "function") {
+      window.scrollTo({ top: to, behavior: "instant" });
+      return;
+    }
+    const g: Glide = { from, to, at: from, speed: 0, t0: performance.now(), d0: from - to, v0: 0, header, offset, shift: offset, frame: 0 };
+    glide = g;
+    place(g);
+    g.frame = requestAnimationFrame(step);
+    window.addEventListener("touchstart", stop, { passive: true });
+    window.addEventListener("wheel", stop, { passive: true });
+  };
+
+  /** One frame of the glide: where a critically damped spring released at `t0` has got to by `now`. */
+  const step = (now: number) => {
+    const g = glide;
+    if (!g) return;
+    const w = SPRING_RATE;
+    const t = Math.max(0, now - g.t0) / 1000;
+    const fade = Math.exp(-w * t);
+    const d = (g.d0 + (g.v0 + w * g.d0) * t) * fade;
+    g.speed = (g.v0 - w * (g.v0 + w * g.d0) * t) * fade;
+    g.at = g.to + d;
+    if (Math.abs(d) < 0.5 && Math.abs(g.speed) < 10) {
+      g.at = g.to;
+      place(g);
+      stop();
+      return;
+    }
+    place(g);
+    g.frame = requestAnimationFrame(step);
+  };
+
+  /** Draws the glide where it has got to: the page scrolled, and the header the rest of its way behind. */
+  const place = (g: Glide) => {
+    window.scrollTo({ top: g.at, behavior: "instant" });
+    if (!g.header || g.offset === 0) return;
+    const span = g.to - g.from;
+    const done = Math.abs(span) < 1 ? 1 : Math.min(Math.max((g.at - g.from) / span, 0), 1);
+    g.shift = done >= 1 ? 0 : (1 - done) * g.offset;
+    g.header.style.transform = g.shift === 0 ? "" : `translateY(${g.shift}px)`;
+  };
+
+  /** The field has moved: the glide carries on towards its new place from where it is, at the speed it has. */
+  const retarget = (to: number) => {
+    const g = glide;
+    if (!g) return glideTo(to);
+    g.from = g.at;
+    g.to = to;
+    g.d0 = g.at - to;
+    g.v0 = g.speed;
+    g.t0 = performance.now();
+    g.offset = g.shift;
+  };
+
+  /** Ends the glide where it is, as the user scrolled or the field lost focus; the header goes back to its place. */
+  const stop = () => {
+    const g = glide;
+    if (!g) return;
+    glide = undefined;
+    cancelAnimationFrame(g.frame);
+    if (g.header) g.header.style.transform = "";
+    window.removeEventListener("touchstart", stop);
+    window.removeEventListener("wheel", stop);
   };
 
   const fit = () => {
@@ -99,7 +165,10 @@ export function phoneSearch(box: HTMLElement, input: HTMLInputElement, list: HTM
    */
   const onResize = () => {
     if (document.activeElement !== input) return;
-    if (raisedAt !== undefined && Date.now() - raisedAt < KEYBOARD_MS) box.scrollIntoView({ block: "start", behavior: "instant" });
+    if (raisedAt !== undefined && Date.now() - raisedAt < KEYBOARD_MS) {
+      const to = target();
+      if (glide || Math.abs(to - window.scrollY) >= 1) retarget(to);
+    }
     fit();
   };
   /** The page has moved under the field, as the user scrolled it: the list keeps to what is in sight. */
@@ -122,8 +191,7 @@ export function phoneSearch(box: HTMLElement, input: HTMLInputElement, list: HTM
   };
   /** Puts the header back, and stops following the keyboard and the page. */
   const lower = () => {
-    for (const a of slides) a.cancel();
-    slides = [];
+    stop();
     if (raised) document.documentElement.classList.remove(RAISED_CLASS);
     raised = false;
     raisedAt = undefined;
@@ -164,3 +232,22 @@ export function phoneSearch(box: HTMLElement, input: HTMLInputElement, list: HTM
     },
   };
 }
+
+/** The page's glide: from and to where it scrolls, where it is and how fast, and the spring's start. */
+interface Glide {
+  from: number;
+  to: number;
+  at: number;
+  speed: number;
+  /** When the spring was released, its distance to go then and its speed. */
+  t0: number;
+  d0: number;
+  v0: number;
+  header: HTMLElement | null;
+  /** How far the header is drawn behind its place when the glide sets off. */
+  offset: number;
+  /** How far behind its place the header is drawn now. */
+  shift: number;
+  frame: number;
+}
+
