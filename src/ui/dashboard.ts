@@ -205,6 +205,9 @@ function raceMath(id: string, eatenKcal: number, burnt: DayBurnt): HTMLElement {
   );
 }
 
+/** Numbers each bar's sum, so that the bar can point to it for assistive technology. */
+let raceCount = 0;
+
 /**
  * The energy eaten racing the calories burnt, in one bar (DR-62). The track is as long as the day's calories burnt
  * (today's projected to midnight: solid to now, hatched on) and ends at a finish line; the energy eaten fills it in
@@ -212,9 +215,6 @@ function raceMath(id: string, eatenKcal: number, burnt: DayBurnt): HTMLElement {
  * track marks where the BMR ends, so the rest up to the line is the active part. The scale is the larger of the two.
  * Without calories burnt, the energy eaten by meal fills the bar.
  */
-/** Numbers each bar's sum, so that the bar can point to it for assistive technology. */
-let raceCount = 0;
-
 function race(meals: Record<MealGroup, Totals>, eatenKcal: number, burnt: DayBurnt | undefined): HTMLElement {
   const mathId = `race-math-${++raceCount}`;
   const end = burnt?.total;
