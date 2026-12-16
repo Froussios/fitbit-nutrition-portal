@@ -230,7 +230,8 @@ export function dayBurnt(
       return t !== undefined && a !== undefined && a <= t ? [t - a] : [];
     }),
   );
-  const hourly = hourlyActive && usualBasal !== undefined ? projectedActive(day, now, hourlyActive) : undefined;
+  // As for the split, no projection from active calories that the total does not cover: the roll-ups disagree.
+  const hourly = hourlyActive && usualBasal !== undefined && (act === undefined || act <= total) ? projectedActive(day, now, hourlyActive) : undefined;
   if (hourly !== undefined) {
     const basal = usualBasal!;
     // What was burnt so far is the least the day can end with.

@@ -231,7 +231,7 @@ export async function fakeBackend(page: Page): Promise<void> {
       const points = [];
       for (let t = Date.parse(range.startTime); t < Date.parse(range.endTime); t += 3_600_000) {
         // The page's clock is Sydney's (playwright.config.ts), whatever this machine's is.
-        const local = new Date(t + 11 * 3_600_000);
+        const local = new Date(t + parseInt(OFFSET_SECONDS, 10) * 1000);
         const i = days.indexOf(local.toISOString().slice(0, 10));
         if (i < 0) continue;
         const hour = local.getUTCHours();

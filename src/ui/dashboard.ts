@@ -400,7 +400,8 @@ export function renderDaySummary({
     );
   const t = totals(dayEntries);
   const meals = byMealGroup(dayEntries);
-  // Today's calories burnt run on to midnight at a usual day's rate (DR-62); another day's are complete.
+  // Today's calories burnt are projected to midnight: a usual day's BMR plus activity hour by hour (DR-63), or at a
+  // usual day's rate without the figures by hour (DR-62); another day's are complete.
   const out = burnt && dayBurnt(day, today, now, burnt, activeBurnt, hourlyActive);
   return el(
     "div",

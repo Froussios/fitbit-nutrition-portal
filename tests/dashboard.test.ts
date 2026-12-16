@@ -59,6 +59,10 @@ describe("dashboard sums", () => {
       const at = new Date(2026, 10, 19, 13);
       // A usual BMR of 1,700, and 200 + 13 × 20 + 300 = 760 active.
       expect(dayBurnt("2026-11-19", "2026-11-19", at, burnt, active, hourly(morning))).toEqual({ total: 2460, soFar: 900, basal: 1700, active: 760 });
+      // Never less than what was burnt so far: 2,600 by 1 pm is ahead of 1,700 + 760.
+      expect(dayBurnt("2026-11-19", "2026-11-19", at, new Map([...burnt, ["2026-11-19", 2600]]), active, hourly(morning))).toEqual({ total: 2600, soFar: 2600, basal: 1700, active: 900 });
+      // Active calories above the total so far: the roll-ups disagree, so the daily projection.
+      expect(dayBurnt("2026-11-19", "2026-11-19", at, burnt, new Map([...active, ["2026-11-19", 1000]]), hourly(morning))?.total).toBe(2400);
       // Without a usual BMR it falls back to the daily projection.
       expect(dayBurnt("2026-11-19", "2026-11-19", at, burnt, undefined, hourly(morning))).toEqual({ total: 2400, soFar: 900 });
     });

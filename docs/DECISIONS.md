@@ -1021,7 +1021,11 @@ not vary, and the day burns one BMR by midnight. Not a typical hour per weekday:
 overfitting.
 **Consequence.** One more request to Google Health per week listing for today, with the activity scope. A day unlike
 the 6 before it, such as a run at an unusual hour, is projected as a usual one until its activity is recorded. An hour
-with no activity after the last sync is projected, not taken as quiet, until a later hour has activity.
+with no activity after the last sync is projected, not taken as quiet, until a later hour has activity. The sync time
+within an hour is not known, so the part of the last synced hour after the sync is counted nowhere, and the hour under
+way is scaled from the clock: the day comes out a little low, never high. If the hourly and daily roll-ups disagree,
+the bar's active share follows the hourly one and the floor the daily one; active calories so far above the total so
+far fall back to DR-62's projection.
 **Reopen if.** V15 turns out otherwise (for example, unsynced hours come back as 0 and quiet hours as missing), or the
 projection misleads in use.
 

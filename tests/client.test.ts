@@ -267,6 +267,24 @@ describe("HealthClient.dailyCaloriesBurnt (DR-46)", () => {
     expect((calls[1]!.body as { pageToken?: string }).pageToken).toBe("p2");
   });
 
+  it("adds up a local hour that comes twice, at the end of daylight saving", async () => {
+    // Two windows an hour apart that the local clock gives the same hour, whatever this machine's time zone.
+    const first = new Date(2026, 3, 5, 2);
+    const second = new Date(first.getTime() + 3_600_000);
+    const { client } = capture([
+      {
+        rollupDataPoints: [
+          { startTime: first.toISOString(), activeEnergyBurned: { kcalSum: 10 } },
+          { startTime: second.toISOString(), activeEnergyBurned: { kcalSum: 15 } },
+        ],
+      },
+    ]);
+    const hourly = await client.hourlyActiveCaloriesBurnt(new Date(2026, 3, 5), new Date(2026, 3, 6));
+    const day = hourly.get("2026-04-05")!;
+    if (second.getHours() === first.getHours()) expect(day[first.getHours()]).toBe(25);
+    else expect([day[first.getHours()], day[second.getHours()]]).toEqual([10, 15]);
+  });
+
   it("rolls up the active share the same way, keeping a day with none (DR-62)", async () => {
     const { calls, client } = capture([
       {
