@@ -39,6 +39,7 @@ revision `20261030`), Google's documentation as indexed by search, and live HTTP
 | V11 | **One sign-in can return an access token and an ID token together.** `response_type=token id_token` with `openid` and both nutrition scopes returned both, each lasting 60 minutes, with a valid signature, audience and nonce. Google's token client never returns an ID token. `sub` and `healthUserId` are different values, so they cannot be compared. In desktop Chrome the popup kept its `window.opener` link and closed itself. | Real account in desktop Chrome, twice, 7 November 2026 |
 | V12 | A nutrition log refers to its unit as `users/me/dataTypes/food-measurement-unit/dataPoints/<n>`, while the unit list names the same unit under the user's own ID (`users/<user ID>/…/<n>`). The user part must not be compared as written ([#74](https://github.com/Froussios/fitbit-nutrition-portal/pull/74)). | Owner's debug log from real use, 7 November 2026 |
 | V13 | **Calories burnt are a roll-up only.** `total-calories` has no `DataPoint` field, so it cannot be listed; `dailyRollUp` returns `totalCalories.kcalSum` per civil-day window, from all sources, leaving out wearable data from times the device was not worn. Its range is civil (`CivilTimeInterval`, end excluded), at most 14 days and 14 results a page; a range that is not a whole number of windows truncates the last one, which is how the dashboard asks for today so far. Not confirmed yet: that `googlehealth.activity_and_fitness.readonly` is the scope that covers it (the discovery document lists every read scope on every method), that today's figure is only what was burnt so far, and what a day without a device returns (DR-46). | Discovery document, revision `20261118` |
+| V14 | **The active share of the calories burnt rolls up the same way.** `active-energy-burned` is rolled up with `dailyRollUp` like `total-calories`, returning `activeEnergyBurned.kcalSum`: energy burnt by activity, without the basal energy. Total calories include the BMR, so total − active is the BMR's share. Not confirmed yet against a real account: that the activity read scope covers it, and that both roll-ups agree on a day (DR-62). | Discovery document, revision `20261118` (`ActiveEnergyBurned`, `BasalEnergyBurned`) |
 
 ## 3. Components
 
@@ -168,16 +169,19 @@ listing (DR-38). The day itself is in the totals card beside the log (DR-55).
 
 With the optional activity scope, the dashboard also rolls up `total-calories` over the same 7 days
 (`dataPoints:dailyRollUp`, one request per week listing, so polling refreshes it) and sets each day's calories burnt
-against the energy eaten: the totals card's ring and a line on each day's energy column, with the day's surplus or
-deficit above it. The viewed day is today's up to the current local time. Without
-the scope no request is made and the dashboard draws as before (DR-46).
+against the energy eaten: the totals card's bar and a line on each day's energy column, with the day's surplus or
+deficit above it. The viewed day is today's up to the current local time. A second roll-up, of `active-energy-burned`
+over the same days, splits the calories burnt into the BMR (total − active) and activity for the totals card (V14); if
+it fails, the card shows the total alone. Without the scope no request is made and the dashboard draws as before
+(DR-46, DR-62).
 
 Beside the log card, a totals card sums up the same day (`renderDaySummary`): the signed difference between the energy
-eaten and the calories burnt, with both beside it, a ring of energy by meal drawn round to the calories burnt
-(`ringChart`), and each macronutrient's grams and share of the energy. It is redrawn with the dashboard from the same
+eaten and the calories burnt, today's projected to midnight (`dayBurnt`); a bar of the energy eaten by meal on a track
+as long as the calories burnt, with the sum behind the difference on hover, focus or tap; and each macronutrient's
+grams and share of the energy (DR-62). It is redrawn with the dashboard from the same
 figures, the week's included. The log card alone sets the height of their row: the totals card is a CSS size container
 (`container: day-card / size`) stretched to the row, so it never makes the page taller, and container queries on its
-height show a larger ring and the ring's legend from 250px, and the 7 days ending on the day from 340px. The week's
+height show a thicker bar and each meal's energy from 250px, and the 7 days ending on the day from 340px. The week's
 columns grow with the card up to 160px and no further, so a long log card, as with a saved meal's ingredients, leaves
 space under them rather than stretching them. Below 720px for the row it goes under the log, with the legend but not the
 week (DR-47, DR-49).

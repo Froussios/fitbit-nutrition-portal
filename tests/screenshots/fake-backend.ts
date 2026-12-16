@@ -212,6 +212,18 @@ export async function fakeBackend(page: Page): Promise<void> {
         }),
       );
     }
+    // The active share: a BMR of 1,700 kcal a day, so 1 pm's 1,450 is 1,450 − 920 = 530 active so far.
+    if (path === "users/me/dataTypes/active-energy-burned/dataPoints:dailyRollUp") {
+      const days = [-6, -5, -4, -3, -2, -1, 0].map(day);
+      return route.fulfill(
+        json({
+          rollupDataPoints: days.map((d, i) => {
+            const [year, month, dd] = d.split("-").map(Number);
+            return { civilStartTime: { date: { year, month, day: dd } }, activeEnergyBurned: { kcalSum: i === 6 ? 530 : 650 + (i % 3) * 120 } };
+          }),
+        }),
+      );
+    }
     return route.fulfill(json({ error: { code: 404, message: `Not faked: ${route.request().method()} ${path}` } }, 404));
   });
 

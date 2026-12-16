@@ -242,4 +242,21 @@ describe("HealthClient.dailyCaloriesBurnt (DR-46)", () => {
     expect((calls[1]!.body as { pageToken?: string }).pageToken).toBe("p2");
     expect((calls[1]!.body as { range: unknown }).range).toEqual((calls[0]!.body as { range: unknown }).range);
   });
+  it("rolls up the active share the same way, keeping a day with none (DR-62)", async () => {
+    const { calls, client } = capture([
+      {
+        rollupDataPoints: [
+          { civilStartTime: civil(2026, 11, 18), activeEnergyBurned: { kcalSum: 612.5 } },
+          { civilStartTime: civil(2026, 11, 19), activeEnergyBurned: { kcalSum: 0 } },
+          { civilStartTime: civil(2026, 11, 17), activeEnergyBurned: {} },
+        ],
+      },
+    ]);
+    const active = await client.dailyActiveCaloriesBurnt("2026-11-17", "2026-11-19");
+    expect([...active]).toEqual([
+      ["2026-11-18", 612.5],
+      ["2026-11-19", 0],
+    ]);
+    expect(calls[0]!.url.pathname).toBe("/v4/users/me/dataTypes/active-energy-burned/dataPoints:dailyRollUp");
+  });
 });

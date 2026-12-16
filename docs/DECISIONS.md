@@ -681,7 +681,7 @@ day's figures appear twice on the page, in brief beside the log and in full in t
 **Reopen if.** The log card's content is ever shorter than the summary at rest (it would scroll), the owner wants the
 summary on a phone above the log or hidden, or targets are added (DR-38).
 **Revised by DR-49** (20 November 2026): the card fills the height the log card gives it, with a ring in place of the
-slim bar, and a signed difference.
+slim bar, and a signed difference. **Revised by DR-62** (16 December 2026): one bar racing eaten against burnt.
 
 ### DR-48 Each meal's summary closes its entries in the diary, with a bar of its macronutrients to scale
 Revised by DR-55: the summary heads its meal's entries, with the meal's glyph and name, and has its energy in the energy column.
@@ -711,6 +711,7 @@ from another app has no bar, and two meals of similar logged energy can differ a
 types merged as on the dashboard.
 
 ### DR-49 The totals card fills the height the log card gives it, and signs the difference
+Revised by DR-62: one bar racing the energy eaten against the calories burnt replaces the ring.
 **Decision.** The totals card beside the log (DR-47) keeps its place and its rule that the log card alone sets the
 row's height, but shows more as that height grows. Always: the difference as its strongest figure, now signed eaten −
 burnt as on the dashboard's energy chart (DR-46): "−340 kcal deficit", "+200 kcal surplus" or "Even", with Eaten and
@@ -964,3 +965,38 @@ that day: the header should slide away with a quick animation as it goes out of 
 while searching; it is back as soon as the search loses focus. A short page can't scroll the field all the way up; then
 it goes as far as the page allows.
 **Reopen if.** The jump is more trouble than the room it gives, or the day needs to stay in sight while searching.
+
+### DR-62 The totals card races the energy eaten against the calories burnt, projected to midnight, in one bar
+Revises DR-49's ring.
+**Decision.** In the totals card beside the log, the ring by meal and its percentage ("414%", "of burnt") give way to
+one bar. Its track is as long as the day's calories burnt and ends at a finish line; the energy eaten fills it in its
+meals' colours, and whatever was eaten past the line takes a surplus colour of its own (`--over`, a red). The scale is
+the larger of the two. A soft triangle under the track marks where the BMR ends, so from it to the finish line is what
+activity burnt. Today's calories burnt are projected to midnight: what was burnt so far, then the rest of the day at a
+usual day's rate (the average of the complete days of the 7 loaded), never less than a usual day, since today's figure
+lags behind the last sync and leaves out time a wearable was not worn (DR-46). The track is solid up to what was burnt
+so far and hatched on to the projection, and the headline is eaten − projected burnt, "−1,445 kcal deficit by
+midnight"; another day's figures are complete. Without a complete day to go by, today's figure is what was burnt so
+far, without "by midnight". Hovering, focusing or tapping the bar shows the sum behind the headline: Eaten, − BMR,
+− Active, then the deficit or surplus, in figures as shown so that they add up, each line keyed by its mark on the bar
+(the meals' fill, the triangle, the triangle to the line, the red), and for today a note keyed by the hatch:
+"Projected to midnight, 1,020 kcal burnt so far". The BMR is total − active, from one more roll-up of
+`active-energy-burned` (V14); today's to midnight is a usual day's BMR, or today's rate so far without one, and activity
+the rest, never less than so far. If the active share fails to load, the sum is Eaten − Burnt. Without the activity
+scope the bar is the energy eaten by meal, with no sum. The fork and flame beside the headline and the burnt key in the
+meals' legend are gone: the sum has the figures.
+**Why.** Owner request (16 December 2026): "400% what? This is hard to understand"; a progress bar of consumption
+racing against calories burnt, with burnt a projection to the end of the day. Of three single-bar options mocked up
+(burnt as a band with eaten inside, burnt as the track that eaten fills, and an eaten bar with two marks), the owner
+chose the track, after asking for one bar rather than two; then: eaten past the line in another colour; no legend or
+explanations under the bar, the values in a tooltip; the tooltip shows the sum consumed − BMR − burnt. Total calories
+already include the BMR, so subtracting it from them would count it twice: the sum is eaten − BMR − active, which is
+eaten − total. Then a second, softer marker for the BMR, explained in the tooltip.
+**Consequence.** One more request to Google Health per week listing with the activity scope. Today's headline is an
+estimate that moves through the day as the projection does; a quiet day reads as a usual one until it ends. The card is
+about 30px taller on a phone, where the macronutrients now sit under the bar rather than beside a ring. The figures
+eaten and burnt are only in the sum, not printed on the card. Today's column in the week under the card (and the line
+on a day with nothing logged) keeps the calories burnt so far, as on the dashboard (DR-46), so it can differ from the
+projected figure in the headline. The projection is worked out at each redraw of the card, which polling brings about.
+**Reopen if.** V14 turns out otherwise, the projection misleads (for example a day off from a wearable), or the owner
+wants the figures on the card again.
