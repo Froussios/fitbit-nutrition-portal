@@ -137,3 +137,20 @@ export function niceScale(max: number, maxSteps = 5): { max: number; step: numbe
   const step = [1, 2, 2.5, 5, 10, 20, 25, 50].map((m) => round(m * power)).find((s) => Math.ceil(max / s - 1e-9) <= maxSteps)!;
   return { max: round(Math.ceil(max / step - 1e-9) * step), step };
 }
+
+/** How far through the civil day `now` is, from 0 at midnight to 1 at the next, in local time. */
+export function dayElapsed(now: Date): number {
+  return (now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds()) / 86400;
+}
+
+/**
+ * Today's calories burnt projected to midnight: what was burnt so far, then the rest of the day at the rate of a usual
+ * day (`usual`, the average of recent complete days). Never less than a usual day, since today's figure lags behind the
+ * last device sync and leaves out time a wearable was not worn (DR-46): a day only counts as above usual once it is
+ * ahead of a usual day's pace. Undefined without a usual day to go by.
+ */
+export function projectedBurnt(soFar: number, elapsed: number, usual: number | undefined): number | undefined {
+  if (usual === undefined) return undefined;
+  const rest = Math.min(Math.max(1 - elapsed, 0), 1);
+  return Math.max(usual, soFar + rest * usual);
+}
