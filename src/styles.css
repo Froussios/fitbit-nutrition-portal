@@ -728,8 +728,8 @@ button.day-pick svg { display: block; width: 1em; height: 1em; }
  * The day's totals beside the log (DR-47, DR-49). The log card alone sets the row's height: the totals card is sized as
  * if empty (a size container) and stretched to the row, so it never makes the page taller. What it shows follows the
  * height it is given: at rest the difference, the race of eaten against burnt and the macronutrients; taller, as when
- * a food is picked, thicker lanes, then the meals' legend, then the week, whose columns stop growing at 160px. It scrolls in the card if
- * it ever overflows. Below 720px for the row (a phone, or beside the open chat) the log takes the whole width and the
+ * a food is picked, a thicker bar, then the meals' legend, then the week, whose columns stop growing at 160px. It
+ * scrolls in the card if it ever overflows. Below 720px for the row (a phone, or beside the open chat) the log takes the whole width and the
  * summary goes under it, with the legend but not the week, which the dashboard has.
  */
 .log-area { container: log-area / inline-size; }

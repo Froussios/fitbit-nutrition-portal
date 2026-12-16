@@ -995,6 +995,8 @@ eaten − total. Then a second, softer marker for the BMR, explained in the tool
 **Consequence.** One more request to Google Health per week listing with the activity scope. Today's headline is an
 estimate that moves through the day as the projection does; a quiet day reads as a usual one until it ends. The card is
 about 30px taller on a phone, where the macronutrients now sit under the bar rather than beside a ring. The figures
-eaten and burnt are only in the sum, not printed on the card.
+eaten and burnt are only in the sum, not printed on the card. Today's column in the week under the card (and the line
+on a day with nothing logged) keeps the calories burnt so far, as on the dashboard (DR-46), so it can differ from the
+projected figure in the headline. The projection is worked out at each redraw of the card, which polling brings about.
 **Reopen if.** V14 turns out otherwise, the projection misleads (for example a day off from a wearable), or the owner
 wants the figures on the card again.

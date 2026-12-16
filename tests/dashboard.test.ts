@@ -34,6 +34,8 @@ describe("dashboard sums", () => {
     // Without a usual BMR, today's rate so far: 1,200 by 6 pm is 1,600 a day.
     expect(dayBurnt("2026-11-19", "2026-11-19", evening, burnt, new Map([["2026-11-19", 300]]))).toEqual({ total: 2400, soFar: 1500, basal: 1600, active: 800 });
     expect(dayBurnt("2026-11-16", "2026-11-19", evening, burnt, active)).toBeUndefined();
+    // Before a quarter of the day has gone, today's rate swings too much to split by: the total alone.
+    expect(dayBurnt("2026-11-19", "2026-11-19", new Date(2026, 10, 19, 3), new Map([...burnt, ["2026-11-19", 200]]), new Map([["2026-11-19", 20]]))).toEqual({ total: 2400, soFar: 200 });
   });
 
   it("adds up energy and macronutrients, counting a missing one as 0 g", () => {
@@ -304,6 +306,9 @@ describe("dashboard view", () => {
       expect(view.querySelector<HTMLElement>(".race-finish")?.style.left).toBe("100%");
       expect(view.querySelector(".race-projected, .race-over, .race-bmr")).toBeNull();
       expect(view.querySelector(".race")?.getAttribute("aria-label")).toBe("Eaten 1,200 kcal, burnt 1,500 kcal");
+      // The sum is the bar's description for assistive technology.
+      const math = view.querySelector(".race-math")!;
+      expect(view.querySelector(".race")?.getAttribute("aria-describedby")).toBe(math.id);
       // Without the active share, the sum is eaten − burnt.
       expect(sum(view)).toEqual(["Eaten1,200", "Burnt−1,500", "Deficit−300 kcal"]);
       expect(view.textContent).not.toContain("midnight");

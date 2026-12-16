@@ -170,7 +170,8 @@ export interface DayBurnt {
  * The calories burnt on `day` (kcal by YYYY-MM-DD in `burnt`, and the active share of them in `active`), as the totals
  * card shows them. Total calories include the basal metabolic rate (BMR), so the basal share is total − active. Today's
  * total is projected to midnight (`projectedBurnt`), and so is its split: the BMR at a usual day's (it barely changes
- * from day to day), or at today's rate so far without one, and activity the rest, never less than so far.
+ * from day to day), or at today's rate so far without one once a quarter of the day has gone (earlier, that rate swings
+ * too much), and activity the rest, never less than so far.
  */
 export function dayBurnt(
   day: string,
@@ -194,7 +195,7 @@ export function dayBurnt(
     const a = active?.get(d);
     return t !== undefined && a !== undefined && a <= t ? [t - a] : [];
   });
-  const usualBasal = basals.length ? basals.reduce((x, y) => x + y, 0) / basals.length : elapsed > 0 ? (total - act) / elapsed : undefined;
+  const usualBasal = basals.length ? basals.reduce((x, y) => x + y, 0) / basals.length : elapsed >= 0.25 ? (total - act) / elapsed : undefined;
   if (usualBasal === undefined) return { total: projected, soFar: total };
   const basal = Math.min(usualBasal, projected - act);
   return { total: projected, soFar: total, basal, active: projected - basal };
