@@ -162,13 +162,18 @@ function balance(eatenKcal: number, burntKcal: number, projected: boolean): HTML
   return el("p", { class: "day-delta" }, el("strong", {}, signed(gap)), ` ${energyLabel()} ${gap < 0 ? "deficit" : "surplus"}${when}`);
 }
 
-/** Lays out a `race-math` row: what it is, and its figure. */
-const mathRow = (cls: string, name: string, figure: string) => el("div", { class: cls }, el("dt", {}, name), el("dd", {}, figure));
+/** A key drawn like the bar's mark it explains: the eaten fill, the BMR's triangle, the finish line, a surplus, the hatch. */
+type MathKey = "eaten" | "bmr" | "active" | "burnt" | "over" | "projected" | "none";
+const mathKey = (key: MathKey) => el("span", { class: `race-key race-key-${key}`, "aria-hidden": "true" });
+
+/** Lays out a `race-math` row: the key to its mark on the bar, what it is, and its figure. */
+const mathRow = (cls: string, key: MathKey, name: string, figure: string) => el("div", { class: cls }, el("dt", {}, mathKey(key), name), el("dd", {}, figure));
 
 /**
  * The sum behind the headline, shown on hovering, focusing or tapping the bar (DR-62): eaten − BMR − active = the
  * balance, in figures as shown, so that they add up. Total calories burnt include the BMR, so without the split it is
- * eaten − burnt. Today's burnt are projected to midnight, as a note under the sum says.
+ * eaten − burnt. Each line is keyed by the mark it stands for on the bar, so that the sum also teaches the bar: the
+ * BMR is up to the triangle, activity from the triangle to the finish line, a surplus is red, and the hatch projected.
  */
 function raceMath(eatenKcal: number, burnt: DayBurnt): HTMLElement {
   const shown = (kcal: number) => Math.round(energyValue(kcal));
@@ -183,14 +188,14 @@ function raceMath(eatenKcal: number, burnt: DayBurnt): HTMLElement {
     el(
       "dl",
       {},
-      mathRow("race-math-eaten", "Eaten", formatNumber(eaten, 0)),
+      mathRow("race-math-eaten", "eaten", "Eaten", formatNumber(eaten, 0)),
       ...(basal !== undefined
-        ? [mathRow("", "BMR", minus(basal)), mathRow("", "Active", minus(total - basal))]
-        : [mathRow("", "Burnt", minus(total))]),
+        ? [mathRow("", "bmr", "BMR", minus(basal)), mathRow("", "active", "Active", minus(total - basal))]
+        : [mathRow("", "burnt", "Burnt", minus(total))]),
       el("hr", {}),
-      mathRow("race-math-sum", gap === 0 ? "Even" : gap < 0 ? "Deficit" : "Surplus", `${signed(gap)} ${energyLabel()}`),
+      mathRow("race-math-sum", gap > 0 ? "over" : "none", gap === 0 ? "Even" : gap < 0 ? "Deficit" : "Surplus", `${signed(gap)} ${energyLabel()}`),
     ),
-    burnt.soFar !== undefined && el("p", {}, `Burnt projected to midnight, ${energyShown(shown(burnt.soFar))} so far`),
+    burnt.soFar !== undefined && el("p", {}, mathKey("projected"), `Projected to midnight, ${energyShown(shown(burnt.soFar))} burnt so far`),
   );
 }
 
