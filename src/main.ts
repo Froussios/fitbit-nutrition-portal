@@ -231,7 +231,7 @@ class App {
   private burnt?: Map<string, number>;
   /** The active share of `burnt`, for the totals card's split into BMR and activity (DR-62); undefined if it failed. */
   private activeBurnt?: Map<string, number>;
-  /** Active calories by hour over the 7 days ending today, for today's projection (DR-63); undefined if not today or failed. */
+  /** Active calories by hour over the 7 days ending today, for today's projection (DR-64); undefined if not today or failed. */
   private hourlyActive?: Map<string, (number | undefined)[]>;
   private burntDay?: string;
   private burntError = "";
@@ -2038,7 +2038,7 @@ class App {
     const header = el(
       "header",
       { class: "top" },
-      el("h1", {}, "Food Diary"),
+      el("h1", {}, el("img", { class: "app-icon", src: "icon.svg", alt: "", width: "28", height: "28" }), "Food Diary"),
       signedIn &&
         this.ready &&
         el(

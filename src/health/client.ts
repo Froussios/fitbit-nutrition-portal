@@ -101,7 +101,7 @@ export class HealthClient {
 
   /**
    * The active calories burnt in each local clock hour from `start` (a local midnight) to `end`, keyed by civil date,
-   * each day an array by hour (0–23) with a gap for an hour that has no data (DR-63). From a physical-time roll-up in
+   * each day an array by hour (0–23) with a gap for an hour that has no data (DR-64). From a physical-time roll-up in
    * one-hour windows; at most 90 days.
    */
   async hourlyActiveCaloriesBurnt(start: Date, end: Date): Promise<Map<string, (number | undefined)[]>> {

@@ -21,7 +21,7 @@ describe("dashboard sums", () => {
     expect(projectedBurnt(1500, 0.75, undefined)).toBeUndefined();
   });
 
-  describe("today's activity, projected hour by hour (DR-63)", () => {
+  describe("today's activity, projected hour by hour (DR-64)", () => {
     /** A day of activity by hour: 20 kcal an hour, and `walk` kcal from 6 to 7 pm. */
     const usual = (walk: number) => Array.from({ length: 24 }, (_, h) => (h === 18 ? walk : 20));
     const hourly = (today: (number | undefined)[]) =>

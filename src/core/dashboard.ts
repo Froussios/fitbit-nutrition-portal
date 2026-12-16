@@ -167,7 +167,7 @@ function median(values: readonly number[]): number {
 }
 
 /**
- * Today's active calories projected to midnight, hour by hour (DR-63): what activity burnt so far, then each hour left
+ * Today's active calories projected to midnight, hour by hour (DR-64): what activity burnt so far, then each hour left
  * at its typical figure, the median of that hour over the 6 days before. Activity is not spread evenly over a day, so
  * an evening walk is expected in the evening. Hours after the last one with activity recorded count as left even if
  * they have passed, since today's figure lags behind the last device sync; the hour under way counts for what is left
@@ -207,7 +207,7 @@ export interface DayBurnt {
  * from day to day), or at today's rate so far without one once a quarter of the day has gone (earlier, that rate swings
  * too much), and activity the rest, never less than so far. With today's active calories by hour (`hourlyActive`) and a
  * usual BMR, today's projection is instead a whole day's BMR, which is burnt by midnight whatever happens, plus the
- * activity projected hour by hour (`projectedActive`, DR-63).
+ * activity projected hour by hour (`projectedActive`, DR-64).
  */
 export function dayBurnt(
   day: string,

@@ -970,7 +970,7 @@ it goes as far as the page allows.
 **Reopen if.** The jump is more trouble than the room it gives, or the day needs to stay in sight while searching.
 
 ### DR-62 The totals card races the energy eaten against the calories burnt, projected to midnight, in one bar
-Revises DR-49's ring. Revised by DR-63: today's projection is a day's BMR plus activity hour by hour.
+Revises DR-49's ring. Revised by DR-64: today's projection is a day's BMR plus activity hour by hour.
 **Decision.** In the totals card beside the log, the ring by meal and its percentage ("414%", "of burnt") give way to
 one bar. Its track is as long as the day's calories burnt and ends at a finish line; the energy eaten fills it in its
 meals' colours, and whatever was eaten past the line takes a surplus colour of its own (`--over`, a red). The scale is
@@ -1004,7 +1004,25 @@ projected figure in the headline. The projection is worked out at each redraw of
 **Reopen if.** V14 turns out otherwise, the projection misleads (for example a day off from a wearable), or the owner
 wants the figures on the card again.
 
-### DR-63 Today's calories burnt are projected as a day's BMR plus activity hour by hour
+### DR-63 The app's icon is a bitten sun in the evening sky
+**Decision.** The app has an icon: Dusk's lamplight amber sun (DR-55), with a bite out of its upper right, on the
+evening sky's navy, in a rounded square. `public/icon.svg` is the source; `favicon.ico` (16, 32 and 48px),
+`apple-touch-icon.png` (180px, square, for iOS to round), `icon-192.png`, `icon-512.png` and a full-bleed
+`icon-maskable-512.png` are drawn from it. `index.html` links the favicons, the touch icon and
+`manifest.webmanifest`, which gives a home screen its name and icons. The manifest's display is `browser`: a shortcut
+on a home screen opens the app in a browser tab, as now, because sign-in goes through Google's popup (DR-09), which a
+standalone window would put at risk. The header shows the icon before the app's name, except where the page is 480px
+wide or less, as on a phone, whose header has no room to spare on its one line (DR-53).
+**Why.** Owner request (16 December 2026): design an icon, starting with several ideas. Of nine mocked up (a sun on a
+plate, the macronutrients as a ring, a notebook with a fork, a fork cut out of the sun, a bowl, and variants), the
+owner chose the bitten sun for its simplicity; the notebook was "at the edge of what a small icon can display".
+**Consequence.** Browsers show the icon in tabs, bookmarks and history; Android and iOS use it for a shortcut added to
+the home screen. Changing the icon means redrawing the PNGs and the ICO from the SVG. The Claude connector's own pages
+(`mcp/`) have no icon: their Content Security Policy loads nothing but their own style and script.
+**Reopen if.** The app should open as an installed app in its own window, or the owner wants the icon on the phone
+header too.
+
+### DR-64 Today's calories burnt are projected as a day's BMR plus activity hour by hour
 Revises DR-62's projection.
 **Decision.** Today's calories burnt at midnight are a whole day's BMR (the usual one, total − active averaged over the
 days before), plus the active calories so far, plus each hour still to come at its typical active figure: the median
@@ -1028,4 +1046,3 @@ the bar's active share follows the hourly one and the floor the daily one; activ
 far fall back to DR-62's projection.
 **Reopen if.** V15 turns out otherwise (for example, unsynced hours come back as 0 and quiet hours as missing), or the
 projection misleads in use.
-

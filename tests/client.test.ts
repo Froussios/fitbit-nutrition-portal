@@ -242,7 +242,7 @@ describe("HealthClient.dailyCaloriesBurnt (DR-46)", () => {
     expect((calls[1]!.body as { pageToken?: string }).pageToken).toBe("p2");
     expect((calls[1]!.body as { range: unknown }).range).toEqual((calls[0]!.body as { range: unknown }).range);
   });
-  it("rolls up the active share by local hour for today's projection (DR-63)", async () => {
+  it("rolls up the active share by local hour for today's projection (DR-64)", async () => {
     const at = (d: number, h: number) => new Date(2026, 10, d, h).toISOString();
     const { calls, client } = capture([
       {

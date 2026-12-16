@@ -42,7 +42,7 @@ export interface DashboardOptions {
    * leaves the split out.
    */
   readonly activeBurnt?: ReadonlyMap<string, number>;
-  /** The active calories by hour over the 7 days ending today, for today's projection (DR-63); undefined falls back to the daily one. */
+  /** The active calories by hour over the 7 days ending today, for today's projection (DR-64); undefined falls back to the daily one. */
   readonly hourlyActive?: HourlyKcal;
   /** Said under the week's summary when the calories burnt could not be loaded. */
   readonly burntStatus?: string;
@@ -400,7 +400,7 @@ export function renderDaySummary({
     );
   const t = totals(dayEntries);
   const meals = byMealGroup(dayEntries);
-  // Today's calories burnt are projected to midnight: a usual day's BMR plus activity hour by hour (DR-63), or at a
+  // Today's calories burnt are projected to midnight: a usual day's BMR plus activity hour by hour (DR-64), or at a
   // usual day's rate without the figures by hour (DR-62); another day's are complete.
   const out = burnt && dayBurnt(day, today, now, burnt, activeBurnt, hourlyActive);
   return el(
