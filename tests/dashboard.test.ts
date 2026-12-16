@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
-import { averageBurnt, averageEnergy, byMealGroup, dailyTotals, dayBurnt, dayElapsed, macroEnergy, mealGroup, niceScale, projectedBurnt, totals, type DashboardEntry } from "../src/core/dashboard";
+import { averageBurnt, averageEnergy, byMealGroup, dailyTotals, dayBurnt, dayElapsed, macroEnergy, mealGroup, niceScale, projectedActive, projectedBurnt, totals, type DashboardEntry } from "../src/core/dashboard";
 import { nutritionDaysFilter } from "../src/core/time";
 import { stackedColumns } from "../src/ui/charts";
 import { dayTotalsHeading, renderDashboard, renderDaySummary } from "../src/ui/dashboard";
@@ -19,6 +19,49 @@ describe("dashboard sums", () => {
     expect(projectedBurnt(2000, 0.75, 2400)).toBe(2600);
     expect(projectedBurnt(2600, 1, 2400)).toBe(2600);
     expect(projectedBurnt(1500, 0.75, undefined)).toBeUndefined();
+  });
+
+  describe("today's activity, projected hour by hour (DR-63)", () => {
+    /** A day of activity by hour: 20 kcal an hour, and `walk` kcal from 6 to 7 pm. */
+    const usual = (walk: number) => Array.from({ length: 24 }, (_, h) => (h === 18 ? walk : 20));
+    const hourly = (today: (number | undefined)[]) =>
+      new Map<string, (number | undefined)[]>([
+        ["2026-11-13", usual(300)],
+        ["2026-11-14", usual(300)],
+        ["2026-11-15", usual(0)],
+        ["2026-11-16", usual(300)],
+        ["2026-11-17", usual(900)],
+        ["2026-11-18", usual(300)],
+        ["2026-11-19", today],
+      ]);
+    const morning = Array.from({ length: 24 }, (_, h) => (h < 10 ? 20 : undefined));
+
+    it("adds each hour left at its median over the 6 days before, so the evening walk is still to come", () => {
+      // 10:30: 210 so far, the half of 10 o'clock left, then 12 quiet hours at 20 and 6 pm at the median 300.
+      expect(projectedActive("2026-11-19", new Date(2026, 10, 19, 10, 30), hourly(morning.map((k, h) => (h === 10 ? 10 : k))))).toBe(210 + 10 + 12 * 20 + 300);
+      // At 8 pm with the walk done, only the quiet hours are left.
+      const evening = usual(250).map((k, h) => (h <= 20 ? k : undefined));
+      expect(projectedActive("2026-11-19", new Date(2026, 10, 19, 20, 0), hourly(evening))).toBe(20 * 20 + 250 + 20 + 3 * 20);
+    });
+
+    it("counts hours after the last one with activity as still to come, since today's figure lags behind the last sync", () => {
+      // At 1 pm, nothing synced since 9 am: 10 am to midnight are all projected.
+      expect(projectedActive("2026-11-19", new Date(2026, 10, 19, 13), hourly(morning))).toBe(200 + 13 * 20 + 300);
+    });
+
+    it("has no projection without a day before with activity", () => {
+      expect(projectedActive("2026-11-19", new Date(2026, 10, 19, 13), new Map([["2026-11-19", morning]]))).toBeUndefined();
+    });
+
+    it("projects today's burnt as a whole day's BMR plus the activity projected by hour", () => {
+      const burnt = new Map([["2026-11-17", 2300], ["2026-11-18", 2500], ["2026-11-19", 900]]);
+      const active = new Map([["2026-11-17", 600], ["2026-11-18", 800], ["2026-11-19", 200]]);
+      const at = new Date(2026, 10, 19, 13);
+      // A usual BMR of 1,700, and 200 + 13 × 20 + 300 = 760 active.
+      expect(dayBurnt("2026-11-19", "2026-11-19", at, burnt, active, hourly(morning))).toEqual({ total: 2460, soFar: 900, basal: 1700, active: 760 });
+      // Without a usual BMR it falls back to the daily projection.
+      expect(dayBurnt("2026-11-19", "2026-11-19", at, burnt, undefined, hourly(morning))).toEqual({ total: 2400, soFar: 900 });
+    });
   });
 
   it("splits a day's calories burnt into BMR (total − active) and active, today's projected to midnight", () => {

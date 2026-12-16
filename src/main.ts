@@ -231,6 +231,8 @@ class App {
   private burnt?: Map<string, number>;
   /** The active share of `burnt`, for the totals card's split into BMR and activity (DR-62); undefined if it failed. */
   private activeBurnt?: Map<string, number>;
+  /** Active calories by hour over the 7 days ending today, for today's projection (DR-63); undefined if not today or failed. */
+  private hourlyActive?: Map<string, (number | undefined)[]>;
   private burntDay?: string;
   private burntError = "";
   /** Counts requests for calories burnt: only the latest one's answer is kept. */
@@ -750,6 +752,7 @@ class App {
     if (!this.canReadActivity) {
       this.burnt = undefined;
       this.activeBurnt = undefined;
+      this.hourlyActive = undefined;
       this.burntDay = undefined;
       this.burntError = "";
       return;
@@ -758,17 +761,24 @@ class App {
     const now = new Date();
     try {
       const until = day === civilDate(now) ? now : undefined;
-      // The split into BMR and activity is a detail: without it the card still has the total.
-      const [burnt, active] = await Promise.all([
-        this.api.dailyCaloriesBurnt(addCivilDays(day, -6), day, until),
-        this.api.dailyActiveCaloriesBurnt(addCivilDays(day, -6), day, until).catch((e: unknown) => {
-          if (!(e instanceof SignInRequiredError)) appLog.warn("Loading the active calories burnt failed", describeError(e));
+      // The split into BMR and activity and the figures by hour are details: without them the card still has the total.
+      const optional = <T>(what: string, load: Promise<T>) =>
+        load.catch((e: unknown) => {
+          if (!(e instanceof SignInRequiredError)) appLog.warn(`Loading the ${what} failed`, describeError(e));
           return undefined;
-        }),
+        });
+      const first = addCivilDays(day, -6);
+      const [y, m, d] = first.split("-").map(Number) as [number, number, number];
+      const [burnt, active, hourly] = await Promise.all([
+        this.api.dailyCaloriesBurnt(first, day, until),
+        optional("active calories burnt", this.api.dailyActiveCaloriesBurnt(first, day, until)),
+        // Only today is projected, so only today needs them by hour.
+        until ? optional("active calories burnt by hour", this.api.hourlyActiveCaloriesBurnt(new Date(y, m - 1, d), until)) : undefined,
       ]);
       if (request !== this.burntRequest) return;
       this.burnt = burnt;
       this.activeBurnt = active;
+      this.hourlyActive = hourly;
       this.burntDay = day;
       this.burntError = "";
     } catch (e) {
@@ -1986,6 +1996,7 @@ class App {
     this.weekSession++;
     this.burnt = undefined;
     this.activeBurnt = undefined;
+    this.hourlyActive = undefined;
     this.burntDay = undefined;
     this.burntError = "";
     this.burntRequest++;
@@ -2288,6 +2299,7 @@ class App {
       weekStatus: this.weekError || (this.listError && !dayEntries ? this.listError : ""),
       burnt: this.burntDay === day ? this.burnt : undefined,
       activeBurnt: this.burntDay === day ? this.activeBurnt : undefined,
+      hourlyActive: this.burntDay === day ? this.hourlyActive : undefined,
       burntStatus: this.burntError,
     };
     this.daySummaryTitle.textContent = dayTotalsHeading(day, today);

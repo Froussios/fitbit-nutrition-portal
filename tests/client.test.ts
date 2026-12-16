@@ -242,6 +242,31 @@ describe("HealthClient.dailyCaloriesBurnt (DR-46)", () => {
     expect((calls[1]!.body as { pageToken?: string }).pageToken).toBe("p2");
     expect((calls[1]!.body as { range: unknown }).range).toEqual((calls[0]!.body as { range: unknown }).range);
   });
+  it("rolls up the active share by local hour for today's projection (DR-63)", async () => {
+    const at = (d: number, h: number) => new Date(2026, 10, d, h).toISOString();
+    const { calls, client } = capture([
+      {
+        rollupDataPoints: [
+          { startTime: at(18, 7), endTime: at(18, 8), activeEnergyBurned: { kcalSum: 120 } },
+          { startTime: at(19, 0), endTime: at(19, 1), activeEnergyBurned: { kcalSum: 0 } },
+          { startTime: at(19, 9), endTime: at(19, 10), activeEnergyBurned: {} },
+        ],
+        nextPageToken: "p2",
+      },
+      { rollupDataPoints: [{ startTime: at(19, 10), endTime: at(19, 11), activeEnergyBurned: { kcalSum: 45.5 } }] },
+    ]);
+    const start = new Date(2026, 10, 13);
+    const end = new Date(2026, 10, 19, 10, 30);
+    const hourly = await client.hourlyActiveCaloriesBurnt(start, end);
+    expect(hourly.get("2026-11-18")?.[7]).toBe(120);
+    expect(hourly.get("2026-11-19")?.[0]).toBe(0);
+    expect(hourly.get("2026-11-19")?.[9]).toBeUndefined();
+    expect(hourly.get("2026-11-19")?.[10]).toBe(45.5);
+    expect(calls[0]!.url.pathname).toBe("/v4/users/me/dataTypes/active-energy-burned/dataPoints:rollUp");
+    expect(calls[0]!.body).toEqual({ range: { startTime: start.toISOString(), endTime: end.toISOString() }, windowSize: "3600s" });
+    expect((calls[1]!.body as { pageToken?: string }).pageToken).toBe("p2");
+  });
+
   it("rolls up the active share the same way, keeping a day with none (DR-62)", async () => {
     const { calls, client } = capture([
       {

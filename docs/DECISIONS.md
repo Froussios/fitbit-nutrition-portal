@@ -970,7 +970,7 @@ it goes as far as the page allows.
 **Reopen if.** The jump is more trouble than the room it gives, or the day needs to stay in sight while searching.
 
 ### DR-62 The totals card races the energy eaten against the calories burnt, projected to midnight, in one bar
-Revises DR-49's ring.
+Revises DR-49's ring. Revised by DR-63: today's projection is a day's BMR plus activity hour by hour.
 **Decision.** In the totals card beside the log, the ring by meal and its percentage ("414%", "of burnt") give way to
 one bar. Its track is as long as the day's calories burnt and ends at a finish line; the energy eaten fills it in its
 meals' colours, and whatever was eaten past the line takes a surplus colour of its own (`--over`, a red). The scale is
@@ -1003,3 +1003,25 @@ on a day with nothing logged) keeps the calories burnt so far, as on the dashboa
 projected figure in the headline. The projection is worked out at each redraw of the card, which polling brings about.
 **Reopen if.** V14 turns out otherwise, the projection misleads (for example a day off from a wearable), or the owner
 wants the figures on the card again.
+
+### DR-63 Today's calories burnt are projected as a day's BMR plus activity hour by hour
+Revises DR-62's projection.
+**Decision.** Today's calories burnt at midnight are a whole day's BMR (the usual one, total − active averaged over the
+days before), plus the active calories so far, plus each hour still to come at its typical active figure: the median
+of that hour over the 6 days before. The BMR is burnt by midnight whatever happens, so only activity is projected, and
+by hour, since it is not spread evenly over a day. The active calories come by hour from one more roll-up,
+`active-energy-burned` over the 7 days to now in one-hour windows (V15). Hours after the last one with activity
+recorded count as still to come, even when they have passed, since today's figure lags behind the last sync; the hour
+under way counts for what is left of it. What was burnt so far is the least the day ends with. DR-62's floor of a usual
+day goes, so a quiet day can show as one. Without the figures by hour, a day before with activity, or a usual BMR, the
+projection is DR-62's. Every hour is treated alike whatever the day of the week.
+**Why.** Owner request (16 December 2026): active calories are not evenly distributed in a day; split the day into
+hours, work out the typical figure of each, and add the estimates of the hours left. The BMR need not be split: it does
+not vary, and the day burns one BMR by midnight. Not a typical hour per weekday: with this little history it would be
+overfitting.
+**Consequence.** One more request to Google Health per week listing for today, with the activity scope. A day unlike
+the 6 before it, such as a run at an unusual hour, is projected as a usual one until its activity is recorded. An hour
+with no activity after the last sync is projected, not taken as quiet, until a later hour has activity.
+**Reopen if.** V15 turns out otherwise (for example, unsynced hours come back as 0 and quiet hours as missing), or the
+projection misleads in use.
+
