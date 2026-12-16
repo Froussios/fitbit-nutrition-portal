@@ -135,15 +135,33 @@ describe("raising the food search on a phone", () => {
     expect(header.style.transform).toBe("");
   });
 
-  it("stops gliding when the user touches the page", () => {
+  it("stops gliding when the user touches the page, and the keyboard opening then leaves it where they have it", () => {
+    const listeners: Record<string, () => void> = {};
+    vi.stubGlobal("visualViewport", { offsetTop: 0, height: 450, addEventListener: (type: string, f: () => void) => (listeners[type] = f), removeEventListener() {} });
+    const header = document.createElement("header");
+    header.className = "top";
+    document.body.append(header);
+    const settle = vi.spyOn(header, "animate").mockImplementation(() => ({ cancel() {} }) as unknown as Animation);
     const { input, scroll } = track(setup());
+    window.scrollTo({ top: 500 });
+    vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockImplementation(function (this: HTMLElement) {
+      const raised = document.documentElement.classList.contains(RAISED_CLASS);
+      return { top: this === header ? (raised ? -window.scrollY : 0) : 700 - window.scrollY } as DOMRect;
+    });
     tap(input);
     input.focus();
-    glideFor(100);
+    glideFor(50);
     window.dispatchEvent(new Event("touchstart"));
     const moves = scroll.mock.calls.length;
     glideFor();
+    scroll.moveField(260);
+    listeners["resize"]!();
+    glideFor();
     expect(scroll.mock.calls.length).toBe(moves);
+    // The header settles into its own place instead of jumping there.
+    expect(header.style.transform).toBe("");
+    expect(settle).toHaveBeenCalledOnce();
+    expect((settle.mock.calls[0]![0] as Keyframe[])[1]).toEqual({ transform: "none" });
   });
 
   it("lets the header scroll away until the field loses focus, keeping the next field in sight", () => {

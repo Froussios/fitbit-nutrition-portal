@@ -15,7 +15,7 @@ export const phoneScreen = (): boolean => typeof matchMedia === "function" && ma
 
 /** A tap counts as the one that focused the field when the focus comes this soon after it. */
 const TAP_MS = 2000;
-/** After the field is raised, the keyboard opening within this long raises it again, in case the browser moved it. */
+/** After the field is raised, the keyboard moving it within this long sends the page after it to its new place. */
 const KEYBOARD_MS = 1500;
 /** The dropdown keeps at least this much height, about three rows, even when the keyboard leaves less. */
 const MIN_ROOM = 140;
@@ -24,8 +24,10 @@ const MIN_ROOM = 140;
  * from rest, so it has some weight, and eases into place without going past it; it looks settled after about 0.4 s.
  */
 export const SPRING_RATE = 14;
-/** Space left above the raised field: the stylesheet's scroll padding while raised. */
+/** Space left above the raised field, if the stylesheet's scroll padding while raised (8px) can't be read. */
 const TOP_GAP = 8;
+/** How long the header takes to settle into its place when the user stops the glide. */
+const SETTLE_MS = 200;
 /** Space left between the dropdown and the keyboard. */
 const GAP = 8;
 
@@ -74,7 +76,9 @@ export function phoneSearch(box: HTMLElement, input: HTMLInputElement, list: HTM
   const target = () => {
     const root = document.documentElement;
     const end = Math.max(0, root.scrollHeight - window.innerHeight);
-    return Math.min(Math.max(window.scrollY + box.getBoundingClientRect().top - TOP_GAP, 0), end);
+    const gap = parseFloat(getComputedStyle(root).scrollPaddingTop);
+    const top = Number.isFinite(gap) ? gap : TOP_GAP;
+    return Math.min(Math.max(window.scrollY + box.getBoundingClientRect().top - top, 0), end);
   };
 
   /** Moves the page to `to`, gliding unless the user asks for less motion, with the header (if any) `offset` behind. */
@@ -90,8 +94,8 @@ export function phoneSearch(box: HTMLElement, input: HTMLInputElement, list: HTM
     glide = g;
     place(g);
     g.frame = requestAnimationFrame(step);
-    window.addEventListener("touchstart", stop, { passive: true });
-    window.addEventListener("wheel", stop, { passive: true });
+    window.addEventListener("touchstart", interrupt, { passive: true });
+    window.addEventListener("wheel", interrupt, { passive: true });
   };
 
   /** One frame of the glide: where a critically damped spring released at `t0` has got to by `now`. */
@@ -136,15 +140,29 @@ export function phoneSearch(box: HTMLElement, input: HTMLInputElement, list: HTM
     g.offset = g.shift;
   };
 
-  /** Ends the glide where it is, as the user scrolled or the field lost focus; the header goes back to its place. */
+  /** Ends the glide where it is, as it arrived or the field lost focus; the header goes back to its place. */
   const stop = () => {
     const g = glide;
     if (!g) return;
     glide = undefined;
     cancelAnimationFrame(g.frame);
     if (g.header) g.header.style.transform = "";
-    window.removeEventListener("touchstart", stop);
-    window.removeEventListener("wheel", stop);
+    window.removeEventListener("touchstart", interrupt);
+    window.removeEventListener("wheel", interrupt);
+  };
+
+  /**
+   * The user has taken hold of the page mid-glide: it stays where they have it, the keyboard no longer moves it, and the
+   * header settles into its own place quickly instead of jumping there.
+   */
+  const interrupt = () => {
+    const g = glide;
+    if (!g) return;
+    raisedAt = undefined;
+    stop();
+    if (g.header && Math.abs(g.shift) >= 1 && typeof g.header.animate === "function") {
+      g.header.animate([{ transform: `translateY(${g.shift}px)` }, { transform: "none" }], { duration: SETTLE_MS, easing: "cubic-bezier(0.2, 0, 0, 1)" });
+    }
   };
 
   const fit = () => {
@@ -160,8 +178,8 @@ export function phoneSearch(box: HTMLElement, input: HTMLInputElement, list: HTM
   };
 
   /**
-   * The keyboard has opened or closed. Opening just after a raise, the browser may have moved the field to show it: raise
-   * again. A keyboard closing that soon finds the field already at the top, so the raise changes nothing.
+   * The keyboard has opened or closed. Just after a raise, it may have moved the field, or the browser may have moved the
+   * page to show it: the glide goes on to the field's place from where it is. A field already in place stays put.
    */
   const onResize = () => {
     if (document.activeElement !== input) return;

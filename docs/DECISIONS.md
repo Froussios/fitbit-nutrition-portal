@@ -953,11 +953,11 @@ in sight under it. The page glides to its place on a critically damped spring (r
 rest, eases into place without going past it, and looks settled in about 0.4 s. The header goes with it, from where it
 stuck if the page was already scrolled, rather than vanishing; with reduced motion asked for, the page just jumps. The
 dropdown's height is capped at what the on-screen keyboard leaves in sight, at least about three rows. If the keyboard
-moves the field within 1.5 s of the tap, the glide carries on to the field's new place at the speed it has, so there is
-no second jump; a touch or a wheel on the page stops the glide where it is. Only a touch raises the field: focus that the app moves to a
-field, a tap on a field that already has focus, a mouse, and a screen wider than a phone leave the page and the header
-where they are. This holds for every food search: the log form's, an added ingredient's and a saved meal's ingredient
-rows.
+moves the field within 1.5 s of the tap, the glide carries on to the field's new place at the speed it has, so there
+is no second jump. A touch or a wheel on the page stops the glide where it is, and the keyboard no longer moves it
+then. Only a touch raises the field: focus that the app moves to a field, a tap on a field that already has focus, a
+mouse, and a screen wider than a phone leave the page and the header where they are. This holds for every food search:
+the log form's, an added ingredient's and a saved meal's ingredient rows.
 **Why.** Owner request (15 December 2026): on a phone, the first focus should bring the box to the top, so that the
 dropdown gets more space. With the keyboard open, the field halfway down the screen left room for one or two rows. The
 same day, after the first version kept the header in sight: the title and day still took space while searching. Later
