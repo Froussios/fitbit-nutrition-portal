@@ -154,3 +154,48 @@ export function projectedBurnt(soFar: number, elapsed: number, usual: number | u
   const rest = Math.min(Math.max(1 - elapsed, 0), 1);
   return Math.max(usual, soFar + rest * usual);
 }
+
+/** A day's calories burnt as the totals card shows them (DR-62). */
+export interface DayBurnt {
+  /** Burnt over the day; today's projected to midnight when there is a usual day to go by. */
+  readonly total: number;
+  /** Today's burnt so far, when `total` is a projection. */
+  readonly soFar?: number;
+  /** `total` split into the basal metabolic rate's share and activity's, when the active energy is known. */
+  readonly basal?: number;
+  readonly active?: number;
+}
+
+/**
+ * The calories burnt on `day` (kcal by YYYY-MM-DD in `burnt`, and the active share of them in `active`), as the totals
+ * card shows them. Total calories include the basal metabolic rate (BMR), so the basal share is total − active. Today's
+ * total is projected to midnight (`projectedBurnt`), and so is its split: the BMR at a usual day's (it barely changes
+ * from day to day), or at today's rate so far without one, and activity the rest, never less than so far.
+ */
+export function dayBurnt(
+  day: string,
+  today: string,
+  now: Date,
+  burnt: ReadonlyMap<string, number>,
+  active: ReadonlyMap<string, number> | undefined,
+): DayBurnt | undefined {
+  const total = burnt.get(day);
+  if (total === undefined) return undefined;
+  const act = active?.get(day);
+  const split = (t: number, a: number | undefined) => (a !== undefined && a <= t ? { basal: t - a, active: a } : {});
+  if (day !== today) return { total, ...split(total, act) };
+  const before = Array.from({ length: 6 }, (_, i) => addCivilDays(day, -1 - i));
+  const elapsed = dayElapsed(now);
+  const projected = projectedBurnt(total, elapsed, averageBurnt(burnt, before, today));
+  if (projected === undefined) return { total, ...split(total, act) };
+  if (act === undefined || act > total) return { total: projected, soFar: total };
+  const basals = before.flatMap((d) => {
+    const t = burnt.get(d);
+    const a = active?.get(d);
+    return t !== undefined && a !== undefined && a <= t ? [t - a] : [];
+  });
+  const usualBasal = basals.length ? basals.reduce((x, y) => x + y, 0) / basals.length : elapsed > 0 ? (total - act) / elapsed : undefined;
+  if (usualBasal === undefined) return { total: projected, soFar: total };
+  const basal = Math.min(usualBasal, projected - act);
+  return { total: projected, soFar: total, basal, active: projected - basal };
+}

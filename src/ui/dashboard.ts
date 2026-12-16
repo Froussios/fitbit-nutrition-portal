@@ -6,7 +6,7 @@
  * with the log card: the race and the macronutrients' shares, then the meals' legend, then the week (DR-49).
  */
 
-import { averageBurnt, averageEnergy, byMealGroup, dailyTotals, dayElapsed, macroEnergy, projectedBurnt, MACROS, MEAL_GROUPS, totals, type DashboardEntry, type Macro, type MealGroup, type Totals } from "../core/dashboard";
+import { averageBurnt, averageEnergy, byMealGroup, dailyTotals, dayBurnt, macroEnergy, MACROS, MEAL_GROUPS, totals, type DashboardEntry, type DayBurnt, type Macro, type MealGroup, type Totals } from "../core/dashboard";
 import { kcalToKj } from "../core/nutrients";
 import { addCivilDays, formatCivilDate } from "../core/time";
 import { formatNumber } from "../core/units";
@@ -37,6 +37,8 @@ export interface DashboardOptions {
    * the activity scope was not granted, or they are loading or failed.
    */
   readonly burnt?: ReadonlyMap<string, number>;
+  /** The active share of `burnt` (kcal by YYYY-MM-DD), for the totals card's split into BMR and activity; undefined leaves the split out. */
+  readonly activeBurnt?: ReadonlyMap<string, number>;
   /** Said under the week's summary when the calories burnt could not be loaded. */
   readonly burntStatus?: string;
 }
@@ -160,50 +162,81 @@ function balance(eatenKcal: number, burntKcal: number, projected: boolean): HTML
   return el("p", { class: "day-delta" }, el("strong", {}, signed(gap)), ` ${energyLabel()} ${gap < 0 ? "deficit" : "surplus"}${when}`);
 }
 
-/** The calories burnt on the card: so far, and for today projected to midnight when there is a usual day to go by. */
-interface Burnt {
-  readonly soFar: number;
-  readonly projected?: number;
+/** Lays out a `race-math` row: what it is, and its figure. */
+const mathRow = (cls: string, name: string, figure: string) => el("div", { class: cls }, el("dt", {}, name), el("dd", {}, figure));
+
+/**
+ * The sum behind the headline, shown on hovering, focusing or tapping the bar (DR-62): eaten − BMR − active = the
+ * balance, in figures as shown, so that they add up. Total calories burnt include the BMR, so without the split it is
+ * eaten − burnt. Today's burnt are projected to midnight, as a note under the sum says.
+ */
+function raceMath(eatenKcal: number, burnt: DayBurnt): HTMLElement {
+  const shown = (kcal: number) => Math.round(energyValue(kcal));
+  const eaten = shown(eatenKcal);
+  const total = shown(burnt.total);
+  const minus = (v: number) => `−${formatNumber(v, 0)}`;
+  const gap = eaten - total;
+  const basal = burnt.basal !== undefined ? shown(burnt.basal) : undefined;
+  return el(
+    "div",
+    { class: "race-math", role: "tooltip" },
+    el(
+      "dl",
+      {},
+      mathRow("race-math-eaten", "Eaten", formatNumber(eaten, 0)),
+      ...(basal !== undefined
+        ? [mathRow("", "BMR", minus(basal)), mathRow("", "Active", minus(total - basal))]
+        : [mathRow("", "Burnt", minus(total))]),
+      el("hr", {}),
+      mathRow("race-math-sum", gap === 0 ? "Even" : gap < 0 ? "Deficit" : "Surplus", `${signed(gap)} ${energyLabel()}`),
+    ),
+    burnt.soFar !== undefined && el("p", {}, `Burnt projected to midnight, ${energyShown(shown(burnt.soFar))} so far`),
+  );
 }
 
 /**
- * The energy eaten racing the calories burnt, as two lanes on one scale (DR-62): the eaten lane in its meals' colours,
- * the burnt lane solid up to now and hatched on to the projection, and a finish line across both where the day's
- * burnt ends. The scale is the larger of the two, so the leader fills its lane.
+ * The energy eaten racing the calories burnt, in one bar (DR-62). The track is as long as the day's calories burnt
+ * (today's projected to midnight: solid to now, hatched on) and ends at a finish line; the energy eaten fills it in
+ * its meals' colours, and whatever was eaten past the line takes the colour of a surplus. The scale is the larger of
+ * the two. Without calories burnt, the energy eaten by meal fills the bar.
  */
-function race(meals: Record<MealGroup, Totals>, eatenKcal: number, burnt: Burnt | undefined): HTMLElement {
-  const end = burnt ? (burnt.projected ?? burnt.soFar) : undefined;
+function race(meals: Record<MealGroup, Totals>, eatenKcal: number, burnt: DayBurnt | undefined): HTMLElement {
+  const end = burnt?.total;
   const full = Math.max(eatenKcal, end ?? 0);
   const pct = (kcal: number) => `${full > 0 ? (kcal / full) * 100 : 0}%`;
-  const eatenLane = [
-    el("span", { class: "race-glyph", title: "Eaten" }, glyph("fork")),
-    el(
-      "span",
-      { class: "race-track", role: "img", "aria-label": `Eaten ${energy(eatenKcal)}` },
-      ...MEAL_SERIES.filter((m) => meals[m.key as MealGroup].energyKcal > 0).map((m) => {
-        const kcal = meals[m.key as MealGroup].energyKcal;
-        return el("span", { class: "race-part", title: `${m.name} ${energy(kcal)}`, style: `width: ${pct(kcal)}; background: var(${m.color})` });
-      }),
-    ),
-    el("strong", { class: "race-figure" }, fmtEnergy(eatenKcal)),
-  ];
-  if (!burnt) return el("div", { class: "race race-alone" }, ...eatenLane);
-  const burntText =
-    burnt.projected !== undefined ? `Burnt ${energy(burnt.soFar)} so far, about ${energy(burnt.projected)} by midnight` : `Burnt ${energy(burnt.soFar)}`;
+  // Each meal's stretch of the bar, cut at the finish line: the rest is one stretch past it.
+  const parts: HTMLElement[] = [];
+  let at = 0;
+  for (const m of MEAL_SERIES) {
+    const kcal = meals[m.key as MealGroup].energyKcal;
+    const inside = Math.max(Math.min(at + kcal, end ?? Infinity) - at, 0);
+    if (inside > 0) parts.push(el("span", { class: "race-part", style: `left: ${pct(at)}; width: ${pct(inside)}; background: var(${m.color})` }));
+    at += kcal;
+  }
+  if (end !== undefined && eatenKcal > end) parts.push(el("span", { class: "race-part race-over", style: `left: ${pct(end)}; width: ${pct(eatenKcal - end)}` }));
+  const label = burnt
+    ? `Eaten ${energy(eatenKcal)}, burnt ${burnt.soFar !== undefined ? `about ${energy(burnt.total)} by midnight` : energy(burnt.total)}`
+    : `Eaten ${energy(eatenKcal)}`;
   return el(
     "div",
-    { class: "race" },
-    ...eatenLane,
-    el("span", { class: "race-glyph", title: "Burnt" }, glyph("flame")),
+    { class: `race${burnt ? "" : " race-alone"}`, tabindex: burnt ? "0" : undefined, role: "img", "aria-label": label, title: burnt ? undefined : label },
     el(
       "span",
-      { class: "race-track", role: "img", "aria-label": burntText, title: burntText },
-      el("span", { class: "race-burnt", style: `width: ${pct(burnt.soFar)}` }),
-      burnt.projected !== undefined && burnt.projected > burnt.soFar && el("span", { class: "race-projected", style: `width: ${pct(burnt.projected - burnt.soFar)}` }),
+      { class: "race-bar", "aria-hidden": "true" },
+      el(
+        "span",
+        { class: "race-fill" },
+        burnt &&
+        el(
+          "span",
+          { class: "race-track", style: `width: ${pct(burnt.total)}` },
+          burnt.soFar !== undefined && burnt.total > burnt.soFar && el("span", { class: "race-projected", style: `left: ${(burnt.soFar / burnt.total) * 100}%` }),
+        ),
+        ...parts,
+      ),
+      burnt && el("span", { class: "race-finish", style: `left: ${pct(burnt.total)}` }),
     ),
-    el("strong", { class: "race-figure", title: burntText }, burnt.projected !== undefined && el("span", { class: "race-approx" }, "~"), fmtEnergy(end!)),
-    // Across both lanes, where the day's calories burnt end: the eaten lane is short of it or past it.
-    el("span", { class: "race-finish", "aria-hidden": "true" }, el("span", { style: `left: ${pct(end!)}` })),
+    burnt && raceMath(eatenKcal, burnt),
   );
 }
 
@@ -307,7 +340,7 @@ function weekStrip(day: string, today: string, entries: readonly DashboardEntry[
 /**
  * The viewed day's totals for the card beside the log (DR-47, DR-49, DR-62). Always: the difference between the energy
  * eaten and the calories burnt, signed, today's against the calories burnt projected to midnight; the energy eaten
- * racing the calories burnt, in two lanes; and each macronutrient's grams and share of the energy. The card is as tall as the log card makes it, so with more
+ * racing the calories burnt, in one bar, with the sum behind the difference on hover; and each macronutrient's grams and share of the energy. The card is as tall as the log card makes it, so with more
  * room its stylesheet also shows the eaten lane's legend, then the 7 days ending on the day. The dashboard below has the same
  * day in full.
  */
@@ -317,9 +350,10 @@ export function renderDaySummary({
   dayEntries,
   weekEntries,
   burnt,
+  activeBurnt,
   dayStatus = "",
   now = new Date(),
-}: Pick<DashboardOptions, "day" | "today" | "dayEntries" | "burnt"> & {
+}: Pick<DashboardOptions, "day" | "today" | "dayEntries" | "burnt" | "activeBurnt"> & {
   /** The entries of the 7 days ending on `day`, for the week at the card's foot; undefined leaves it out. */
   readonly weekEntries?: readonly DashboardEntry[] | undefined;
   /** Said instead of "Loading…" while the day has no entries to show, e.g. that it could not be loaded. */
@@ -338,17 +372,15 @@ export function renderDaySummary({
   const t = totals(dayEntries);
   const meals = byMealGroup(dayEntries);
   // Today's calories burnt run on to midnight at a usual day's rate (DR-62); another day's are complete.
-  const usual = burnt && averageBurnt(burnt, Array.from({ length: 7 }, (_, i) => addCivilDays(day, -i)), today);
-  const projected = kcal !== undefined && day === today ? projectedBurnt(kcal, dayElapsed(now), usual) : undefined;
-  const dayBurnt: Burnt | undefined = kcal === undefined ? undefined : projected === undefined ? { soFar: kcal } : { soFar: kcal, projected };
+  const out = burnt && dayBurnt(day, today, now, burnt, activeBurnt);
   return el(
     "div",
     { class: "day-summary" },
-    // The difference is the strongest figure (DR-47); eaten and burnt are at the end of their lanes, alike.
-    kcal !== undefined
-      ? balance(t.energyKcal, projected ?? kcal, projected !== undefined)
+    // The difference is the strongest figure (DR-47); the bar's sum gives eaten and burnt.
+    out
+      ? balance(t.energyKcal, out.total, out.soFar !== undefined)
       : el("p", { class: "day-delta" }, el("strong", {}, fmtEnergy(t.energyKcal)), ` ${energyLabel()} eaten`),
-    race(meals, t.energyKcal, dayBurnt),
+    race(meals, t.energyKcal, out),
     macroBars(t),
     mealLegend(meals),
     // Without the week the dashboard below says why; the card just leaves it out.

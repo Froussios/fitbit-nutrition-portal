@@ -229,6 +229,8 @@ class App {
   private weekSession = 0;
   /** Calories burnt (kcal by day) over the 7 days ending on `burntDay`, with the activity scope only (DR-46). */
   private burnt?: Map<string, number>;
+  /** The active share of `burnt`, for the totals card's split into BMR and activity (DR-62); undefined if it failed. */
+  private activeBurnt?: Map<string, number>;
   private burntDay?: string;
   private burntError = "";
   /** Counts requests for calories burnt: only the latest one's answer is kept. */
@@ -747,6 +749,7 @@ class App {
     const request = ++this.burntRequest;
     if (!this.canReadActivity) {
       this.burnt = undefined;
+      this.activeBurnt = undefined;
       this.burntDay = undefined;
       this.burntError = "";
       return;
@@ -754,9 +757,18 @@ class App {
     const day = this.day();
     const now = new Date();
     try {
-      const burnt = await this.api.dailyCaloriesBurnt(addCivilDays(day, -6), day, day === civilDate(now) ? now : undefined);
+      const until = day === civilDate(now) ? now : undefined;
+      // The split into BMR and activity is a detail: without it the card still has the total.
+      const [burnt, active] = await Promise.all([
+        this.api.dailyCaloriesBurnt(addCivilDays(day, -6), day, until),
+        this.api.dailyActiveCaloriesBurnt(addCivilDays(day, -6), day, until).catch((e: unknown) => {
+          if (!(e instanceof SignInRequiredError)) appLog.warn("Loading the active calories burnt failed", describeError(e));
+          return undefined;
+        }),
+      ]);
       if (request !== this.burntRequest) return;
       this.burnt = burnt;
+      this.activeBurnt = active;
       this.burntDay = day;
       this.burntError = "";
     } catch (e) {
@@ -1973,6 +1985,7 @@ class App {
     this.weekError = "";
     this.weekSession++;
     this.burnt = undefined;
+    this.activeBurnt = undefined;
     this.burntDay = undefined;
     this.burntError = "";
     this.burntRequest++;
@@ -2274,6 +2287,7 @@ class App {
       weekEntries,
       weekStatus: this.weekError || (this.listError && !dayEntries ? this.listError : ""),
       burnt: this.burntDay === day ? this.burnt : undefined,
+      activeBurnt: this.burntDay === day ? this.activeBurnt : undefined,
       burntStatus: this.burntError,
     };
     this.daySummaryTitle.textContent = dayTotalsHeading(day, today);

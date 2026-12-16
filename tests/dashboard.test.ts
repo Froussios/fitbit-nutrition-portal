@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
-import { averageBurnt, averageEnergy, byMealGroup, dailyTotals, dayElapsed, macroEnergy, mealGroup, niceScale, projectedBurnt, totals, type DashboardEntry } from "../src/core/dashboard";
+import { averageBurnt, averageEnergy, byMealGroup, dailyTotals, dayBurnt, dayElapsed, macroEnergy, mealGroup, niceScale, projectedBurnt, totals, type DashboardEntry } from "../src/core/dashboard";
 import { nutritionDaysFilter } from "../src/core/time";
 import { stackedColumns } from "../src/ui/charts";
 import { dayTotalsHeading, renderDashboard, renderDaySummary } from "../src/ui/dashboard";
@@ -19,6 +19,21 @@ describe("dashboard sums", () => {
     expect(projectedBurnt(2000, 0.75, 2400)).toBe(2600);
     expect(projectedBurnt(2600, 1, 2400)).toBe(2600);
     expect(projectedBurnt(1500, 0.75, undefined)).toBeUndefined();
+  });
+
+  it("splits a day's calories burnt into BMR (total − active) and active, today's projected to midnight", () => {
+    const burnt = new Map([["2026-11-17", 2300], ["2026-11-18", 2500], ["2026-11-19", 1500]]);
+    const active = new Map([["2026-11-17", 600], ["2026-11-18", 800], ["2026-11-19", 300]]);
+    const evening = new Date(2026, 10, 19, 18);
+    expect(dayBurnt("2026-11-18", "2026-11-19", evening, burnt, active)).toEqual({ total: 2500, basal: 1700, active: 800 });
+    expect(dayBurnt("2026-11-18", "2026-11-19", evening, burnt, undefined)).toEqual({ total: 2500 });
+    // Today: 2,400 by midnight (a usual day), a usual BMR of 1,700, and activity the rest.
+    expect(dayBurnt("2026-11-19", "2026-11-19", evening, burnt, active)).toEqual({ total: 2400, soFar: 1500, basal: 1700, active: 700 });
+    // Activity is never less than so far: 1,000 active already leaves 1,400 for the BMR.
+    expect(dayBurnt("2026-11-19", "2026-11-19", evening, burnt, new Map([...active, ["2026-11-19", 1000]]))).toEqual({ total: 2400, soFar: 1500, basal: 1400, active: 1000 });
+    // Without a usual BMR, today's rate so far: 1,200 by 6 pm is 1,600 a day.
+    expect(dayBurnt("2026-11-19", "2026-11-19", evening, burnt, new Map([["2026-11-19", 300]]))).toEqual({ total: 2400, soFar: 1500, basal: 1600, active: 800 });
+    expect(dayBurnt("2026-11-16", "2026-11-19", evening, burnt, active)).toBeUndefined();
   });
 
   it("adds up energy and macronutrients, counting a missing one as 0 g", () => {
@@ -263,41 +278,53 @@ describe("dashboard view", () => {
       expect(dayTotalsHeading("2025-12-31", day)).toBe("Totals for Wed 31 Dec 2025");
     });
 
-    it("without calories burnt, leads with the energy eaten and races it alone, by meal", () => {
+    it("without calories burnt, leads with the energy eaten and fills the bar with it, by meal", () => {
       setEnergyUnit("kcal");
       const view = renderDaySummary({ day, today: day, dayEntries });
       expect(view.querySelector(".day-delta")?.textContent).toBe("1,200 kcal eaten");
       // Only the figure is large; its unit goes with the words after it.
       expect(view.querySelector(".day-delta strong")?.textContent).toBe("1,200");
-      expect(view.querySelectorAll(".race-track")).toHaveLength(1);
-      expect(view.querySelector(".race-finish")).toBeNull();
-      // A part per meal with something in it, filling the lane; hover gives every figure.
+      expect(view.querySelector(".race-track, .race-finish, .race-math")).toBeNull();
       const parts = [...view.querySelectorAll<HTMLElement>(".race-part")];
-      expect(parts.map((p) => p.title)).toEqual(["Breakfast 400 kcal", "Dinner 800 kcal"]);
-      expect(parts.map((p) => p.style.width)).toEqual(["33.33333333333333%", "66.66666666666666%"]);
-      expect(view.querySelector(".race-track")?.getAttribute("aria-label")).toBe("Eaten 1,200 kcal");
+      expect(parts.map((p) => [p.style.left, p.style.width])).toEqual([["0%", "33.33333333333333%"], ["33.33333333333333%", "66.66666666666666%"]]);
+      expect(view.querySelector(".race")?.getAttribute("aria-label")).toBe("Eaten 1,200 kcal");
     });
 
     // A past day's calories burnt are complete, so nothing is projected.
     const past = { day, today: "2026-11-20" };
+    const sum = (view: HTMLElement) => [...view.querySelectorAll(".race-math dl > div")].map((d) => d.textContent);
 
-    it("leads with the signed difference, and races eaten against burnt with each figure at its lane's end", () => {
+    it("leads with the signed difference; the track is the calories burnt, filled by the energy eaten", () => {
       const view = renderDaySummary({ ...past, dayEntries, burnt });
       expect(view.querySelector(".day-delta")?.textContent).toBe("−300 kcal deficit");
       expect(view.querySelector(".day-delta strong")?.textContent).toBe("−300");
-      expect([...view.querySelectorAll(".race-figure")].map((d) => d.textContent)).toEqual(["1,200", "1,500"]);
-      expect(view.querySelector(".race-projected")).toBeNull();
-      // On one scale, the larger figure's: 1,200 of 1,500 eaten, and the finish line at the end of the burnt.
-      expect(view.querySelector<HTMLElement>(".race-burnt")?.style.width).toBe("100%");
-      expect(view.querySelector<HTMLElement>(".race-part")?.style.width).toBe(`${(400 / 1500) * 100}%`);
-      expect(view.querySelector<HTMLElement>(".race-finish > span")?.style.left).toBe("100%");
+      // On one scale, the larger figure's: 1,200 eaten of 1,500 burnt, with the finish line at the track's end.
+      expect(view.querySelector<HTMLElement>(".race-track")?.style.width).toBe("100%");
+      expect([...view.querySelectorAll<HTMLElement>(".race-part")].map((p) => p.style.width)).toEqual([`${(400 / 1500) * 100}%`, `${(800 / 1500) * 100}%`]);
+      expect(view.querySelector<HTMLElement>(".race-finish")?.style.left).toBe("100%");
+      expect(view.querySelector(".race-projected, .race-over")).toBeNull();
+      expect(view.querySelector(".race")?.getAttribute("aria-label")).toBe("Eaten 1,200 kcal, burnt 1,500 kcal");
+      // Without the active share, the sum is eaten − burnt.
+      expect(sum(view)).toEqual(["Eaten1,200", "Burnt−1,500", "Deficit−300 kcal"]);
       expect(view.textContent).not.toContain("midnight");
     });
 
-    it("puts the finish line inside the eaten lane after a surplus", () => {
+    it("after a surplus, colours what was eaten past the calories burnt", () => {
       const view = renderDaySummary({ ...past, dayEntries, burnt: new Map([[day, 1000]]) });
       expect(view.querySelector(".day-delta")?.textContent).toBe("+200 kcal surplus");
-      expect(view.querySelector<HTMLElement>(".race-finish > span")?.style.left).toBe(`${(1000 / 1200) * 100}%`);
+      expect(view.querySelector<HTMLElement>(".race-finish")?.style.left).toBe(`${(1000 / 1200) * 100}%`);
+      // Dinner runs from 400 to 1,200: up to 1,000 in its colour, the 200 past it as the surplus.
+      const parts = [...view.querySelectorAll<HTMLElement>(".race-part")];
+      expect(parts.map((p) => p.className)).toEqual(["race-part", "race-part", "race-part race-over"]);
+      expect(parts.map((p) => p.style.width)).toEqual([`${(400 / 1200) * 100}%`, `${(600 / 1200) * 100}%`, `${(200 / 1200) * 100}%`]);
+      expect(sum(view)).toEqual(["Eaten1,200", "Burnt−1,000", "Surplus+200 kcal"]);
+    });
+
+    it("sums eaten − BMR − active, the BMR being total − active, in figures that add up as shown", () => {
+      const view = renderDaySummary({ ...past, dayEntries, burnt: new Map([[day, 1500.6]]), activeBurnt: new Map([[day, 400.4]]) });
+      // 1,501 burnt as shown: 1,100 BMR and 401 active, not 400.
+      expect(sum(view)).toEqual(["Eaten1,200", "BMR−1,100", "Active−401", "Deficit−301 kcal"]);
+      expect(view.querySelector(".day-delta")?.textContent).toBe("−301 kcal deficit");
     });
 
     it("signs a surplus, and says even when the figures as shown are equal", () => {
@@ -306,7 +333,7 @@ describe("dashboard view", () => {
       // Worked out from the figures as shown: 1,199.6 and 1,200.4 both show as 1,200, so they are even, not 1 apart.
       const close = [{ ...dayEntries[0]!, profile: { energyKcal: 1199.6, nutrients: {} } }];
       const view = renderDaySummary({ ...past, dayEntries: close, burnt: new Map([[day, 1200.4]]) });
-      expect([...view.querySelectorAll(".race-figure")].map((d) => d.textContent)).toEqual(["1,200", "1,200"]);
+      expect(sum(view)).toEqual(["Eaten1,200", "Burnt−1,200", "Even0 kcal"]);
       expect(view.querySelector(".day-delta")?.textContent).toBe("Even");
       // 1,200.4 and 1,500.6 show as 1,200 and 1,501: the headline says 301, not the raw 300.2 rounded to 300.
       expect(renderDaySummary({ ...past, dayEntries: [{ ...dayEntries[0]!, profile: { energyKcal: 1200.4, nutrients: {} } }], burnt: new Map([[day, 1500.6]]) }).querySelector(".day-delta")?.textContent).toBe("−301 kcal deficit");
@@ -315,29 +342,26 @@ describe("dashboard view", () => {
       setEnergyUnit("kcal");
     });
 
-    it("projects today's calories burnt to midnight at a usual day's rate, hatched on from now", () => {
+    it("projects today's calories burnt to midnight, hatched on from now, and says so", () => {
       // 6 pm: a quarter of the day left. A usual day is 2,400 kcal (2,300 and 2,500): 1,500 + 600 = 2,100 is behind it.
       const evening = new Date(2026, 10, 19, 18);
-      const behind = renderDaySummary({ day, today: day, dayEntries, burnt, now: evening });
-      expect(behind.querySelector(".day-delta")?.textContent).toBe("−1,200 kcal deficit by midnight");
-      expect([...behind.querySelectorAll(".race-figure")].map((d) => d.textContent)).toEqual(["1,200", "~2,400"]);
-      expect(behind.querySelector<HTMLElement>(".race-burnt")?.style.width).toBe("62.5%");
-      expect(behind.querySelector<HTMLElement>(".race-projected")?.style.width).toBe("37.5%");
-      expect(behind.querySelector(".race-track[title]")?.getAttribute("title")).toBe("Burnt 1,500 kcal so far, about 2,400 kcal by midnight");
-      // Ahead of a usual day's pace: what is burnt so far, then the rest of the day at the usual rate.
-      const ahead = renderDaySummary({ day, today: day, dayEntries, burnt: new Map([...burnt, [day, 2000]]), now: evening });
-      expect(ahead.querySelector(".day-delta")?.textContent).toBe("−1,400 kcal deficit by midnight");
+      const view = renderDaySummary({ day, today: day, dayEntries, burnt, now: evening });
+      expect(view.querySelector(".day-delta")?.textContent).toBe("−1,200 kcal deficit by midnight");
+      expect(view.querySelector<HTMLElement>(".race-projected")?.style.left).toBe("62.5%");
+      expect(view.querySelector(".race")?.getAttribute("aria-label")).toBe("Eaten 1,200 kcal, burnt about 2,400 kcal by midnight");
+      expect(sum(view)).toEqual(["Eaten1,200", "Burnt−2,400", "Deficit−1,200 kcal"]);
+      expect(view.querySelector(".race-math p")?.textContent).toBe("Burnt projected to midnight, 1,500 kcal so far");
       // Without a complete day to go by, today's figure is what was burnt so far.
       const alone = renderDaySummary({ day, today: day, dayEntries, burnt: new Map([[day, 1500]]), now: evening });
       expect(alone.querySelector(".day-delta")?.textContent).toBe("−300 kcal deficit");
-      expect(alone.querySelector(".race-projected")).toBeNull();
+      expect(alone.querySelector(".race-projected, .race-math p")).toBeNull();
     });
 
-    it("leaves the eaten lane empty when the entries have no energy", () => {
+    it("leaves the track empty when the entries have no energy", () => {
       const noEnergy = [{ ...dayEntries[0]!, profile: { energyKcal: 0, nutrients: {} } }];
       const view = renderDaySummary({ ...past, dayEntries: noEnergy, burnt });
       expect(view.querySelectorAll(".race-part")).toHaveLength(0);
-      expect(view.querySelector<HTMLElement>(".race-burnt")?.style.width).toBe("100%");
+      expect(view.querySelector<HTMLElement>(".race-track")?.style.width).toBe("100%");
     });
 
     it("gives each macronutrient's grams and share of the energy, with a bar of that share", () => {

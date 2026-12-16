@@ -1,4 +1,4 @@
-import type { DailyRollUpResponse, DataPoint, Identity, ListDataPointsResponse, Operation } from "./types";
+import type { DailyRollUpResponse, DailyRollupDataPoint, DataPoint, Identity, ListDataPointsResponse, Operation } from "./types";
 import { addCivilDays, civilDateOf, civilDateTime, nutritionDayFilter, nutritionDaysFilter } from "../core/time";
 import { describeError, logger, truncate } from "../debug/log";
 
@@ -85,18 +85,38 @@ export class HealthClient {
    * was burnt so far today. A day with nothing recorded is left out. Needs the activity read scope (DR-46).
    * `total-calories` can only be rolled up, not listed, and over at most 14 days.
    */
-  async dailyCaloriesBurnt(first: string, last: string, until?: Date): Promise<Map<string, number>> {
+  dailyCaloriesBurnt(first: string, last: string, until?: Date): Promise<Map<string, number>> {
+    // No one burns nothing in a day: 0 is a day without data.
+    return this.dailyKcal("total-calories", (p) => p.totalCalories?.kcalSum, first, last, until, (kcal) => kcal > 0);
+  }
+
+  /**
+   * The active share of the calories burnt (energy burnt by activity, without the basal metabolic rate) on each civil
+   * day from `first` to `last`, as `dailyCaloriesBurnt` gives the total; total − active is the BMR's share (DR-62).
+   * A quiet day can burn nothing active, so 0 is kept.
+   */
+  dailyActiveCaloriesBurnt(first: string, last: string, until?: Date): Promise<Map<string, number>> {
+    return this.dailyKcal("active-energy-burned", (p) => p.activeEnergyBurned?.kcalSum, first, last, until, (kcal) => kcal >= 0);
+  }
+
+  private async dailyKcal(
+    dataType: string,
+    value: (point: DailyRollupDataPoint) => number | undefined,
+    first: string,
+    last: string,
+    until: Date | undefined,
+    keep: (kcal: number) => boolean,
+  ): Promise<Map<string, number>> {
     const out = new Map<string, number>();
     const range = { start: civilDateTime(first), end: until ? civilDateTime(last, until) : civilDateTime(addCivilDays(last, 1)) };
     let pageToken: string | undefined;
     do {
-      const page: DailyRollUpResponse = await this.request("POST", "users/me/dataTypes/total-calories/dataPoints:dailyRollUp", {
+      const page: DailyRollUpResponse = await this.request("POST", `users/me/dataTypes/${dataType}/dataPoints:dailyRollUp`, {
         body: { range, windowSizeDays: 1, ...(pageToken ? { pageToken } : {}) },
       });
       for (const point of page.rollupDataPoints ?? []) {
-        const kcal = point.totalCalories?.kcalSum;
-        // No one burns nothing in a day: 0 is a day without data.
-        if (point.civilStartTime && kcal !== undefined && kcal > 0) out.set(civilDateOf(point.civilStartTime), kcal);
+        const kcal = value(point);
+        if (point.civilStartTime && kcal !== undefined && keep(kcal)) out.set(civilDateOf(point.civilStartTime), kcal);
       }
       pageToken = page.nextPageToken || undefined;
     } while (pageToken);
