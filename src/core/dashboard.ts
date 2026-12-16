@@ -138,6 +138,8 @@ export function niceScale(max: number, maxSteps = 5): { max: number; step: numbe
   return { max: round(Math.ceil(max / step - 1e-9) * step), step };
 }
 
+const average = (values: readonly number[]) => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : undefined);
+
 /** How far through the civil day `now` is, from 0 at midnight to 1 at the next, in local time. */
 export function dayElapsed(now: Date): number {
   return (now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds()) / 86400;
@@ -153,6 +155,38 @@ export function projectedBurnt(soFar: number, elapsed: number, usual: number | u
   if (usual === undefined) return undefined;
   const rest = Math.min(Math.max(1 - elapsed, 0), 1);
   return Math.max(usual, soFar + rest * usual);
+}
+
+/** Active calories by civil date (YYYY-MM-DD), each day an array by local hour (0–23), with a gap for no data. */
+export type HourlyKcal = ReadonlyMap<string, readonly (number | undefined)[]>;
+
+function median(values: readonly number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
+}
+
+/**
+ * Today's active calories projected to midnight, hour by hour (DR-64): what activity burnt so far, then each hour left
+ * at its typical figure, the median of that hour over the 6 days before. Activity is not spread evenly over a day, so
+ * an evening walk is expected in the evening. Hours after the last one with activity recorded count as left even if
+ * they have passed, since today's figure lags behind the last device sync; the hour under way counts for what is left
+ * of it. Undefined without a day before with activity recorded.
+ */
+export function projectedActive(day: string, now: Date, hourly: HourlyKcal): number | undefined {
+  const today = hourly.get(day) ?? [];
+  const before = Array.from({ length: 6 }, (_, i) => hourly.get(addCivilDays(day, -1 - i))).filter(
+    (hours): hours is readonly (number | undefined)[] => hours !== undefined && hours.some((kcal) => kcal !== undefined && kcal > 0),
+  );
+  if (!before.length) return undefined;
+  const typical = (hour: number) => median(before.map((hours) => hours[hour] ?? 0));
+  const hour = now.getHours();
+  let through = -1;
+  for (let h = 0; h <= hour; h++) if ((today[h] ?? 0) > 0) through = h;
+  const soFar = today.reduce<number>((sum, kcal) => sum + (kcal ?? 0), 0);
+  let rest = through === hour ? typical(hour) * (1 - (now.getMinutes() * 60 + now.getSeconds()) / 3600) : 0;
+  for (let h = through + 1; h < 24; h++) rest += typical(h);
+  return soFar + rest;
 }
 
 /** A day's calories burnt as the totals card shows them (DR-62). */
@@ -171,7 +205,9 @@ export interface DayBurnt {
  * card shows them. Total calories include the basal metabolic rate (BMR), so the basal share is total − active. Today's
  * total is projected to midnight (`projectedBurnt`), and so is its split: the BMR at a usual day's (it barely changes
  * from day to day), or at today's rate so far without one once a quarter of the day has gone (earlier, that rate swings
- * too much), and activity the rest, never less than so far.
+ * too much), and activity the rest, never less than so far. With today's active calories by hour (`hourlyActive`) and a
+ * usual BMR, today's projection is instead a whole day's BMR, which is burnt by midnight whatever happens, plus the
+ * activity projected hour by hour (`projectedActive`, DR-64).
  */
 export function dayBurnt(
   day: string,
@@ -179,6 +215,7 @@ export function dayBurnt(
   now: Date,
   burnt: ReadonlyMap<string, number>,
   active: ReadonlyMap<string, number> | undefined,
+  hourlyActive?: HourlyKcal,
 ): DayBurnt | undefined {
   const total = burnt.get(day);
   if (total === undefined) return undefined;
@@ -186,17 +223,27 @@ export function dayBurnt(
   const split = (t: number, a: number | undefined) => (a !== undefined && a <= t ? { basal: t - a, active: a } : {});
   if (day !== today) return { total, ...split(total, act) };
   const before = Array.from({ length: 6 }, (_, i) => addCivilDays(day, -1 - i));
+  const usualBasal = average(
+    before.flatMap((d) => {
+      const t = burnt.get(d);
+      const a = active?.get(d);
+      return t !== undefined && a !== undefined && a <= t ? [t - a] : [];
+    }),
+  );
+  // As for the split, no projection from active calories that the total does not cover: the roll-ups disagree.
+  const hourly = hourlyActive && usualBasal !== undefined && (act === undefined || act <= total) ? projectedActive(day, now, hourlyActive) : undefined;
+  if (hourly !== undefined) {
+    const basal = usualBasal!;
+    // What was burnt so far is the least the day can end with.
+    const projected = Math.max(basal + hourly, total);
+    return { total: projected, soFar: total, basal, active: projected - basal };
+  }
   const elapsed = dayElapsed(now);
   const projected = projectedBurnt(total, elapsed, averageBurnt(burnt, before, today));
   if (projected === undefined) return { total, ...split(total, act) };
   if (act === undefined || act > total) return { total: projected, soFar: total };
-  const basals = before.flatMap((d) => {
-    const t = burnt.get(d);
-    const a = active?.get(d);
-    return t !== undefined && a !== undefined && a <= t ? [t - a] : [];
-  });
-  const usualBasal = basals.length ? basals.reduce((x, y) => x + y, 0) / basals.length : elapsed >= 0.25 ? (total - act) / elapsed : undefined;
-  if (usualBasal === undefined) return { total: projected, soFar: total };
-  const basal = Math.min(usualBasal, projected - act);
+  const rate = usualBasal ?? (elapsed >= 0.25 ? (total - act) / elapsed : undefined);
+  if (rate === undefined) return { total: projected, soFar: total };
+  const basal = Math.min(rate, projected - act);
   return { total: projected, soFar: total, basal, active: projected - basal };
 }

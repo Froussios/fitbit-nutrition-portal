@@ -6,7 +6,7 @@
  * with the log card: the race and the macronutrients' shares, then the meals' legend, then the week (DR-49).
  */
 
-import { averageBurnt, averageEnergy, byMealGroup, dailyTotals, dayBurnt, macroEnergy, MACROS, MEAL_GROUPS, totals, type DashboardEntry, type DayBurnt, type Macro, type MealGroup, type Totals } from "../core/dashboard";
+import { averageBurnt, averageEnergy, byMealGroup, dailyTotals, dayBurnt, macroEnergy, MACROS, MEAL_GROUPS, totals, type DashboardEntry, type DayBurnt, type HourlyKcal, type Macro, type MealGroup, type Totals } from "../core/dashboard";
 import { kcalToKj } from "../core/nutrients";
 import { addCivilDays, formatCivilDate } from "../core/time";
 import { formatNumber } from "../core/units";
@@ -42,6 +42,8 @@ export interface DashboardOptions {
    * leaves the split out.
    */
   readonly activeBurnt?: ReadonlyMap<string, number>;
+  /** The active calories by hour over the 7 days ending today, for today's projection (DR-64); undefined falls back to the daily one. */
+  readonly hourlyActive?: HourlyKcal;
   /** Said under the week's summary when the calories burnt could not be loaded. */
   readonly burntStatus?: string;
 }
@@ -377,9 +379,10 @@ export function renderDaySummary({
   weekEntries,
   burnt,
   activeBurnt,
+  hourlyActive,
   dayStatus = "",
   now = new Date(),
-}: Pick<DashboardOptions, "day" | "today" | "dayEntries" | "burnt" | "activeBurnt"> & {
+}: Pick<DashboardOptions, "day" | "today" | "dayEntries" | "burnt" | "activeBurnt" | "hourlyActive"> & {
   /** The entries of the 7 days ending on `day`, for the week at the card's foot; undefined leaves it out. */
   readonly weekEntries?: readonly DashboardEntry[] | undefined;
   /** Said instead of "Loading…" while the day has no entries to show, e.g. that it could not be loaded. */
@@ -397,8 +400,9 @@ export function renderDaySummary({
     );
   const t = totals(dayEntries);
   const meals = byMealGroup(dayEntries);
-  // Today's calories burnt run on to midnight at a usual day's rate (DR-62); another day's are complete.
-  const out = burnt && dayBurnt(day, today, now, burnt, activeBurnt);
+  // Today's calories burnt are projected to midnight: a usual day's BMR plus activity hour by hour (DR-64), or at a
+  // usual day's rate without the figures by hour (DR-62); another day's are complete.
+  const out = burnt && dayBurnt(day, today, now, burnt, activeBurnt, hourlyActive);
   return el(
     "div",
     { class: "day-summary" },

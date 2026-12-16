@@ -40,6 +40,7 @@ revision `20261030`), Google's documentation as indexed by search, and live HTTP
 | V12 | A nutrition log refers to its unit as `users/me/dataTypes/food-measurement-unit/dataPoints/<n>`, while the unit list names the same unit under the user's own ID (`users/<user ID>/…/<n>`). The user part must not be compared as written ([#74](https://github.com/Froussios/fitbit-nutrition-portal/pull/74)). | Owner's debug log from real use, 7 November 2026 |
 | V13 | **Calories burnt are a roll-up only.** `total-calories` has no `DataPoint` field, so it cannot be listed; `dailyRollUp` returns `totalCalories.kcalSum` per civil-day window, from all sources, leaving out wearable data from times the device was not worn. Its range is civil (`CivilTimeInterval`, end excluded), at most 14 days and 14 results a page; a range that is not a whole number of windows truncates the last one, which is how the dashboard asks for today so far. Not confirmed yet: that `googlehealth.activity_and_fitness.readonly` is the scope that covers it (the discovery document lists every read scope on every method), that today's figure is only what was burnt so far, and what a day without a device returns (DR-46). | Discovery document, revision `20261118` |
 | V14 | **The active share of the calories burnt rolls up the same way.** `active-energy-burned` is rolled up with `dailyRollUp` like `total-calories`, returning `activeEnergyBurned.kcalSum`: energy burnt by activity, without the basal energy. Total calories include the BMR, so total − active is the BMR's share. Not confirmed yet against a real account: that the activity read scope covers it, and that both roll-ups agree on a day (DR-62). | Discovery document, revision `20261118` (`ActiveEnergyBurned`, `BasalEnergyBurned`) |
+| V15 | **Active calories roll up by the hour.** `dataPoints:rollUp` takes a physical range (`range.startTime`, `range.endTime`, RFC 3339) and a `windowSize` such as `3600s`, at most 90 days for `active-energy-burned` (14 for `total-calories`) and 1,440 windows a page by default, and returns each window's `startTime`, `endTime` and `activeEnergyBurned.kcalSum`. Not confirmed yet against a real account: whether an hour with no data, or one not synced yet, is left out or returned as 0 (DR-64). | Discovery document, revision `20261118` (`RollUpDataPointsRequest`) |
 
 ## 3. Components
 
@@ -172,7 +173,9 @@ With the optional activity scope, the dashboard also rolls up `total-calories` o
 against the energy eaten: the totals card's bar and a line on each day's energy column, with the day's surplus or
 deficit above it. The viewed day is today's up to the current local time. A second roll-up, of `active-energy-burned`
 over the same days, splits the calories burnt into the BMR (total − active) and activity for the totals card (V14); if
-it fails, the card shows the total alone. Without the scope no request is made and the dashboard draws as before
+it fails, the card shows the total alone. For today, a third rolls up `active-energy-burned` by the hour over the 7 days
+to now (`dataPoints:rollUp`, V15), and today's calories burnt are projected as a day's BMR plus activity hour by hour
+(`projectedActive`, DR-64). Without the scope no request is made and the dashboard draws as before
 (DR-46, DR-62).
 
 Beside the log card, a totals card sums up the same day (`renderDaySummary`): the signed difference between the energy

@@ -1,5 +1,5 @@
 import type { DailyRollUpResponse, DailyRollupDataPoint, DataPoint, Identity, ListDataPointsResponse, Operation } from "./types";
-import { addCivilDays, civilDateOf, civilDateTime, nutritionDayFilter, nutritionDaysFilter } from "../core/time";
+import { addCivilDays, civilDate, civilDateOf, civilDateTime, nutritionDayFilter, nutritionDaysFilter } from "../core/time";
 import { describeError, logger, truncate } from "../debug/log";
 
 const log = logger("health-api");
@@ -97,6 +97,33 @@ export class HealthClient {
    */
   dailyActiveCaloriesBurnt(first: string, last: string, until?: Date): Promise<Map<string, number>> {
     return this.dailyKcal("active-energy-burned", (p) => p.activeEnergyBurned?.kcalSum, first, last, until, (kcal) => kcal >= 0);
+  }
+
+  /**
+   * The active calories burnt in each local clock hour from `start` (a local midnight) to `end`, keyed by civil date,
+   * each day an array by hour (0–23) with a gap for an hour that has no data (DR-64). From a physical-time roll-up in
+   * one-hour windows; at most 90 days.
+   */
+  async hourlyActiveCaloriesBurnt(start: Date, end: Date): Promise<Map<string, (number | undefined)[]>> {
+    const out = new Map<string, (number | undefined)[]>();
+    let pageToken: string | undefined;
+    do {
+      const page: DailyRollUpResponse = await this.request("POST", "users/me/dataTypes/active-energy-burned/dataPoints:rollUp", {
+        body: { range: { startTime: start.toISOString(), endTime: end.toISOString() }, windowSize: "3600s", ...(pageToken ? { pageToken } : {}) },
+      });
+      for (const point of page.rollupDataPoints ?? []) {
+        const kcal = point.activeEnergyBurned?.kcalSum;
+        if (!point.startTime || kcal === undefined) continue;
+        const at = new Date(point.startTime);
+        const day = civilDate(at);
+        const hours = out.get(day) ?? [];
+        // A clock change can give a local hour twice: both count.
+        hours[at.getHours()] = (hours[at.getHours()] ?? 0) + kcal;
+        out.set(day, hours);
+      }
+      pageToken = page.nextPageToken || undefined;
+    } while (pageToken);
+    return out;
   }
 
   private async dailyKcal(

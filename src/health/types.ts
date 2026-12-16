@@ -134,12 +134,14 @@ export interface DailyRollUpRequest {
 }
 
 /**
- * One window of a daily roll-up. Only the value for the rolled-up data type is set; only `total-calories` and
- * `active-energy-burned` are modelled.
+ * One window of a roll-up: a daily one has civil times, a physical-time one (`rollUp`) RFC 3339 times. Only the value
+ * for the rolled-up data type is set; only `total-calories` and `active-energy-burned` are modelled.
  */
 export interface DailyRollupDataPoint {
   readonly civilStartTime?: CivilDateTime;
   readonly civilEndTime?: CivilDateTime;
+  readonly startTime?: string;
+  readonly endTime?: string;
   readonly totalCalories?: { readonly kcalSum?: number };
   readonly activeEnergyBurned?: { readonly kcalSum?: number };
 }

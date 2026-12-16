@@ -30,10 +30,11 @@ This is the MVP, a proof of concept (milestone M0):
    far), with that day's surplus or deficit above it. Without that permission the dashboard leaves calories burnt out.
    Beside the log, a **totals** card keeps the day in view at every entry, without making the page any taller: the
    difference between the energy eaten and the calories burnt, signed (`−300 kcal deficit`, `+200 kcal surplus`; today's
-   against the calories burnt projected to midnight), a bar of the energy eaten by meal filling a track as long as the
-   calories burnt, red past its end, with a triangle where the BMR ends, and each macronutrient's grams and share of the
-   energy. Hovering over or tapping the bar shows the sum: eaten − BMR − active. When the log form is taller, as when a
-   food is picked, the card also shows each meal's energy and the 7 days ending on the day, each with its difference.
+   against the calories burnt projected to midnight: a day's BMR plus activity so far plus each hour left at its typical
+   figure), a bar of the energy eaten by meal filling a track as long as the calories burnt, red past its end, with a
+   triangle where the BMR ends, and each macronutrient's grams and share of the energy. Hovering over or tapping the bar
+   shows the sum: eaten − BMR − active. When the log form is taller, as when a food is picked, the card also shows each
+   meal's energy and the 7 days ending on the day, each with its difference.
 5. Where the site serves its API, cook a batch and eat it in shares (**Meal prep**), or keep meals you eat often
    (**Saved meals**). A saved meal is logged as one entry under its name. Its ingredients can be changed for that
    one entry, and a saved meal can be added to another as its ingredients.

@@ -224,6 +224,22 @@ export async function fakeBackend(page: Page): Promise<void> {
         }),
       );
     }
+    // The same by hour: 20 kcal an hour, and the rest of each day's active share at 7 am today and 6 pm before.
+    if (path === "users/me/dataTypes/active-energy-burned/dataPoints:rollUp") {
+      const { range } = route.request().postDataJSON() as { range: { startTime: string; endTime: string } };
+      const days = [-6, -5, -4, -3, -2, -1, 0].map(day);
+      const points = [];
+      for (let t = Date.parse(range.startTime); t < Date.parse(range.endTime); t += 3_600_000) {
+        // The page's clock is Sydney's (playwright.config.ts), whatever this machine's is.
+        const local = new Date(t + parseInt(OFFSET_SECONDS, 10) * 1000);
+        const i = days.indexOf(local.toISOString().slice(0, 10));
+        if (i < 0) continue;
+        const hour = local.getUTCHours();
+        const extra = i === 6 ? (hour === 7 ? 270 : 0) : hour === 18 ? 650 + (i % 3) * 120 - 480 : 0;
+        points.push({ startTime: new Date(t).toISOString(), endTime: new Date(t + 3_600_000).toISOString(), activeEnergyBurned: { kcalSum: 20 + extra } });
+      }
+      return route.fulfill(json({ rollupDataPoints: points }));
+    }
     return route.fulfill(json({ error: { code: 404, message: `Not faked: ${route.request().method()} ${path}` } }, 404));
   });
 
