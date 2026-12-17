@@ -274,7 +274,8 @@ portions(user_id, id, prep_id, fraction, entry_id, state, eaten_at, created_at) 
   echo request data. `src/core/prep.ts` holds the shapes and checks that the browser and API share.
 * **Deployment.** The Functions live at `/api/*` in the `food-diary-index` Pages project, and `_routes.json` (written by the
   index build) keeps every other request static, so food search does not use the Functions allowance. A Pages deploy replaces
-  the whole site, so API changes ship only through the Food index workflow. Run by hand, it redeploys the last index build
+  the whole site, so API changes ship only through the Food index workflow. Its weekly run only refreshes the food data, so
+  after merging an API change, run it by hand straight away. Run by hand, it redeploys the last index build
   (kept in the Actions cache) by default, rather than rebuilding it, so shipping the API takes minutes. It creates the database if needed, applies
   `migrations/` first with `CLOUDFLARE_D1_TOKEN`, then deploys with the Pages token, since attaching a database needs no
   D1 permission. Without that secret it warns and leaves the API out, still publishing the index. With it, a token that
@@ -311,7 +312,8 @@ meals(user_id, id, name, ingredients, created_at, updated_at)   -- PRIMARY KEY (
   scales them. In the builder, a unit of another kind or another portion takes the catalogue's nutrients as they are now
   (DR-43). Editing a saved meal changes later entries only.
 * **Older API.** An API without `/api/meals` answers its own 404, and the app hides saved meals but keeps meal prep.
-  The app deploys on merge, but the API only with the Food index workflow, so for a while the app may run against it.
+  The app deploys on merge, but the API only when the Food index workflow is next run, so until that run the app may run
+  against the older API.
 * **API.**
 
   | Request | Does |

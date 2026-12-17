@@ -153,7 +153,9 @@ One-time setup:
    Until the secret exists, deploys warn and leave the API out. Once it does, a token that can't reach D1 (it lacks the
    permission, or has expired), or a failure to prepare or deploy the API, fails the run before anything is deployed, so
    the live site keeps its API and last week's index. API changes go live only with that workflow, because a Pages
-   deploy replaces the whole site. To ship them, run it from the Actions tab with **index: reuse** (the default): it
+   deploy replaces the whole site. The weekly run only refreshes the food data; don't wait for it to ship an API change.
+   After merging a change to `functions/`, `server/`, `migrations/` or the `src/` code they import (such as
+   `src/core/prep.ts`), run it from the Actions tab with **index: reuse** (the default): it
    redeploys the last index build, kept in the Actions cache, with the API, in a few minutes. **index: rebuild** reads
    the Open Food Facts export again (about 40 minutes), as the weekly run always does. So does a run that finds no
    build cached from the current builder code: a change to the builder, or to any file it imports, rebuilds.

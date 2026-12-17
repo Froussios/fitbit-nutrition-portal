@@ -26,8 +26,9 @@ name: Food index
 # upload an index with it. Every build is kept in the Actions cache. A run from the Actions
 # tab reuses the newest one unless asked to rebuild, so that shipping the API takes minutes,
 # not the 40 of a rebuild. A build is reused only if the builder's code (every file it
-# imports) is unchanged since. The weekly run always rebuilds. If no such build is cached
-# (a cache unused for 7 days is evicted), the run rebuilds anyway.
+# imports) is unchanged since. If no such build is cached (a cache unused for 7 days is
+# evicted), the run rebuilds anyway. The weekly run always rebuilds; it only refreshes the
+# food data, so run this by hand right after merging an API change rather than waiting.
 
 on:
   workflow_dispatch:
