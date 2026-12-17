@@ -498,6 +498,7 @@ class App {
       this.resetMeals();
       this.resetNotes();
       this.dayChoices.clear();
+      this.dayChoicesSaved.clear();
       this.chat.reset();
     }
     this.prepUser = this.auth.subject;
@@ -1543,7 +1544,11 @@ class App {
         this.dayChoicesAvailable = false;
       } else {
         this.dayChoices.clear();
-        for (const [day, counts] of choices) this.dayChoices.set(day, counts);
+        this.dayChoicesSaved.clear();
+        for (const [day, counts] of choices) {
+          this.dayChoices.set(day, counts);
+          this.dayChoicesSaved.set(day, counts);
+        }
       }
     } catch (e) {
       // The rule still decides; the user's own word comes back with the next sign-in.
@@ -1552,19 +1557,26 @@ class App {
     this.renderDashboard();
   }
 
+  /** The latest request for each day's choice, so that only the latest one's failure takes a choice back. */
+  private readonly dayChoiceRequests = new Map<string, number>();
+  /** Each day's choice as the site last confirmed it, which a failed request goes back to. */
+  private readonly dayChoicesSaved = new Map<string, boolean>();
+
   /** The user's word on a day: shown at once, and taken back if the site refuses it. */
   private async chooseDay(day: string, counts: boolean | undefined) {
-    const before = this.dayChoices.get(day);
-    const set = (value: boolean | undefined) => (value === undefined ? this.dayChoices.delete(day) : this.dayChoices.set(day, value));
-    set(counts);
+    const set = (map: Map<string, boolean>, value: boolean | undefined) => (value === undefined ? map.delete(day) : map.set(day, value));
+    const request = (this.dayChoiceRequests.get(day) ?? 0) + 1;
+    this.dayChoiceRequests.set(day, request);
+    set(this.dayChoices, counts);
     this.renderDashboard();
     try {
       await this.prepApi.setDayChoice(day, counts);
+      set(this.dayChoicesSaved, counts);
     } catch (e) {
       appLog.warn("Saving whether a day counts failed", describeError(e));
-      // Only if nothing has been chosen for the day since: a later choice has its own request, and its own answer.
-      if (this.dayChoices.get(day) !== counts) return;
-      set(before);
+      // A later choice for the day has a request of its own, and its own answer: this one's failure changes nothing.
+      if (this.dayChoiceRequests.get(day) !== request) return;
+      set(this.dayChoices, this.dayChoicesSaved.get(day));
       this.renderDashboard();
       this.showToast(`Could not save that: ${refusalReason(e)}`);
     }
@@ -2029,6 +2041,7 @@ class App {
     this.resetMeals();
     this.resetNotes();
     this.dayChoices.clear();
+    this.dayChoicesSaved.clear();
     this.noteSheet.close();
     this.hideToast();
     this.prepUser = undefined;
