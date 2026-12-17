@@ -162,6 +162,10 @@ class App {
   private notes: QuickNote[] = [];
   /** False once the site's API answers that it has no quick notes: they are then offered nowhere. */
   private notesAvailable = true;
+  /** The user's word on which days count towards averages (DR-66), by day; kept on the site's API so that it follows them. */
+  private readonly dayChoices = new Map<string, boolean>();
+  /** False once the site's API turns out to have no day choices: the rule alone decides, with no button to overrule it. */
+  private dayChoicesAvailable = true;
   private notesLoading = false;
   private notesReload = false;
   private notesError = "";
@@ -367,6 +371,7 @@ class App {
       servingUnits: () => this.servingUnits,
       diaryContext: () => this.diaryContext(),
       logTime: (day) => (day === civilDate(new Date()) ? new Date() : onCivilDate(day, new Date())),
+      countFigures: () => ({ burnt: this.stripBurnt, choices: this.dayChoices }),
       apply: (proposal) => this.applyFromChat(proposal),
     });
     document.body.append(this.chat.element);
@@ -492,12 +497,15 @@ class App {
       this.resetPreps();
       this.resetMeals();
       this.resetNotes();
+      this.dayChoices.clear();
+      this.dayChoicesSaved.clear();
       this.chat.reset();
     }
     this.prepUser = this.auth.subject;
     void this.loadPreps();
     void this.loadMeals();
     void this.loadNotes();
+    void this.loadDayChoices();
     // A load from before the check failed may still be waiting for its answer.
     if (this.loading) this.reloadAfterLoad = true;
     else await this.loadDay();
@@ -1523,6 +1531,57 @@ class App {
     await this.loadDay();
   }
 
+  // Which days count towards averages (DR-66) ---------------------------------------------------------
+
+  private async loadDayChoices() {
+    if (!this.prepAvailable || !this.dayChoicesAvailable || !this.auth.isSignedIn) return;
+    const user = this.auth.subject;
+    try {
+      const choices = await this.prepApi.listDayChoices();
+      if (user !== this.auth.subject) return;
+      if (choices === undefined) {
+        appLog.info("This site's API has no day choices; the rule alone decides");
+        this.dayChoicesAvailable = false;
+      } else {
+        this.dayChoices.clear();
+        this.dayChoicesSaved.clear();
+        for (const [day, counts] of choices) {
+          this.dayChoices.set(day, counts);
+          this.dayChoicesSaved.set(day, counts);
+        }
+      }
+    } catch (e) {
+      // The rule still decides; the user's own word comes back with the next sign-in.
+      if (!(e instanceof PrepApiMissingError)) appLog.warn("Loading which days count failed", describeError(e));
+    }
+    this.renderDashboard();
+  }
+
+  /** The latest request for each day's choice, so that only the latest one's failure takes a choice back. */
+  private readonly dayChoiceRequests = new Map<string, number>();
+  /** Each day's choice as the site last confirmed it, which a failed request goes back to. */
+  private readonly dayChoicesSaved = new Map<string, boolean>();
+
+  /** The user's word on a day: shown at once, and taken back if the site refuses it. */
+  private async chooseDay(day: string, counts: boolean | undefined) {
+    const set = (map: Map<string, boolean>, value: boolean | undefined) => (value === undefined ? map.delete(day) : map.set(day, value));
+    const request = (this.dayChoiceRequests.get(day) ?? 0) + 1;
+    this.dayChoiceRequests.set(day, request);
+    set(this.dayChoices, counts);
+    this.renderDashboard();
+    try {
+      await this.prepApi.setDayChoice(day, counts);
+      set(this.dayChoicesSaved, counts);
+    } catch (e) {
+      appLog.warn("Saving whether a day counts failed", describeError(e));
+      // A later choice for the day has a request of its own, and its own answer: this one's failure changes nothing.
+      if (this.dayChoiceRequests.get(day) !== request) return;
+      set(this.dayChoices, this.dayChoicesSaved.get(day));
+      this.renderDashboard();
+      this.showToast(`Could not save that: ${refusalReason(e)}`);
+    }
+  }
+
   // Quick notes (#164) ------------------------------------------------------------------------------
 
   private resetNotes() {
@@ -1981,6 +2040,8 @@ class App {
     this.resetPreps();
     this.resetMeals();
     this.resetNotes();
+    this.dayChoices.clear();
+    this.dayChoicesSaved.clear();
     this.noteSheet.close();
     this.hideToast();
     this.prepUser = undefined;
@@ -2301,6 +2362,10 @@ class App {
       activeBurnt: this.burntDay === day ? this.activeBurnt : undefined,
       hourlyActive: this.burntDay === day ? this.hourlyActive : undefined,
       burntStatus: this.burntError,
+      choices: this.dayChoices,
+      // Every view sets a day against the same usual day: the header's week below adds this week's figures first.
+      countBurnt: this.stripBurnt,
+      onChoose: this.prepAvailable && this.dayChoicesAvailable && this.auth.isSignedIn ? (d: string, counts: boolean | undefined) => void this.chooseDay(d, counts) : undefined,
     };
     this.daySummaryTitle.textContent = dayTotalsHeading(day, today);
     // The notes are about the day, but not in its figures: the chip says how many are left out, and opens them.
@@ -2319,7 +2384,7 @@ class App {
     if (weekEntries) for (const d of dailyTotals(weekEntries, day, 7)) this.stripEaten.set(d.day, d.total.energyKcal);
     else if (dayEntries) this.stripEaten.set(day, totals(dayEntries).energyKcal);
     for (const [d, kcal] of options.burnt ?? []) this.stripBurnt.set(d, kcal);
-    replaceChildren(this.weekStrip, renderWeekStrip({ day, today, eaten: this.stripEaten, burnt: this.stripBurnt, onPick: (d) => this.showDay(d) }));
+    replaceChildren(this.weekStrip, renderWeekStrip({ day, today, eaten: this.stripEaten, burnt: this.stripBurnt, choices: this.dayChoices, onPick: (d) => this.showDay(d) }));
     // The diary says why in full; the card beside the log only that the figures are missing.
     replaceChildren(this.daySummary, renderDaySummary({ ...options, dayStatus: this.listError && !dayEntries ? "The day could not be loaded." : "" }));
     replaceChildren(this.dashboard, renderDashboard(options));

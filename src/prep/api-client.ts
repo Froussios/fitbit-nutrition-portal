@@ -161,6 +161,30 @@ export class PrepApi {
     await this.request("DELETE", `notes/${id}`);
   }
 
+  /**
+   * The user's word on which days count towards averages (DR-66), by YYYY-MM-DD; undefined on a site whose API offers
+   * none yet. Throws PrepApiMissingError on a site with no API at all.
+   */
+  async listDayChoices(): Promise<Map<string, boolean> | undefined> {
+    if (!(await this.available())) throw new PrepApiMissingError("Day choices are not available on this site.");
+    try {
+      const body = (await this.request("GET", "days")) as { days?: { day: string; counts: boolean }[] } | undefined;
+      return new Map((body?.days ?? []).map((d) => [d.day, d.counts]));
+    } catch (e) {
+      if (e instanceof PrepApiError && e.status === 404) {
+        log.info("This site's API has no day choices yet");
+        return undefined;
+      }
+      throw e;
+    }
+  }
+
+  /** Sets the user's word on a day: true counts it, false leaves it out, undefined goes back to the rule. */
+  async setDayChoice(day: string, counts: boolean | undefined): Promise<void> {
+    if (counts === undefined) await this.request("DELETE", `days/${day}`);
+    else await this.request("PUT", `days/${day}`, { counts });
+  }
+
   private async request(method: string, path: string, body?: unknown): Promise<unknown> {
     const token = this.idToken(); // throws SignInRequiredError when the session has expired
     const controller = new AbortController();

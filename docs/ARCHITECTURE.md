@@ -397,6 +397,26 @@ notes(user_id, id, text, photo, time, meal_type, created_at)   -- PRIMARY KEY (u
   | `PUT /api/notes/:id` | `{ text, photo, time, mealType }`: creates a note, or replaces it; 409 with `limit` if out of room |
   | `DELETE /api/notes/:id` | Deletes a note, when it is logged or dismissed; deleting one that is gone succeeds |
 
+### 4.8a Which days count towards averages
+
+Every average over several days (the dashboard's week, the week at the foot of the totals card, the chat's and the
+connector's range totals) is over the days that count, by one rule in `src/core/day-count.ts` (DR-66). An empty day and
+today never count. A past day counts if its energy eaten is at least half of its calories burnt, or of a usual day's
+(the mean of the past days' figures loaded) when it has none; with no calories burnt at all, every past day with
+entries counts. The user can overrule the rule on any past day with entries, from the totals card.
+
+* **Shown** as a striped bar wherever days are drawn, with the reason in its tooltip; the averages' own tooltip lists
+  the days left out. No text under the charts.
+* **Kept** in D1 (`day_choices`), one row per day the user chose for, so that it follows them. One user may choose for
+  up to 3,660 days. An API without `/api/days` answers its own 404, and the rule alone decides, with no button.
+* **Connector.** It has no calories burnt and no D1, so it leaves out only empty days and today.
+
+  | Request | Does |
+  |---|---|
+  | `GET /api/days` | `{ days: [{ day, counts }] }`: the days the user chose for, oldest first |
+  | `PUT /api/days/:day` | `{ counts }` for a YYYY-MM-DD day; 409 if out of room |
+  | `DELETE /api/days/:day` | Back to the rule; deleting one that is gone succeeds |
+
 ### 4.9 Claude connector (MCP server)
 
 A separate Cloudflare Worker in `mcp/`, at its workers.dev address, lets Claude read and write the diary as the user

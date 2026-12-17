@@ -14,6 +14,9 @@
  *   GET    /api/notes/:id/photo            { photo }: the note's photo as a data URL, or null
  *   PUT    /api/notes/:id                  create a quick note, or replace it; 409 if out of room
  *   DELETE /api/notes/:id                  delete a quick note (it was logged or dismissed)
+ *   GET    /api/days                       { days: [{ day, counts }] }: the user's word on which days count (DR-66)
+ *   PUT    /api/days/:day                  { counts: boolean } for a YYYY-MM-DD day; 409 if out of room
+ *   DELETE /api/days/:day                  back to the rule for the day
  *
  * Every request carries a Google ID token, and the user is whoever it names. Nothing in the
  * request can choose another user.
@@ -24,7 +27,7 @@ import { MAX_NOTE_PHOTO, MAX_NOTE_TEXT, NOTE_ID, NOTE_MEALS, PHOTO_DATA_URL } fr
 import { ENTRY_ID, FRACTION_EPSILON, MAX_NAME, PORTION_ID, PREP_ID, checkIngredients } from "../src/core/prep";
 import { AuthError, GoogleKeys, verifyIdToken, type KeyLookup } from "./auth";
 import type { D1Database } from "./d1";
-import { MAX_NOTE_BYTES, MAX_USER_BYTES, MealStore, NoteStore, PrepStore } from "./store";
+import { DayChoiceStore, MAX_DAY_CHOICES, MAX_NOTE_BYTES, MAX_USER_BYTES, MealStore, NoteStore, PrepStore } from "./store";
 
 export interface Env {
   readonly DB: D1Database;
@@ -49,6 +52,13 @@ export const MAX_NOTE_BODY = MAX_NOTE_PHOTO + 8 * 1024;
 /** Shared by every request this Function instance serves, so that Google's keys are fetched rarely. */
 const googleKeys = new GoogleKeys();
 const defaults: Deps = { keys: googleKeys.lookup, now: Date.now };
+
+/** A real YYYY-MM-DD day. */
+function isCivilDay(day: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
+  const d = new Date(`${day}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === day;
+}
 
 class HttpError extends Error {
   constructor(
@@ -263,6 +273,24 @@ export async function handle(request: Request, env: Env, deps: Deps = defaults):
       }
       if (method === "DELETE") {
         await notes.remove(user, id);
+        return reply(request, env, 204);
+      }
+    }
+
+    if (path === "/api/days" && method === "GET") return reply(request, env, 200, { days: await new DayChoiceStore(env.DB).list(user) });
+
+    if ((m = /^\/api\/days\/([^/]+)$/.exec(path))) {
+      const day = m[1]!;
+      if (!isCivilDay(day)) throw new HttpError(400, "Bad day: it is YYYY-MM-DD.");
+      const choices = new DayChoiceStore(env.DB);
+      if (method === "PUT") {
+        const body = await readBody(request, MAX_BODY);
+        if (typeof body["counts"] !== "boolean") throw new HttpError(400, "Say whether the day counts: { counts: true | false }.");
+        if (!(await choices.save(user, day, body["counts"], now))) throw new HttpError(409, `There's no room for this: you've chosen for ${MAX_DAY_CHOICES} days already.`);
+        return reply(request, env, 204);
+      }
+      if (method === "DELETE") {
+        await choices.remove(user, day);
         return reply(request, env, 204);
       }
     }

@@ -60,6 +60,23 @@ describe("PrepApi", () => {
     await expect(api(json({ error: "Something went wrong." }, 500)).listNotes()).rejects.toBeInstanceOf(PrepApiError);
   });
 
+  it("lists the days the user chose for, and tells an API that predates them (DR-66)", async () => {
+    const api = (answer: Response) => new PrepApi(BASE, () => "t", (async (_u: URL, init?: RequestInit) => ((init?.headers as Record<string, string> | undefined)?.["Authorization"] ? answer.clone() : json({ error: "Sign in first." }, 401))) as typeof fetch);
+    await expect(api(json({ days: [{ day: "2026-12-13", counts: true }] })).listDayChoices()).resolves.toEqual(new Map([["2026-12-13", true]]));
+    await expect(api(json({ error: "No such endpoint." }, 404)).listDayChoices()).resolves.toBeUndefined();
+    await expect(api(json({ error: "Something went wrong." }, 500)).listDayChoices()).rejects.toBeInstanceOf(PrepApiError);
+  });
+
+  it("sets a day's choice, and takes it back", async () => {
+    const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
+    const api = new PrepApi(BASE, () => "t", fetchMock as unknown as typeof fetch);
+    await api.setDayChoice("2026-12-13", false);
+    await api.setDayChoice("2026-12-13", undefined);
+    const calls = fetchMock.mock.calls as unknown as [URL, RequestInit][];
+    expect(calls.map(([u, i]) => `${i.method} ${u.href}`)).toEqual([`PUT ${BASE}days/2026-12-13`, `DELETE ${BASE}days/2026-12-13`]);
+    expect(JSON.parse(String(calls[0]![1].body))).toEqual({ counts: false });
+  });
+
   it("sends a quick note, fetches its photo, and deletes it", async () => {
     const fetchMock = vi.fn(async (_u: URL, init?: RequestInit) => (init?.method === "GET" ? json({ photo: "data:image/jpeg;base64,AAAA" }) : new Response(null, { status: 204 })));
     const api = new PrepApi(BASE, () => "t", fetchMock as unknown as typeof fetch);

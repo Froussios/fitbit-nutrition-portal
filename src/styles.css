@@ -814,6 +814,24 @@ button.day-pick svg { display: block; width: 1em; height: 1em; }
 .day-week-burnt.partial { background: repeating-linear-gradient(90deg, var(--burnt) 0 4px, transparent 4px 7px); box-shadow: none; }
 .day-week-diff { position: absolute; left: -4px; right: -4px; margin-bottom: 3px; text-align: center; font-size: 10.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .day-week-day:not(.current) .day-week-diff { color: var(--muted); }
+/*
+ * Days left out of averages (DR-66): a striped bar in place of a solid one, wherever days are drawn as bars. The
+ * stripes are the bar's own ink, so they follow the theme and the current day's stronger ink.
+ */
+.day-week-day.left-out .day-week-bar,
+.week-day.left-out .week-bar {
+  box-sizing: border-box;
+  border: 1px solid currentColor;
+  background: repeating-linear-gradient(135deg, currentColor 0 1.5px, transparent 1.5px 4.5px);
+  color: color-mix(in srgb, var(--text) 40%, transparent);
+}
+.day-week-day.current.left-out .day-week-bar, .week-day.shown.left-out .week-bar { color: var(--text); }
+.week-day.today.left-out .week-bar { color: var(--accent); }
+/* Whether the day counts towards averages, and the button that overrules the rule. */
+.day-count { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font-size: 0.8rem; color: var(--muted); }
+.day-count-key { flex: none; width: 9px; height: 12px; border-radius: 2px; background: color-mix(in srgb, var(--text) 40%, transparent); }
+.day-count.left-out .day-count-key { box-sizing: border-box; border: 1px solid var(--faint); background: repeating-linear-gradient(135deg, var(--faint) 0 1.5px, transparent 1.5px 4.5px); }
+button.link.day-count-button { margin-left: auto; padding: 0; font-size: inherit; }
 /* Taller, as when a food is picked: thicker lanes, then the meals' legend, then the week. */
 @container day-card (min-height: 250px) {
   .race { --lane: 18px; margin-bottom: 16px; }
@@ -869,6 +887,9 @@ button.day-pick svg { display: block; width: 1em; height: 1em; }
 .chart-marker-key { width: 14px; height: 2px; border-radius: 1px; flex: none; }
 /* On a narrow card the figure goes under the name as a whole, rather than splitting the name. */
 .chart-legend-marker { flex-wrap: wrap; }
+/* A day left out of averages (DR-66): its parts fainter, under stripes of the surface. */
+.chart-column.left-out .chart-part { opacity: 0.45; }
+.chart-hatch-line { stroke: var(--surface); stroke-width: 1.5; }
 .chart-marker { stroke-width: 2; stroke-linecap: round; }
 /* Today's calories burnt are still growing. */
 .chart-marker.partial { stroke-dasharray: 4 3; stroke-linecap: butt; }

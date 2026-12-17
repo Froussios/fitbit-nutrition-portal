@@ -1,5 +1,5 @@
 /**
- * Meal prep, saved meal and quick note storage in D1 (DR-24). Every query is limited to one user, whose ID the caller
+ * Meal prep, saved meal, quick note and day choice storage in D1 (DR-24). Every query is limited to one user, whose ID the caller
  * took from a verified token. Nothing here copies the diary.
  */
 
@@ -257,5 +257,43 @@ export class NoteStore {
   /** Deleting a note that is already gone is not an error, so that a retry after a lost answer works. */
   async remove(userId: string, id: string): Promise<void> {
     await this.db.prepare("DELETE FROM notes WHERE user_id = ?1 AND id = ?2").bind(userId, id).run();
+  }
+}
+
+/** The most days one user may have chosen for (DR-66): ten years of them, enough for anyone, small enough to bound a crafted client. */
+export const MAX_DAY_CHOICES = 3660;
+
+/** The user's own word on whether a day counts towards averages (DR-66). */
+export interface DayChoice {
+  readonly day: string;
+  readonly counts: boolean;
+}
+
+export class DayChoiceStore {
+  constructor(private readonly db: D1Database) {}
+
+  /** Every day the user has chosen for, oldest first. */
+  async list(userId: string): Promise<DayChoice[]> {
+    const rows = await this.db.prepare("SELECT day, counts FROM day_choices WHERE user_id = ?1 ORDER BY day").bind(userId).all<{ day: string; counts: number }>();
+    return rows.results.map((r) => ({ day: r.day, counts: Boolean(r.counts) }));
+  }
+
+  /** Sets the user's word on the day, unless that would be a new day past MAX_DAY_CHOICES. True if saved. */
+  async save(userId: string, day: string, counts: boolean, now: number): Promise<boolean> {
+    const result = await this.db
+      .prepare(
+        `INSERT INTO day_choices (user_id, day, counts, updated_at)
+         SELECT ?1, ?2, ?3, ?4
+         WHERE EXISTS (SELECT 1 FROM day_choices WHERE user_id = ?1 AND day = ?2) OR (SELECT COUNT(*) FROM day_choices WHERE user_id = ?1) < ?5
+         ON CONFLICT (user_id, day) DO UPDATE SET counts = excluded.counts, updated_at = excluded.updated_at`,
+      )
+      .bind(userId, day, counts ? 1 : 0, now, MAX_DAY_CHOICES)
+      .run();
+    return result.meta.changes > 0;
+  }
+
+  /** Back to the rule. A day with no word on it is not an error, so that a retry after a lost answer works. */
+  async remove(userId: string, day: string): Promise<void> {
+    await this.db.prepare("DELETE FROM day_choices WHERE user_id = ?1 AND day = ?2").bind(userId, day).run();
   }
 }

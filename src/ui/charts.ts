@@ -94,6 +94,8 @@ export interface Column {
   readonly current?: boolean;
   /** Marked under its label, in today's colour, as today is everywhere (DR-55). */
   readonly today?: boolean;
+  /** Why the column is left out of the averages over these days (DR-66): drawn fainter under stripes, said in its tooltip. */
+  readonly leftOut?: string;
 }
 
 export interface ColumnChartOptions {
@@ -152,6 +154,8 @@ const GAP = 2;
 const RADIUS = 4;
 /** How far a marker line reaches past each side of its column's bar. */
 const MARK_OVERHANG = 5;
+/** Each chart's stripes need a pattern of their own id, since a page can hold several charts. */
+let hatches = 0;
 
 /** A column's top block: square at the bottom, 4px round corners at the top. */
 function roundedTop(x: number, y: number, w: number, h: number): string {
@@ -181,6 +185,14 @@ export function stackedColumns({ title, series, columns, format, formatTotal, to
   const band = plotW / Math.max(1, columns.length);
   const barW = Math.min(BAR, band * 0.6);
   const y = (v: number) => padTop + plotH - (v / scale.max) * plotH;
+  const hatchId = `chart-hatch-${++hatches}`;
+  const defs = columns.some((c) => c.leftOut)
+    ? svg(
+        "defs",
+        {},
+        svg("pattern", { id: hatchId, width: 6, height: 6, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" }, svg("line", { x1: 0, y1: 0, x2: 0, y2: 6, class: "chart-hatch-line" })),
+      )
+    : undefined;
 
   const grid = svg("g", { class: "chart-grid" });
   for (let i = 0; i * scale.step <= scale.max + 1e-9; i++) {
@@ -206,6 +218,7 @@ export function stackedColumns({ title, series, columns, format, formatTotal, to
         : []),
       ...(diffs[i] !== undefined ? [el("div", { class: "chart-tooltip-row chart-tooltip-diff" }, el("strong", {}, describeDiff(diffs[i]!)))] : []),
       ...(c.note ? [el("div", { class: "chart-tooltip-note" }, c.note)] : []),
+      ...(c.leftOut ? [el("div", { class: "chart-tooltip-note" }, c.leftOut)] : []),
     );
     // Beside the column, on the side with more room, so that it hides neither the column nor the text above the chart.
     const right = i < columns.length / 2;
@@ -224,10 +237,10 @@ export function stackedColumns({ title, series, columns, format, formatTotal, to
     const x = PAD.left + band * i + (band - barW) / 2;
     const top = c.values.reduce((last, v, k) => (v > 0 ? k : last), -1);
     const column = svg("g", {
-      class: `chart-column${c.current ? " current" : ""}${c.today ? " today" : ""}`,
+      class: `chart-column${c.current ? " current" : ""}${c.today ? " today" : ""}${c.leftOut ? " left-out" : ""}`,
       tabindex: 0,
       role: "img",
-      "aria-label": `${c.title}: ${series.map((s, k) => `${s.name} ${format(c.values[k]!)}`).join(", ")}; total ${formatTotal(totals[i]!)}${marks[i] !== undefined ? `; ${markName} ${formatTotal(marks[i]!)}` : ""}${diffs[i] !== undefined ? `; ${describeDiff(diffs[i]!)}` : ""}${c.note ? `; ${c.note}` : ""}`,
+      "aria-label": `${c.title}: ${series.map((s, k) => `${s.name} ${format(c.values[k]!)}`).join(", ")}; total ${formatTotal(totals[i]!)}${marks[i] !== undefined ? `; ${markName} ${formatTotal(marks[i]!)}` : ""}${diffs[i] !== undefined ? `; ${describeDiff(diffs[i]!)}` : ""}${c.note ? `; ${c.note}` : ""}${c.leftOut ? `; ${c.leftOut}` : ""}`,
     });
     // The hit target is the whole band, from the top of the plot to the day's label, not just the bar.
     column.append(svg("rect", { class: "chart-hit", x: PAD.left + band * i, y: padTop, width: band, height: plotH + PAD.bottom }));
@@ -241,8 +254,13 @@ export function stackedColumns({ title, series, columns, format, formatTotal, to
       const h = y0 - y1;
       if (h <= 0) return;
       const style = `fill: ${fill(series[k]!)}`;
-      column.append(k === top ? svg("path", { d: roundedTop(x, y1, barW, h), style }) : svg("rect", { x, y: y1, width: barW, height: h, style }));
+      column.append(k === top ? svg("path", { d: roundedTop(x, y1, barW, h), class: "chart-part", style }) : svg("rect", { x, y: y1, width: barW, height: h, class: "chart-part", style }));
     });
+    // Stripes over the whole bar on a day left out of the averages.
+    if (c.leftOut && totals[i]! > 0) {
+      const h = y(0) - y(totals[i]!);
+      if (h > 0) column.append(svg("path", { d: roundedTop(x, y(totals[i]!), barW, h), class: "chart-hatch", fill: `url(#${hatchId})` }));
+    }
     const mark = marks[i];
     if (marker && mark !== undefined) {
       // Wider than the bar, with a halo of the surface so that it shows over the parts as well as above them.
@@ -270,7 +288,7 @@ export function stackedColumns({ title, series, columns, format, formatTotal, to
     { class: "chart columns" },
     el("figcaption", { class: "chart-title" }, title),
     legend(series, undefined, marker && marks.some((v) => v !== undefined) ? { name: marker.name, color: marker.color } : undefined),
-    el("div", { class: "chart-plot" }, svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "group", "aria-label": title }, grid, plot), tooltip),
+    el("div", { class: "chart-plot" }, svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "group", "aria-label": title }, ...(defs ? [defs] : []), grid, plot), tooltip),
     tableView(
       title,
       ["Day", ...series.map((s) => s.name), totalHeading, ...(marker ? [marker.name] : []), ...(difference ? [difference.heading] : [])],

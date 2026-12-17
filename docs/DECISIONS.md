@@ -1062,3 +1062,20 @@ minus before the name, not both the sum of burnt and its parts, and without the 
 plus before Eaten, so that BMR and Active do not read as parts of it; then the deficit and surplus signed.
 **Consequence.** Nothing in the tooltip says any longer that the triangle marks where the BMR ends.
 **Reopen if.** The triangle turns out not to be understood without a key.
+
+### DR-66 Days that were not fully logged are left out of averages, with the user's word over the rule
+**Decision.** Every average over several days is over the days that count. An empty day and today never count. A past
+day with entries counts if what was eaten is at least half of what was burnt that day; without that day's figure, half
+of a usual day's (the mean of the past days' figures loaded); with no figures at all, it counts. The user can count or
+leave out any past day with entries, overruling the rule, and undo that; their word is kept on the site's API. The
+calories burnt and the difference are averaged over the same days. A day left out is drawn striped wherever days are
+drawn, its own figures and difference unchanged; the reason, and which days an average is over, are in tooltips only.
+**Why.** Owner request (17 December 2026): empty and partly empty days should not count towards weekly averages. Days go
+unlogged by omission or laziness, so the user should not have to mark them; the rule decides, and the user may
+overrule it. Meal tags are not reliable enough to tell a partly logged day (a day's food is often logged at once under
+one meal), so the test is energy against what was burnt. Today is not over, so it would pull every average down. The
+owner asked for no text under the charts: explanations in tooltips or nowhere.
+**Consequence.** One more table, `day_choices`, and three routes. A day eaten lightly on purpose, under half of what was
+burnt, is left out until the user counts it. The Claude connector has no calories burnt and no access to the user's
+choices, so it leaves out only empty days and today; the in-app chat uses the figures the app has loaded.
+**Reopen if.** Half turns out to be the wrong line, or the connector should apply the whole rule.

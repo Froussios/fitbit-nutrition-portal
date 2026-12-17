@@ -37,10 +37,18 @@ describe("chat tools: reading", () => {
   });
 
   it("reads totals for a range of days, one day at a time", async () => {
-    const host = hostWith({ [TODAY]: [breakfast()] });
+    const host = hostWith({ "2026-11-18": [breakfast()], [TODAY]: [breakfast()] });
     const outcome = await createChatTools(host).run(stepOf({ action: "read_days", from: "2026-11-17", to: "today" }), signal);
     expect(host.reads).toEqual(["2026-11-17", "2026-11-18", TODAY]);
-    expect(outcome.kind === "result" && outcome.text).toContain("Average over the 1 day with entries: 160 kcal");
+    // Today is left out until it is over (DR-66).
+    expect(outcome.kind === "result" && outcome.text).toContain("Average over the 1 day that counts: 160 kcal");
+  });
+
+  it("counts days by the calories burnt and the user's choices the app knows (DR-66)", async () => {
+    const host = { ...hostWith({ "2026-11-17": [breakfast()], "2026-11-18": [breakfast()] }), countFigures: () => ({ burnt: new Map([["2026-11-17", 2000], ["2026-11-18", 2000]]), choices: new Map([["2026-11-18", true]]) }) };
+    const outcome = await createChatTools(host).run(stepOf({ action: "read_days", from: "2026-11-17", to: "2026-11-18" }), signal);
+    expect(outcome.kind === "result" && outcome.text).toMatch(/left out of averages: 160 kcal eaten is under half of the 2,000 kcal burnt/);
+    expect(outcome.kind === "result" && outcome.text).toContain("Average over the 1 day that counts: 160 kcal");
   });
 
   it("refuses more than a fortnight at once", async () => {
