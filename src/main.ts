@@ -1562,6 +1562,8 @@ class App {
       await this.prepApi.setDayChoice(day, counts);
     } catch (e) {
       appLog.warn("Saving whether a day counts failed", describeError(e));
+      // Only if nothing has been chosen for the day since: a later choice has its own request, and its own answer.
+      if (this.dayChoices.get(day) !== counts) return;
       set(before);
       this.renderDashboard();
       this.showToast(`Could not save that: ${refusalReason(e)}`);
@@ -2348,6 +2350,8 @@ class App {
       hourlyActive: this.burntDay === day ? this.hourlyActive : undefined,
       burntStatus: this.burntError,
       choices: this.dayChoices,
+      // Every view sets a day against the same usual day: the header's week below adds this week's figures first.
+      countBurnt: this.stripBurnt,
       onChoose: this.prepAvailable && this.dayChoicesAvailable && this.auth.isSignedIn ? (d: string, counts: boolean | undefined) => void this.chooseDay(d, counts) : undefined,
     };
     this.daySummaryTitle.textContent = dayTotalsHeading(day, today);

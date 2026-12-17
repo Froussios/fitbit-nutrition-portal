@@ -12,6 +12,11 @@ describe("which days count towards averages (DR-66)", () => {
     expect(dayCount(day(today, 2500), { today, choices })).toEqual({ counts: false, why: "today" });
   });
 
+  it("treats a day whose entries come to no energy as empty", () => {
+    expect(dayCount(day("2026-12-14", 0, 2), { today, burnt: new Map([["2026-12-14", 2000]]) })).toEqual({ counts: false, why: "empty" });
+    expect(dayCount(day("2026-12-14", 0, 2), { today })).toEqual({ counts: false, why: "empty" });
+  });
+
   it("counts a past day with entries when there are no calories burnt to set it against", () => {
     expect(dayCount(day("2026-12-13", 100), { today })).toEqual({ counts: true, why: "logged" });
   });

@@ -356,6 +356,15 @@ describe("dashboard view", () => {
       expect(line(renderDaySummary({ day, today: past, dayEntries }))!.querySelector("button")).toBeNull();
     });
 
+    it("sets a day without its own calories burnt against the usual day of every figure loaded, in every view", () => {
+      // The 15th has no figure of its own; the 10th and 11th, outside this week, make a usual day of 2,000 kcal.
+      const countBurnt = new Map([["2026-11-10", 2000], ["2026-11-11", 2000]]);
+      const view = renderDashboard({ day, today: past, dayEntries, weekEntries: week, weekStatus: "", countBurnt });
+      expect(view.querySelectorAll(".chart.columns")[1]!.querySelectorAll(".chart-column")[2]!.getAttribute("aria-label")).toMatch(/600 kcal eaten is under half of the 2,000 kcal a usual day burns$/);
+      const card = renderDaySummary({ day, today: past, dayEntries, weekEntries: week, countBurnt });
+      expect([...card.querySelectorAll(".day-week-day")].map((d) => d.classList.contains("left-out"))).toEqual([false, false, true, false, false, false, false]);
+    });
+
     it("averages the week over the days that count, as the user chose", () => {
       const view = renderDashboard({ day, today: past, dayEntries, weekEntries: week, weekStatus: "", choices: new Map([["2026-11-15", false]]) });
       expect(view.querySelector(".dash-summary")?.textContent).toBe("Average 1,200 kcal a day.");

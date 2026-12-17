@@ -2,7 +2,8 @@
  * Which days count towards an average over several days (DR-66). A day missing from the diary, or only partly logged,
  * would pull an average down, so it is left out:
  *
- * - A day with nothing logged never counts.
+ * - A day with nothing logged never counts, nor one whose entries come to no energy (water, say): there is nothing to
+ *   average, and the header's week, which knows only each day's energy, could not tell it apart from an empty day.
  * - Today never counts: it isn't over.
  * - Any other day counts when the energy eaten is at least half of the calories burnt that day (`LOGGED_SHARE`). Without
  *   that day's figure, the usual day's (the mean of the other past days' figures known) stands in; without any figure
@@ -45,7 +46,7 @@ export function usualBurnt(burnt: ReadonlyMap<string, number> | undefined, today
 
 /** Whether `day` counts, and why. `usual` is `usualBurnt`'s answer, passed in so that a range works it out once. */
 export function dayCount(day: DayFigures, rules: CountRules, usual = usualBurnt(rules.burnt, rules.today)): DayCount {
-  if (day.entries === 0) return { counts: false, why: "empty" };
+  if (day.entries === 0 || !(day.energyKcal > 0)) return { counts: false, why: "empty" };
   if (day.day >= rules.today) return { counts: false, why: "today" };
   const chosen = rules.choices?.get(day.day);
   if (chosen !== undefined) return chosen ? { counts: true, why: "chosen" } : { counts: false, why: "chosen" };

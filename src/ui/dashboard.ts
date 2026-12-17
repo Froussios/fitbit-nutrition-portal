@@ -49,13 +49,13 @@ export interface DashboardOptions {
   readonly burntStatus?: string;
   /** The user's own word on whether a day counts towards averages (DR-66), by YYYY-MM-DD. */
   readonly choices?: ReadonlyMap<string, boolean>;
+  /**
+   * The calories burnt that decide which days count (DR-66), so that every view sets a day against the same usual day:
+   * all those loaded so far, not only the viewed week's. Defaults to `burnt`.
+   */
+  readonly countBurnt?: ReadonlyMap<string, number>;
   /** Sets the user's word on a day: true counts it, false leaves it out, undefined goes back to the rule. */
   readonly onChoose?: (day: string, counts: boolean | undefined) => void;
-}
-
-/** The rules for which days count (DR-66), from the figures the dashboard has. */
-function countRules(today: string, burnt: ReadonlyMap<string, number> | undefined, choices: ReadonlyMap<string, boolean> | undefined): CountRules {
-  return { today, burnt, choices };
 }
 
 /** Each of `days`' count towards averages (DR-66). */
@@ -106,13 +106,13 @@ function shortDay(day: string): string {
   return `${weekday.slice(0, 3)} ${date}`;
 }
 
-function weekSection(day: string, today: string, entries: readonly DashboardEntry[] | undefined, status: string, burnt: ReadonlyMap<string, number> | undefined, burntStatus: string, choices: ReadonlyMap<string, boolean> | undefined): HTMLElement {
+function weekSection(day: string, today: string, entries: readonly DashboardEntry[] | undefined, status: string, burnt: ReadonlyMap<string, number> | undefined, burntStatus: string, countBurnt: ReadonlyMap<string, number> | undefined, choices: ReadonlyMap<string, boolean> | undefined): HTMLElement {
   const first = addCivilDays(day, -6);
   const heading = el("h3", {}, `7 days to ${day === today ? "today" : formatCivilDate(day)}`);
   if (!entries) return el("section", { class: "dash-week" }, heading, el("p", { class: "status" }, status || "Loading…"));
   const days = dailyTotals(entries, day, 7);
   // Empty, partly logged days and today are left out of the averages (DR-66); the charts stripe them.
-  const counts = countsOf(days, countRules(today, burnt, choices));
+  const counts = countsOf(days, { today, burnt: countBurnt ?? burnt, choices });
   const counted = days.filter((d) => counts.get(d.day)!.counts);
   const average = averageEnergy(counted);
   const logged = days.some((d) => d.total.count > 0);
@@ -352,9 +352,9 @@ function mealLegend(meals: Record<MealGroup, Totals>): HTMLElement {
  * today, still growing) and its difference above it, signed as on the dashboard (DR-46). The heading gives the average
  * difference over the complete days with both figures, or the average eaten without calories burnt.
  */
-function weekStrip(day: string, today: string, entries: readonly DashboardEntry[], burnt: ReadonlyMap<string, number> | undefined, choices: ReadonlyMap<string, boolean> | undefined): HTMLElement {
+function weekStrip(day: string, today: string, entries: readonly DashboardEntry[], burnt: ReadonlyMap<string, number> | undefined, countBurnt: ReadonlyMap<string, number> | undefined, choices: ReadonlyMap<string, boolean> | undefined): HTMLElement {
   const totalsByDay = dailyTotals(entries, day, 7);
-  const counts = countsOf(totalsByDay, countRules(today, burnt, choices));
+  const counts = countsOf(totalsByDay, { today, burnt: countBurnt ?? burnt, choices });
   const days = totalsByDay.map((d) => {
     const eaten = d.total.energyKcal;
     const kcal = burnt?.get(d.day);
@@ -458,10 +458,11 @@ export function renderDaySummary({
   activeBurnt,
   hourlyActive,
   choices,
+  countBurnt,
   onChoose,
   dayStatus = "",
   now = new Date(),
-}: Pick<DashboardOptions, "day" | "today" | "dayEntries" | "burnt" | "activeBurnt" | "hourlyActive" | "choices" | "onChoose"> & {
+}: Pick<DashboardOptions, "day" | "today" | "dayEntries" | "burnt" | "activeBurnt" | "hourlyActive" | "choices" | "countBurnt" | "onChoose"> & {
   /** The entries of the 7 days ending on `day`, for the week at the card's foot; undefined leaves it out. */
   readonly weekEntries?: readonly DashboardEntry[] | undefined;
   /** Said instead of "Loading…" while the day has no entries to show, e.g. that it could not be loaded. */
@@ -492,13 +493,13 @@ export function renderDaySummary({
     race(meals, t.energyKcal, out),
     macroBars(t),
     mealLegend(meals),
-    countLine(day, dayCount({ day, energyKcal: t.energyKcal, entries: dayEntries.length }, countRules(today, burnt, choices)), choices?.has(day) ?? false, onChoose),
+    countLine(day, dayCount({ day, energyKcal: t.energyKcal, entries: dayEntries.length }, { today, burnt: countBurnt ?? burnt, choices }), choices?.has(day) ?? false, onChoose),
     // Without the week the dashboard below says why; the card just leaves it out.
-    weekEntries && weekStrip(day, today, weekEntries, burnt, choices),
+    weekEntries && weekStrip(day, today, weekEntries, burnt, countBurnt, choices),
   );
 }
 
-export function renderDashboard({ day, today, weekEntries, weekStatus, burnt, burntStatus = "", choices }: DashboardOptions): HTMLElement {
+export function renderDashboard({ day, today, weekEntries, weekStatus, burnt, burntStatus = "", choices, countBurnt }: DashboardOptions): HTMLElement {
   // The day itself is summed up in the card beside the log (DR-47, DR-49); the dashboard keeps the week (DR-55).
-  return el("div", { class: "dashboard" }, weekSection(day, today, weekEntries, weekStatus, burnt, burntStatus, choices));
+  return el("div", { class: "dashboard" }, weekSection(day, today, weekEntries, weekStatus, burnt, burntStatus, countBurnt, choices));
 }
