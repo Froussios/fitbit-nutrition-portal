@@ -59,7 +59,7 @@ export const TOOLS: readonly ToolDef[] = [
   {
     name: "get_days",
     title: "Read daily totals",
-    description: `Each day's totals from one day to another, at most ${MAX_DAYS} days, and the average over the days with entries.`,
+    description: `Each day's totals from one day to another, at most ${MAX_DAYS} days, and the average over the days that count: not an empty day or today.`,
     inputSchema: { type: "object", properties: { from: DAY, to: DAY }, required: ["from", "to"], additionalProperties: false },
     annotations: { readOnlyHint: true, openWorldHint: false },
   },
@@ -245,7 +245,8 @@ export async function callTool(host: ToolHost, name: string, rawArgs: unknown): 
         const read: { day: string; entries: DiaryEntry[] }[] = [];
         // One at a time: each is a request to Google Health, and a fortnight at once would be a burst.
         for (const day of days) read.push({ day, entries: await diary.entriesOn(day) });
-        return ok(describeDays(read, "kcal"));
+        // The connector has no calories burnt and no user's choices (DR-66): empty days and today are left out.
+        return ok(describeDays(read, "kcal", { today: diary.today() }));
       }
       case "search_food": {
         const query = cleanText(text(args, "query", true)!, 100);

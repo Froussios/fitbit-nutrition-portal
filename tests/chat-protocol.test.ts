@@ -4,6 +4,8 @@ import { summarise } from "../src/core/food-summary";
 import type { DiaryEntry } from "../src/health/mapping";
 import { bread, entryOf, oats, TODAY, withoutEnergy } from "./chat-fixtures";
 
+const YESTERDAY = "2026-11-18";
+
 const step = (fields: Record<string, string>) => JSON.stringify({ text: "", day: "", from: "", to: "", query: "", food: "", entry: "", amount: "", meal: "", ...fields });
 
 describe("parseStep", () => {
@@ -167,8 +169,8 @@ describe("describing the diary", () => {
 
   it("says what a range's average leaves out", () => {
     const toast = withoutEnergy(entryOf(bread, 1, "portion:slice (35 g)", `${TODAY}T08:10:00`, { id: "e-abc-bb22-fnds-555" }));
-    const text = describeDays([{ day: TODAY, entries: [breakfast, toast] }], "kcal");
-    expect(text).toMatch(/Average over the 1 day with entries: .* \(leaves out what is not recorded: energy of 1 entry across the range\)$/);
+    const text = describeDays([{ day: YESTERDAY, entries: [breakfast, toast] }], "kcal", { today: TODAY });
+    expect(text).toMatch(/Average over the 1 day that counts: .* \(leaves out what is not recorded: energy of 1 entry across the range\)$/);
   });
 
   it("says a saved meal has no amount of its own, rather than none recorded", () => {
@@ -194,16 +196,33 @@ describe("describing the diary", () => {
     expect(describeDay("2026-11-18", TODAY, [], new ChatHandles(), "kcal")).toBe("Wednesday, 18 Nov 2026 (yesterday): nothing logged.");
   });
 
-  it("averages days over those with entries", () => {
+  it("averages days over those that count: not an empty day, and not today (DR-66)", () => {
     const text = describeDays(
       [
-        { day: "2026-11-18", entries: [] },
+        { day: "2026-11-17", entries: [] },
+        { day: YESTERDAY, entries: [breakfast] },
         { day: TODAY, entries: [breakfast] },
       ],
       "kj",
+      { today: TODAY },
     );
-    expect(text).toContain("Wednesday, 18 Nov 2026: nothing logged");
-    expect(text).toContain("Average over the 1 day with entries: 669 kJ");
+    expect(text).toContain("Tuesday, 17 Nov 2026: nothing logged");
+    expect(text).toContain("(left out of averages until the day is over)");
+    expect(text).toContain("Average over the 1 day that counts: 669 kJ");
+  });
+
+  it("leaves out a day with under half of its calories burnt eaten, unless the user chose to count it", () => {
+    const days = [
+      { day: "2026-11-17", entries: [breakfast] },
+      { day: YESTERDAY, entries: [breakfast] },
+    ];
+    const burnt = new Map([["2026-11-17", 2400], [YESTERDAY, 300]]);
+    const text = describeDays(days, "kcal", { today: TODAY, burnt });
+    expect(text).toContain("Tuesday, 17 Nov 2026: 160 kcal");
+    expect(text).toMatch(/left out of averages: 160 kcal eaten is under half of the 2,400 kcal burnt/);
+    expect(text).toContain("Average over the 1 day that counts: 160 kcal");
+    expect(describeDays(days, "kcal", { today: TODAY, burnt, choices: new Map([["2026-11-17", true]]) })).toContain("Average over the 2 days that count");
+    expect(describeDays(days.slice(0, 1), "kcal", { today: TODAY, burnt })).toContain("No day in the range counts towards an average.");
   });
 });
 

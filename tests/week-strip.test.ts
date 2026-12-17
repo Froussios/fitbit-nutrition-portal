@@ -14,9 +14,9 @@ describe("week in the header (DR-55)", () => {
     expect(stripEnd("2026-10-31", today)).toBe("2026-10-31");
   });
 
-  function strip(day: string, eaten = new Map<string, number>(), burnt = new Map<string, number>()) {
+  function strip(day: string, eaten = new Map<string, number>(), burnt = new Map<string, number>(), choices?: Map<string, boolean>) {
     const onPick = vi.fn();
-    const view = renderWeekStrip({ day, today, eaten, burnt, onPick });
+    const view = renderWeekStrip({ day, today, eaten, burnt, ...(choices ? { choices } : {}), onPick });
     return { view, onPick, days: [...view.querySelectorAll<HTMLButtonElement>("button.week-day")] };
   }
 
@@ -57,7 +57,27 @@ describe("week in the header (DR-55)", () => {
     expect(line(6)!.classList.contains("partial")).toBe(true);
     expect(days[4]!.getAttribute("aria-label")).toBe("Tuesday, 17 Nov 2026: 1,000 kcal eaten, 2,000 kcal burnt");
     expect(days[5]!.getAttribute("aria-label")).toBe("Wednesday, 18 Nov 2026: nothing logged");
-    expect(days[6]!.getAttribute("aria-label")).toBe("Thursday, 19 Nov 2026, today: 1,304 kcal eaten, 1,450 kcal burnt");
+    expect(days[6]!.getAttribute("aria-label")).toBe("Thursday, 19 Nov 2026, today: 1,304 kcal eaten, 1,450 kcal burnt. Left out of averages until the day is over");
+  });
+
+  it("stripes the days left out of averages, and says why (DR-66)", () => {
+    setEnergyUnit("kcal");
+    const eaten = new Map([
+      ["2026-11-16", 900],
+      ["2026-11-17", 1000],
+      ["2026-11-18", 0],
+      [today, 1304],
+    ]);
+    const burnt = new Map([
+      ["2026-11-16", 2000],
+      ["2026-11-17", 2000],
+    ]);
+    const left = (choices?: Map<string, boolean>) => strip(today, eaten, burnt, choices).days.map((d) => d.classList.contains("left-out"));
+    // The 16th is under half of its calories burnt; the 18th has nothing to stripe; today is not over.
+    expect(left()).toEqual([false, false, false, true, false, false, true]);
+    expect(strip(today, eaten, burnt).days[3]!.getAttribute("title")).toMatch(/\. Left out of averages: 900 kcal eaten is under half of the 2,000 kcal burnt$/);
+    // The user's word overrules the rule, either way.
+    expect(left(new Map([["2026-11-16", true], ["2026-11-17", false]]))).toEqual([false, false, false, false, true, false, true]);
   });
 
   it("says when a day's figures are not loaded yet, rather than showing it as empty", () => {

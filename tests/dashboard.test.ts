@@ -195,7 +195,9 @@ describe("dashboard view", () => {
     expect(charts[0]!.querySelector(".chart-column.current .chart-day")?.textContent).toBe("Thu 19");
     const rows = [...charts[1]!.querySelectorAll("tbody tr")].map((r) => [...r.children].map((c) => c.textContent));
     expect(rows[6]).toEqual(["Thursday, 19 Nov 2026", "400 kcal", "0 kcal", "800 kcal", "0 kcal", "0 kcal", "1,200 kcal"]);
-    expect(view.textContent).toContain("Average 900 kcal a day, over the 2 days with entries.");
+    // Today is left out of the average until it is over (DR-66), so the 15th alone makes it.
+    expect(view.querySelector(".dash-summary")?.textContent).toBe("Average 600 kcal a day.");
+    expect(view.querySelector(".dash-summary")?.getAttribute("title")).toBe("Averaged over 1 day.\nThu 19: Left out of averages until the day is over\nNothing logged: Fri 13, Sat 14, Mon 16, Tue 17, Wed 18");
   });
 
   it("charts energy in kJ when that is the chosen unit", () => {
@@ -264,7 +266,7 @@ describe("dashboard view", () => {
       expect(energy!.querySelector(".chart-legend-marker")?.textContent).toBe("Burnt");
       const columns = energy!.querySelectorAll(".chart-column");
       expect(columns[6]!.getAttribute("aria-label")).toBe(
-        "Thursday, 19 Nov 2026: Breakfast 400 kcal, Lunch 0 kcal, Dinner 800 kcal, Snacks 0 kcal, Other 0 kcal; total 1,200 kcal; Burnt 1,500 kcal; 300 kcal deficit",
+        "Thursday, 19 Nov 2026: Breakfast 400 kcal, Lunch 0 kcal, Dinner 800 kcal, Snacks 0 kcal, Other 0 kcal; total 1,200 kcal; Burnt 1,500 kcal; 300 kcal deficit; Left out of averages until the day is over",
       );
       // The axis reaches the highest line, 2,500, above every column.
       expect([...energy!.querySelectorAll(".chart-grid text")].map((t) => t.textContent).at(-1)).toBe("2,500");
@@ -286,7 +288,11 @@ describe("dashboard view", () => {
       expect([...energy!.querySelectorAll(".chart-diff")].map((t) => t.textContent)).toEqual(["−1,700", "−300"]);
       expect(macros!.querySelector(".chart-diff")).toBeNull();
       expect(energy!.querySelector(".chart-tooltip")?.textContent).toContain("1,700 kcal deficit");
-      expect(view.textContent).toContain("Burnt 2,400 kcal a day, over the 2 complete days recorded.");
+      // The 15th is under half of its calories burnt and today is not over (DR-66): neither is striped out of a figure, but no day counts.
+      expect([...columns].map((c) => c.classList.contains("left-out"))).toEqual([false, false, true, false, false, false, true]);
+      expect(columns[2]!.querySelector(".chart-hatch")).not.toBeNull();
+      expect(columns[2]!.getAttribute("aria-label")).toMatch(/; Left out of averages: 600 kcal eaten is under half of the 2,300 kcal burnt$/);
+      expect(view.querySelector(".dash-summary")?.textContent).toBe("No complete day to average yet.");
     });
 
     it("charts calories burnt in kJ when that is the chosen unit", () => {
@@ -310,6 +316,52 @@ describe("dashboard view", () => {
       expect([...view.querySelectorAll(".chart.columns")[1]!.querySelectorAll("thead th")].map((th) => th.textContent).at(-1)).toBe("Total");
       const failed = renderDashboard({ day, today: day, dayEntries, weekEntries: week, weekStatus: "", burntStatus: "Calories burnt could not be loaded." });
       expect(failed.textContent).toContain("Calories burnt could not be loaded.");
+    });
+  });
+
+  describe("whether the day counts towards averages (DR-66)", () => {
+    const past = "2026-11-20";
+    const line = (view: HTMLElement) => view.querySelector<HTMLElement>(".day-count");
+
+    it("says nothing on today or an empty day, which never count", () => {
+      expect(line(renderDaySummary({ day, today: day, dayEntries, onChoose: () => {} }))).toBeNull();
+      expect(line(renderDaySummary({ day, today: past, dayEntries: [], onChoose: () => {} }))).toBeNull();
+    });
+
+    it("offers to leave out a past day that counts, and to count one the rule leaves out, with the reason in a tooltip", () => {
+      const chosen: [string, boolean | undefined][] = [];
+      const onChoose = (d: string, counts: boolean | undefined) => chosen.push([d, counts]);
+      const counted = line(renderDaySummary({ day, today: past, dayEntries, onChoose }))!;
+      expect(counted.classList.contains("left-out")).toBe(false);
+      expect(counted.textContent).toBe("Counts in averagesLeave out");
+      counted.querySelector("button")!.click();
+      const short = line(renderDaySummary({ day, today: past, dayEntries, burnt: new Map([[day, 3000]]), onChoose }))!;
+      expect(short.classList.contains("left-out")).toBe(true);
+      expect(short.textContent).toBe("Left out of averagesCount it");
+      expect(short.getAttribute("title")).toBe("Left out of averages: 1,200 kcal eaten is under half of the 3,000 kcal burnt");
+      short.querySelector("button")!.click();
+      expect(chosen).toEqual([[day, false], [day, true]]);
+    });
+
+    it("undoes the user's own word, back to the rule", () => {
+      let chosen: boolean | undefined | null = null;
+      const view = renderDaySummary({ day, today: past, dayEntries, choices: new Map([[day, false]]), onChoose: (_d, c) => (chosen = c) });
+      expect(line(view)!.textContent).toBe("Left out of averagesUndo");
+      expect(line(view)!.getAttribute("title")).toBe("Left out of averages, as you chose");
+      line(view)!.querySelector("button")!.click();
+      expect(chosen).toBeUndefined();
+    });
+
+    it("has no button where the user's word can't be kept", () => {
+      expect(line(renderDaySummary({ day, today: past, dayEntries }))!.querySelector("button")).toBeNull();
+    });
+
+    it("averages the week over the days that count, as the user chose", () => {
+      const view = renderDashboard({ day, today: past, dayEntries, weekEntries: week, weekStatus: "", choices: new Map([["2026-11-15", false]]) });
+      expect(view.querySelector(".dash-summary")?.textContent).toBe("Average 1,200 kcal a day.");
+      const energy = view.querySelectorAll(".chart.columns")[1]!;
+      expect(energy.querySelectorAll(".chart-column.left-out")).toHaveLength(1);
+      expect(energy.querySelectorAll("pattern")).toHaveLength(1);
     });
   });
 
@@ -448,21 +500,25 @@ describe("dashboard view", () => {
       expect(days.map((d) => d.querySelector(".day-week-diff")?.textContent ?? null)).toEqual([null, null, "−1,700", null, null, null, "−300"]);
       expect(days[5]!.querySelector(".day-week-burnt")).not.toBeNull();
       expect(days[5]!.getAttribute("aria-label")).toBe("Wednesday, 18 Nov 2026: nothing logged, 2,500 kcal burnt");
-      expect(days[6]!.getAttribute("aria-label")).toBe("Thursday, 19 Nov 2026: 1,200 kcal eaten, 1,500 kcal burnt, 300 kcal deficit");
+      expect(days[6]!.getAttribute("aria-label")).toBe("Thursday, 19 Nov 2026: 1,200 kcal eaten, 1,500 kcal burnt, 300 kcal deficit. Left out of averages until the day is over.");
+      // The 15th, 600 kcal eaten against 2,300 burnt, and today are striped: left out of the average (DR-66).
+      expect(days.map((d) => d.classList.contains("left-out"))).toEqual([false, false, true, false, false, false, true]);
       // Scaled to the week's largest figure, 2,500 kcal burnt; today's line is dashed, still growing.
       expect(days[6]!.querySelector<HTMLElement>(".day-week-bar")?.style.height).toBe("48%");
       expect(days[6]!.querySelector<HTMLElement>(".day-week-burnt")?.style.bottom).toBe("60%");
       expect(days.map((d) => d.querySelector(".day-week-burnt.partial") !== null)).toEqual([false, false, false, false, false, false, true]);
-      // Today's difference is left out of the average.
-      expect(view.querySelector(".day-week-head")?.textContent).toBe("Last 7 daysaverage −1,700 kcal a day");
+      // Today's difference is left out of the average, and so is the 15th's, being under half of its calories burnt.
+      expect(view.querySelector(".day-week-head")?.textContent).toBe("Last 7 daysno complete day yet");
     });
 
     it("averages every complete day on a past day, and the energy eaten without calories burnt", () => {
       const past = renderDaySummary({ day, today: "2026-11-20", dayEntries, weekEntries: week, burnt });
-      expect(past.querySelector(".day-week-head")?.textContent).toBe("7 days to Thu 19average −1,000 kcal a day");
+      // The 19th counts once it is over; the 15th is under half of its calories burnt (DR-66).
+      expect(past.querySelector(".day-week-head")?.textContent).toBe("7 days to Thu 19average −300 kcal a day");
       expect(past.querySelector(".day-week-burnt.partial")).toBeNull();
       const plain = renderDaySummary({ day, today: day, dayEntries, weekEntries: week });
-      expect(plain.querySelector(".day-week-head")?.textContent).toBe("Last 7 daysaverage 900 kcal eaten a day");
+      // Without calories burnt only empty days and today are left out.
+      expect(plain.querySelector(".day-week-head")?.textContent).toBe("Last 7 daysaverage 600 kcal eaten a day");
       expect(plain.querySelectorAll(".day-week-burnt, .day-week-diff")).toHaveLength(0);
       setEnergyUnit("kj");
       const kj = renderDaySummary({ day, today: day, dayEntries, weekEntries: week, burnt });

@@ -50,6 +50,8 @@ export interface ChatHost {
   diaryContext(): DiaryContext;
   /** When an entry logged now for `day` is eaten: now today, or the same clock time on an earlier day. */
   logTime(day: string): Date;
+  /** The calories burnt by day and the user's own word on which days count, so far as the app knows them (DR-66). */
+  countFigures?(): { readonly burnt?: ReadonlyMap<string, number>; readonly choices?: ReadonlyMap<string, boolean> };
 }
 
 /** A change the user is asked to accept. `preview` is the entry as it would be written. */
@@ -128,7 +130,7 @@ export function createChatTools(host: ChatHost, handles: ChatHandles = new ChatH
     const read: { day: string; entries: DiaryEntry[] }[] = [];
     // One at a time: each is a request to Google Health, and a fortnight at once would be a burst.
     for (const day of days) read.push({ day, entries: await host.entriesOn(day, signal) });
-    return { kind: "result", text: describeDays(read, unit()), activity: `Read the totals from ${dayWords(first, today())} to ${dayWords(last, today())}` };
+    return { kind: "result", text: describeDays(read, unit(), { today: today(), ...host.countFigures?.() }), activity: `Read the totals from ${dayWords(first, today())} to ${dayWords(last, today())}` };
   }
 
   async function searchFood(step: ChatStep, signal: AbortSignal): Promise<ToolOutcome> {

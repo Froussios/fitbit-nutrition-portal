@@ -8,6 +8,7 @@
  * the app hands out, and the schema only allows handles the app has handed out.
  */
 
+import { dayCount, leftOutReason, usualBurnt, type CountRules } from "../core/day-count";
 import { addCivilDays, dayLabel, formatCivilDate } from "../core/time";
 import { isCivilDate } from "../core/day-url";
 import { kcalToKj, type NutrientProfile } from "../core/nutrients";
@@ -357,19 +358,34 @@ export function describeDayWith(day: string, today: string, entries: readonly Di
   return [`${head}: ${entries.length} ${entries.length === 1 ? "entry" : "entries"}`, ...lines, `Total: ${profileText(totalOf(entries), unit)}${totalGaps(entries)}`].join("\n");
 }
 
-/** Totals for several days, with the average over the days that have entries. */
-export function describeDays(days: readonly { readonly day: string; readonly entries: readonly DiaryEntry[] }[], unit: EnergyUnitName): string {
-  const lines = days.map(({ day, entries }) => (entries.length ? `${formatCivilDate(day)}: ${profileText(totalOf(entries), unit)}, ${entries.length} ${entries.length === 1 ? "entry" : "entries"}${totalGaps(entries)}` : `${formatCivilDate(day)}: nothing logged`));
-  const logged = days.filter((d) => d.entries.length > 0);
-  if (logged.length > 0) {
-    const loggedEntries = logged.flatMap((d) => d.entries);
-    const all = totalOf(loggedEntries);
-    const factor = 1 / logged.length;
+/**
+ * Totals for several days, with the average over the days that count (DR-66): never an empty day or today, and not a
+ * day with under half of its calories burnt eaten (half of a usual day's without its own figure), unless the user chose
+ * otherwise. `rules` gives today and whatever of the calories burnt and the user's choices the caller has; without
+ * calories burnt, every past day with entries counts.
+ */
+export function describeDays(days: readonly { readonly day: string; readonly entries: readonly DiaryEntry[] }[], unit: EnergyUnitName, rules: CountRules): string {
+  const usual = usualBurnt(rules.burnt, rules.today);
+  const counts = new Map(days.map(({ day, entries }) => [day, dayCount({ day, energyKcal: totalOf(entries).energyKcal, entries: entries.length }, rules, usual)]));
+  const energy = (kcal: number) => energyText(kcal, unit);
+  const lines = days.map(({ day, entries }) => {
+    if (!entries.length) return `${formatCivilDate(day)}: nothing logged`;
+    const reason = leftOutReason(counts.get(day)!, energy);
+    const out = reason ? ` (${reason.charAt(0).toLowerCase()}${reason.slice(1)})` : "";
+    return `${formatCivilDate(day)}: ${profileText(totalOf(entries), unit)}, ${entries.length} ${entries.length === 1 ? "entry" : "entries"}${totalGaps(entries)}${out}`;
+  });
+  const counted = days.filter((d) => counts.get(d.day)!.counts);
+  if (counted.length > 0) {
+    const countedEntries = counted.flatMap((d) => d.entries);
+    const all = totalOf(countedEntries);
+    const factor = 1 / counted.length;
     const average: NutrientProfile = {
       energyKcal: all.energyKcal * factor,
       nutrients: Object.fromEntries(Object.entries(all.nutrients).map(([k, v]) => [k, v === undefined ? v : v * factor])),
     };
-    lines.push(`Average over the ${logged.length} ${logged.length === 1 ? "day" : "days"} with entries: ${profileText(average, unit)}${totalGaps(loggedEntries, " across the range")}`);
+    lines.push(`Average over the ${counted.length === 1 ? "1 day that counts" : `${counted.length} days that count`}: ${profileText(average, unit)}${totalGaps(countedEntries, " across the range")}`);
+  } else if (days.some((d) => d.entries.length > 0)) {
+    lines.push("No day in the range counts towards an average.");
   }
   return lines.join("\n");
 }

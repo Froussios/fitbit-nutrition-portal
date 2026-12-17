@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { AuthError, GoogleKeys, verifyIdToken } from "../server/auth";
 import type { D1Database, D1PreparedStatement, D1Result } from "../server/d1";
 import { MAX_BODY, MAX_NOTE_BODY, handle, type Env } from "../server/handler";
-import { MAX_NOTE_BYTES, MAX_USER_BYTES, ROW_OVERHEAD } from "../server/store";
+import { MAX_DAY_CHOICES, MAX_NOTE_BYTES, MAX_USER_BYTES, ROW_OVERHEAD } from "../server/store";
 import { MAX_NOTE_PHOTO, MAX_NOTE_TEXT, type QuickNote } from "../src/core/note";
 import type { SavedMeal } from "../src/core/meal";
 import { KEEP_ENDED_MS, MAX_FOOD_ID, MAX_INGREDIENTS, MAX_LABEL, MAX_NAME, MAX_UNIT, type Prep } from "../src/core/prep";
@@ -529,6 +529,47 @@ describe("meal prep API", () => {
       expect((await call("PUT", "/api/meals/bowl0001", { name: "Bowl", ingredients })).status).toBe(204);
       expect((await call("PUT", "/api/notes/note9999", { text: "", photo: pic, time: NOW }, { user: "bob" })).status).toBe(204);
     });
+  });
+
+  describe("which days count (DR-66)", () => {
+    const days = async (user = "alice") => (await call("GET", "/api/days", undefined, { user })).body!["days"];
+
+    it("keeps the user's word on a day, changes it, and goes back to the rule", async () => {
+      expect(await days()).toEqual([]);
+      expect((await call("PUT", "/api/days/2026-12-13", { counts: true })).status).toBe(204);
+      expect((await call("PUT", "/api/days/2026-12-07", { counts: false })).status).toBe(204);
+      expect(await days()).toEqual([{ day: "2026-12-07", counts: false }, { day: "2026-12-13", counts: true }]);
+      expect((await call("PUT", "/api/days/2026-12-13", { counts: false })).status).toBe(204);
+      expect(await days()).toEqual([{ day: "2026-12-07", counts: false }, { day: "2026-12-13", counts: false }]);
+      expect((await call("DELETE", "/api/days/2026-12-13")).status).toBe(204);
+      expect((await call("DELETE", "/api/days/2026-12-13")).status).toBe(204);
+      expect(await days()).toEqual([{ day: "2026-12-07", counts: false }]);
+    });
+
+    it("keeps each user's days apart, and refuses requests without a valid ID token", async () => {
+      await call("PUT", "/api/days/2026-12-13", { counts: true });
+      expect(await days("bob")).toEqual([]);
+      await call("DELETE", "/api/days/2026-12-13", undefined, { user: "bob" });
+      expect(await days()).toHaveLength(1);
+      expect((await call("GET", "/api/days", undefined, { token: null })).status).toBe(401);
+      expect((await call("PUT", "/api/days/2026-12-13", { counts: true }, { token: null })).status).toBe(401);
+    });
+
+    it.each(["2026-13-01", "2026-02-30", "20261213", "today", "2026-12-1"])("refuses the day %s", async (day) => {
+      expect((await call("PUT", `/api/days/${day}`, { counts: true })).status).toBe(400);
+    });
+
+    it("refuses a body that doesn't say whether the day counts", async () => {
+      expect((await call("PUT", "/api/days/2026-12-13", {})).status).toBe(400);
+      expect((await call("PUT", "/api/days/2026-12-13", { counts: "yes" })).status).toBe(400);
+    });
+
+    it("refuses a new day past the cap, but still changes one it has", async () => {
+      const day = (i: number) => new Date(Date.UTC(2000, 0, 1) + i * 86_400_000).toISOString().slice(0, 10);
+      for (let i = 0; i < MAX_DAY_CHOICES; i++) expect((await call("PUT", `/api/days/${day(i)}`, { counts: true })).status).toBe(204);
+      expect((await call("PUT", `/api/days/${day(MAX_DAY_CHOICES)}`, { counts: true })).status).toBe(409);
+      expect((await call("PUT", `/api/days/${day(0)}`, { counts: false })).status).toBe(204);
+    }, 60_000);
   });
 
   it("answers 404 for anything else", async () => {
