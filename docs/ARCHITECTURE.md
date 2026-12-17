@@ -312,8 +312,8 @@ meals(user_id, id, name, ingredients, created_at, updated_at)   -- PRIMARY KEY (
   scales them. In the builder, a unit of another kind or another portion takes the catalogue's nutrients as they are now
   (DR-43). Editing a saved meal changes later entries only.
 * **Older API.** An API without `/api/meals` answers its own 404, and the app hides saved meals but keeps meal prep.
-  The app deploys on merge, but the API only when the Food index workflow is run after the merge, so for a few minutes the
-  app may run against the older API.
+  The app deploys on merge, but the API only when the Food index workflow is next run, so until that run the app may run
+  against the older API.
 * **API.**
 
   | Request | Does |
