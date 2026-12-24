@@ -2,7 +2,7 @@
  * Asks a model, one food at a time, whether each generic food comes in natural units and how much they weigh:
  *
  *   npm run propose:servings -- [--out proposals.jsonl] [--limit N] [--ids afcd:F000091,...] [--shard 1/4]
- *                               [--concurrency 8] [--model claude-haiku-5-5]
+ *                               [--concurrency 8] [--model claude-haiku-5-5] [--again]
  *   npm run propose:servings -- --merge proposals.jsonl [more.jsonl ...]
  *
  * Each food gets its own small agent: a `claude -p` run with a short prompt, web search and nothing else, answering
@@ -25,6 +25,12 @@ const SYSTEM = `You add natural serving units to one food in a food diary's data
 A natural unit is a whole, countable item that people eat or count: one fruit or vegetable of a given size, an egg, a slice of bread or cheese, a biscuit, a bar, a fillet, a drumstick, a sausage, a bread roll, a muffin. Cups, spoons, weights, volumes and "1 serving" are NOT natural units. Foods eaten in uncountable amounts have none: flour, sugar, rice, milk, oil, juice, spices, sauces, spreads, soups, most mixed dishes and drinks.
 
 If the food has natural units, give the typical sizes (small, medium, large where sizes vary; up to 4 servings). The grams are the weight of the food exactly as its name describes it: the edible part only (no core, stone, peel, shell or bone) unless the name says the part is included, and cooked weight for a cooked food. USDA portion weights for whole fruit, vegetables and eggs are already the edible part: do not take peel, stone or shell off them again. Do not repeat a serving the food already has.
+
+Mistakes to avoid:
+- A food that is only part of an item has no natural units, because the whole item's weight does not apply: the separable fat or skin of a cut, the juice or syrup only, an egg white or yolk, a filling or topping.
+- If the name already gives the size or count ("1 small patty", "2 large patties"), the food is one such item, and it already has its serving: add none, not other sizes and not its parts.
+- Small items (nuts, seeds, berries, olives, anchovies, mushrooms, sweets) are easy to get wrong by a third or more: use a reference per-item weight, such as USDA's count per ounce, and search if unsure.
+- One item per serving: "1 biscuit", never "2 biscuits".
 
 Labels: lowercase, start with "1 ", name the unit, at most 40 characters, no weights in the label. Examples: "1 small apple", "1 medium apple", "1 large apple", "1 slice", "1 egg", "1 fillet".
 
@@ -110,6 +116,8 @@ async function propose(argv: readonly string[]): Promise<void> {
   const limit = Number(opt("limit") ?? Infinity);
   if (!(limit > 0) || !(concurrency > 0)) throw new Error("--limit and --concurrency take a number above 0");
   const ids = opt("ids")?.split(",").filter(Boolean);
+  // Asks again about foods that have an entry, to compare answers; --merge still keeps the entries.
+  const again = argv.includes("--again");
   const [shard, shards] = (opt("shard") ?? "1/1").split("/").map(Number) as [number, number];
 
   const generics = JSON.parse(readFileSync(GENERICS, "utf8")) as GenericsFile;
@@ -117,7 +125,7 @@ async function propose(argv: readonly string[]): Promise<void> {
   const done = new Set(readJsonl(out).filter((p) => p.answer).map((p) => p.key));
   const todo = generics.foods
     .filter((row, i) => (ids ? ids.includes(overrideKey(row)) : i % shards === shard - 1))
-    .filter((row) => needsAnswer(overrides, overrideKey(row), row[2]) && !done.has(overrideKey(row)))
+    .filter((row) => (again || needsAnswer(overrides, overrideKey(row), row[2])) && !done.has(overrideKey(row)))
     .slice(0, limit);
   process.stdout.write(`Asking ${model} about ${todo.length} foods, ${concurrency} at a time\n`);
 

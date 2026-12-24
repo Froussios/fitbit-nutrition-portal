@@ -23,6 +23,10 @@ on:
         description: "Model"
         type: string
         default: claude-haiku-5-5
+      again:
+        description: "Ask again about foods that have an entry, to compare the answers (printed in the build log; entries are kept)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -35,6 +39,7 @@ env:
   IDS: ${{ inputs.ids }}
   LIMIT: ${{ inputs.limit }}
   MODEL: ${{ inputs.model || 'claude-haiku-5-5' }}
+  AGAIN: ${{ inputs.again }}
 
 jobs:
   propose:
@@ -67,6 +72,7 @@ jobs:
             args+=(--shard "${{ matrix.shard }}/4")
           fi
           if [ -n "$LIMIT" ]; then args+=(--limit "$LIMIT"); fi
+          if [ "$AGAIN" = true ]; then args+=(--again); fi
           npm run --silent propose:servings -- "${args[@]}"
       - uses: actions/upload-artifact@v4
         if: always()
@@ -96,6 +102,10 @@ jobs:
       - name: Add the answers to the override list and rebuild the generic foods
         run: |
           set -euo pipefail
+          if [ "$AGAIN" = true ]; then
+            echo "Answers:"
+            jq -c '{key, name, n: .answer.has_natural_units, s: [.answer.servings[]? | [.label, .grams]], e: .error}' proposals/*.jsonl
+          fi
           npm run --silent propose:servings -- --merge proposals/*.jsonl 2> rejected.txt | tee -a "$GITHUB_STEP_SUMMARY"
           npm run --silent build:generics 2> skipped.txt | tee -a "$GITHUB_STEP_SUMMARY"
           npm test
