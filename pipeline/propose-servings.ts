@@ -123,7 +123,13 @@ async function propose(argv: readonly string[]): Promise<void> {
   const generics = JSON.parse(readFileSync(GENERICS, "utf8")) as GenericsFile;
   const overrides = JSON.parse(readFileSync(OVERRIDES, "utf8")) as ServingOverridesFile;
   const done = new Set(readJsonl(out).filter((p) => p.answer).map((p) => p.key));
+  // The built file already holds the entries' servings: show the model only the source's own.
+  const sourceOnly = (row: GenericRow): GenericRow => {
+    const added = new Set(overrides.foods[overrideKey(row)]?.servings.map(([label]) => label.toLowerCase()));
+    return [row[0], row[1], row[2], row[3], row[4], row[5], row[6], row[7].filter(([label]) => !added.has(label.toLowerCase()))];
+  };
   const todo = generics.foods
+    .map(sourceOnly)
     .filter((row, i) => (ids ? ids.includes(overrideKey(row)) : i % shards === shard - 1))
     .filter((row) => (again || needsAnswer(overrides, overrideKey(row), row[2])) && !done.has(overrideKey(row)))
     .slice(0, limit);
