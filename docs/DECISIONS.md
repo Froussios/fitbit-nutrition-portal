@@ -1085,7 +1085,9 @@ choices, so it leaves out only empty days and today; the in-app chat uses the fi
 small, medium and large, in grams of the food as named. They are kept in `pipeline/generic-servings.json` and applied
 each time the generic foods file is built. Claude Haiku proposed them, one small agent per food (6,958 foods), and a
 stratified sample of 48 was checked against USDA portion data. Errors found in patterns were fixed by hand: fat trimmed
-off a cut ("separable fat") got the cut's weight, and burgers whose name fixes their size got other sizes.
+off a cut ("separable fat") got the cut's weight, and burgers whose name fixes their size got other sizes. Those
+mistakes were then added to the model's instructions, for the foods that later runs ask about; rerun on the affected
+foods, it no longer made them, and the list kept the hand fixes.
 **Why.** Owner request (24 December 2026): serving sizes kept going wrong for generic foods, and the database is
 rebuilt, so the fix must live outside it. AFCD has no portions at all, so its 1,587 foods offered only grams.
 **Consequence.** 2,258 foods gain servings (778 of them AFCD, which had none). Sizes are typical, not measured: a "medium" is about
