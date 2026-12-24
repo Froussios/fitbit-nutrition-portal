@@ -1,0 +1,115 @@
+name: Generic servings
+
+# Asks a small model, one food at a time, for the natural serving sizes of generic foods (a medium apple, a slice of
+# bread) and rebuilds the generic foods file with them (docs/FOOD_SEARCH.md section 13.3). Foods that already have an
+# entry in pipeline/generic-servings.json are not asked again, so a run after a source update only asks about new
+# foods. Nothing is committed: the run's artifact holds the new pipeline/generic-servings.json and
+# src/food/data/generics.json, for a person to check and commit.
+#
+# Credentials: CLAUDE_CODE_OAUTH_TOKEN, the same secret the Claude review uses.
+
+on:
+  # TEMPORARY, for the first run from the branch: removed before merge.
+  push:
+    branches: [claude/project-thread-7bxlg1]
+    paths: [.github/generic-servings-run.env]
+  workflow_dispatch:
+    inputs:
+      ids:
+        description: "Only these foods (comma-separated source:id, e.g. afcd:F000091); empty for every food without an entry"
+        type: string
+        default: ""
+      limit:
+        description: "At most this many foods per shard (4 shards); empty for no limit"
+        type: string
+        default: ""
+      model:
+        description: "Model"
+        type: string
+        default: claude-haiku-5-5
+
+permissions:
+  contents: read
+
+concurrency:
+  group: generic-servings
+  cancel-in-progress: false
+
+env:
+  IDS: ${{ inputs.ids }}
+  LIMIT: ${{ inputs.limit }}
+  MODEL: ${{ inputs.model || 'claude-haiku-5-5' }}
+
+jobs:
+  propose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm install -g @anthropic-ai/claude-code
+      # TEMPORARY, with the push trigger.
+      - if: github.event_name == 'push'
+        run: grep -E '^(IDS|LIMIT|MODEL)=' .github/generic-servings-run.env >> "$GITHUB_ENV"
+      - name: Ask the model about each food
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$CLAUDE_CODE_OAUTH_TOKEN" ]; then echo "::error::Add the CLAUDE_CODE_OAUTH_TOKEN secret."; exit 1; fi
+          args=(--out "proposals-${{ matrix.shard }}.jsonl" --model "$MODEL" --concurrency 6)
+          if [ -n "$IDS" ]; then
+            # One shard is enough for a list of foods.
+            [ "${{ matrix.shard }}" = 1 ] || exit 0
+            args+=(--ids "$IDS")
+          else
+            args+=(--shard "${{ matrix.shard }}/4")
+          fi
+          if [ -n "$LIMIT" ]; then args+=(--limit "$LIMIT"); fi
+          npm run --silent propose:servings -- "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: proposals-${{ matrix.shard }}
+          path: proposals-${{ matrix.shard }}.jsonl
+          if-no-files-found: ignore
+
+  build:
+    needs: propose
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: proposals-*
+          merge-multiple: true
+          path: proposals
+      - name: Add the answers to the override list and rebuild the generic foods
+        run: |
+          set -euo pipefail
+          npm run --silent propose:servings -- --merge proposals/*.jsonl 2> rejected.txt | tee -a "$GITHUB_STEP_SUMMARY"
+          npm run --silent build:generics 2> skipped.txt | tee -a "$GITHUB_STEP_SUMMARY"
+          npm test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: generic-servings
+          path: |
+            pipeline/generic-servings.json
+            src/food/data/generics.json
+            proposals/
+            rejected.txt
+            skipped.txt

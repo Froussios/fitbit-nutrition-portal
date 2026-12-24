@@ -13,6 +13,7 @@
     "test:screenshots": "playwright test",
     "build:index": "node --max-old-space-size=6144 --import tsx pipeline/build-index.ts",
     "build:generics": "node --import tsx pipeline/build-generics.ts",
+    "propose:servings": "node --import tsx pipeline/propose-servings.ts",
     "build:time-zones": "node --import tsx pipeline/build-time-zones.ts",
     "mcp:dev": "npx --yes wrangler@4 dev -c mcp/wrangler.jsonc"
   },

@@ -7,12 +7,16 @@
  * src/food/data/generics.json, which is committed: the sources change at most a
  * few times a year, and the file is about 1.4 MB (about 310 KB gzipped, as it is
  * served). Run it when a source publishes a new release, after updating its URL here.
+ *
+ * Serving sizes the sources lack (a medium apple, a slice of bread) are added from pipeline/generic-servings.json,
+ * which is kept by hand and by `npm run propose:servings` (docs/FOOD_SEARCH.md section 13.3).
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { inflateRawSync } from "node:zlib";
 import { GENERICS_FORMAT, type GenericsFile } from "../src/food/generics-format";
 import { fromAfcd, fromFndds, type TableRow } from "./generics-builder";
+import { applyServingOverrides, type ServingOverridesFile } from "./serving-overrides";
 
 const FSANZ = "https://www.foodstandards.gov.au/sites/default/files/2025-12/";
 const SOURCES = {
@@ -21,6 +25,7 @@ const SOURCES = {
   fndds: "https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_survey_food_csv_2024-10-31.zip",
 };
 const OUT = "src/food/data/generics.json";
+const OVERRIDES = "pipeline/generic-servings.json";
 
 /** Must travel with the data (AFCD data user licence, clause 4A(b)). Same text as public/generics-LICENSE.txt. */
 const NOTICE = readFileSync("public/generics-LICENSE.txt", "utf8");
@@ -153,6 +158,10 @@ async function main(): Promise<void> {
   };
   const fndds = fromFndds(csv("food.csv"), csv("food_nutrient.csv"), csv("food_portion.csv"));
 
+  const overrides = JSON.parse(readFileSync(OVERRIDES, "utf8")) as ServingOverridesFile;
+  const { rows: foods, applied, skipped } = applyServingOverrides([...afcd, ...fndds], overrides);
+  for (const s of skipped) process.stderr.write(`${OVERRIDES}: skipped ${s}\n`);
+
   const file: GenericsFile = {
     format: GENERICS_FORMAT,
     sources: [
@@ -160,12 +169,12 @@ async function main(): Promise<void> {
       { source: "fndds", title: "USDA Food and Nutrient Database for Dietary Studies 2021-2023 (FoodData Central)", url: "https://fdc.nal.usda.gov/", licence: "US public domain" },
     ],
     notice: NOTICE,
-    foods: [...afcd, ...fndds],
+    foods,
   };
   mkdirSync(dirname(OUT), { recursive: true });
   const json = `{${Object.entries(file).filter(([k]) => k !== "foods").map(([k, v]) => `${JSON.stringify(k)}:${JSON.stringify(v)}`).join(",\n")},\n"foods":[\n${file.foods.map((r) => JSON.stringify(r)).join(",\n")}\n]}\n`;
   writeFileSync(OUT, json);
-  process.stdout.write(`${OUT}: ${afcd.length} AFCD foods, ${fndds.length} FNDDS foods, ${Math.round(json.length / 1024)} KB\n`);
+  process.stdout.write(`${OUT}: ${afcd.length} AFCD foods, ${fndds.length} FNDDS foods, ${applied} with added servings, ${Math.round(json.length / 1024)} KB\n`);
 }
 
 main().catch((e: unknown) => {

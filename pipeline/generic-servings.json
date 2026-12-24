@@ -1,0 +1,4 @@
+{"about":"Serving sizes added to generic foods (pipeline/serving-overrides.ts). Applied by npm run build:generics; one food per line.",
+"foods":{
+
+}}
