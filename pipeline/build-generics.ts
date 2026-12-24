@@ -9,7 +9,7 @@
  * served). Run it when a source publishes a new release, after updating its URL here.
  *
  * Serving sizes the sources lack (a medium apple, a slice of bread) are added from pipeline/generic-servings.json,
- * which is kept by hand and by `npm run propose:servings` (docs/FOOD_SEARCH.md section 13.3).
+ * which is kept by hand and by `npm run propose:servings` (docs/FOOD_SEARCH.md section 13.2).
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";

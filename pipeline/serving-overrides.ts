@@ -2,7 +2,7 @@ import { isRescaledUnit } from "../src/core/portions";
 import type { GenericRow } from "../src/food/generics-format";
 
 /**
- * Serving sizes added to generic foods by hand or by a model (docs/FOOD_SEARCH.md section 13.3). The sources give
+ * Serving sizes added to generic foods by hand or by a model (docs/FOOD_SEARCH.md section 13.2). The sources give
  * AFCD foods no portions at all, and some FNDDS foods none in natural units, so "1 medium apple" is missing. The
  * additions live in pipeline/generic-servings.json, apart from the generated file, so that every rebuild of
  * src/food/data/generics.json applies them again. Pure: `pipeline/build-generics.ts` reads and writes the files.

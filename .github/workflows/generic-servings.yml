@@ -1,7 +1,7 @@
 name: Generic servings
 
 # Asks a small model, one food at a time, for the natural serving sizes of generic foods (a medium apple, a slice of
-# bread) and rebuilds the generic foods file with them (docs/FOOD_SEARCH.md section 13.3). Foods that already have an
+# bread) and rebuilds the generic foods file with them (docs/FOOD_SEARCH.md section 13.2). Foods that already have an
 # entry in pipeline/generic-servings.json are not asked again, so a run after a source update only asks about new
 # foods. Run from main, nothing is committed: the run's artifact holds the new pipeline/generic-servings.json and
 # src/food/data/generics.json. Run from another branch, they are also committed to that branch, for its PR.
@@ -9,10 +9,6 @@ name: Generic servings
 # Credentials: CLAUDE_CODE_OAUTH_TOKEN, the same secret the Claude review uses.
 
 on:
-  # TEMPORARY, for the first run from the branch: removed before merge.
-  push:
-    branches: [claude/project-thread-7bxlg1]
-    paths: [.github/generic-servings-run.env]
   workflow_dispatch:
     inputs:
       ids:
@@ -56,9 +52,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm install -g @anthropic-ai/claude-code
-      # TEMPORARY, with the push trigger.
-      - if: github.event_name == 'push'
-        run: grep -E '^(IDS|LIMIT|MODEL)=' .github/generic-servings-run.env >> "$GITHUB_ENV"
       - name: Ask the model about each food
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -113,9 +106,7 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          mkdir -p pipeline/servings-runs
-          cat proposals/*.jsonl > "pipeline/servings-runs/$GITHUB_RUN_ID.jsonl" || true
-          git add pipeline/generic-servings.json src/food/data/generics.json pipeline/servings-runs
+          git add pipeline/generic-servings.json src/food/data/generics.json
           git diff --cached --quiet && exit 0
           git commit -m "Generic servings: answers from run $GITHUB_RUN_ID ($MODEL)"
           git push origin "HEAD:$GITHUB_REF_NAME"

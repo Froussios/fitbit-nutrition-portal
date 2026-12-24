@@ -8,7 +8,7 @@
  * Each food gets its own small agent: a `claude -p` run with a short prompt, web search and nothing else, answering
  * in JSON. Answers go to the JSONL file as they come, so a stopped run carries on where it left off; foods that
  * already have an entry in pipeline/generic-servings.json are not asked again. `--merge` checks the answers and
- * adds the usable ones to that file; `npm run build:generics` then applies them (docs/FOOD_SEARCH.md section 13.3).
+ * adds the usable ones to that file; `npm run build:generics` then applies them (docs/FOOD_SEARCH.md section 13.2).
  * Needs Claude Code signed in (CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY). The "Generic servings" workflow runs it.
  */
 import { spawn } from "node:child_process";
