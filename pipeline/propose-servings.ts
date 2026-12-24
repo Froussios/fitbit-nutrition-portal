@@ -27,7 +27,7 @@ A natural unit is a whole, countable item that people eat or count: one fruit or
 If the food has natural units, give the typical sizes (small, medium, large where sizes vary; up to 4 servings). The grams are the weight of the food exactly as its name describes it: the edible part only (no core, stone, peel, shell or bone) unless the name says the part is included, and cooked weight for a cooked food. USDA portion weights for whole fruit, vegetables and eggs are already the edible part: do not take peel, stone or shell off them again. Do not repeat a serving the food already has.
 
 Mistakes to avoid:
-- A food that is only part of an item has no natural units, because the whole item's weight does not apply: the separable fat or skin of a cut, the juice or syrup only, an egg white or yolk, a filling or topping.
+- A food that is one component separated from an item has no natural units, because the whole item's weight does not apply: the separable fat or skin of a cut, the juice or syrup only, a filling or topping. A cut of meat itself (a steak, chop, rib, fillet, drumstick) and an egg white or yolk are still countable units.
 - If the name already gives the size or count ("1 small patty", "2 large patties"), the food is one such item, and it already has its serving: add none, not other sizes and not its parts.
 - Small items (nuts, seeds, berries, olives, anchovies, mushrooms, sweets) are easy to get wrong by a third or more: use a reference per-item weight, such as USDA's count per ounce, and search if unsure.
 - One item per serving: "1 biscuit", never "2 biscuits".
