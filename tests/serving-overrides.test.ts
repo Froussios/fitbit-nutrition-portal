@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyServingOverrides, formatOverrides, invalidOverride, type ServingOverride, type ServingOverridesFile } from "../pipeline/serving-overrides";
+import { applyServingOverrides, formatOverrides, invalidOverride, mergeProposals, needsAnswer, toOverride, type Proposal, type ServingOverride, type ServingOverridesFile } from "../pipeline/serving-overrides";
 import type { GenericRow } from "../src/food/generics-format";
 
 const row = (source: "afcd" | "fndds", id: string, name: string, portions: [string, number][] = []): GenericRow => [source, id, name, "g", 52, [], null, portions];
@@ -54,5 +54,35 @@ describe("generic serving overrides", () => {
     expect(lines[2]).toMatch(/^"afcd:F1":/);
     expect(lines[3]).toMatch(/^"fndds:2":/);
     expect(JSON.parse(text).foods["afcd:F1"].servings).toEqual([["1 apple", 180]]);
+  });
+
+  const answer = (key: string, name: string, servings: { label: string; grams: number }[], natural = true): Proposal => ({
+    key,
+    name,
+    by: "claude-haiku-5-5",
+    answer: { has_natural_units: natural, servings, source: " USDA ", justification: "typical\n sizes" },
+  });
+
+  it("turns an answer into an entry: lowercase labels, grams to 0.1, no servings when not natural", () => {
+    expect(toOverride(answer("afcd:F1", "Apple", [{ label: " 1 Medium Apple ", grams: 182.44 }]))).toEqual({ name: "Apple", natural: true, servings: [["1 medium apple", 182.4]], why: "USDA: typical sizes", by: "claude-haiku-5-5" });
+    expect(toOverride(answer("afcd:F2", "Rice", [{ label: "1 grain", grams: 0.02 }], false))!.servings).toEqual([]);
+    expect(toOverride({ key: "afcd:F3", name: "Pear", by: "m", error: "exit 1" })).toBeUndefined();
+  });
+
+  it("merges usable answers, keeps current entries and replaces those made under another name", () => {
+    const start = file({ "afcd:F1": entry("Apple", [["1 apple", 180]]), "afcd:F2": entry("Pear, old name", [["1 pear", 170]]) });
+    expect(needsAnswer(start, "afcd:F1", "Apple")).toBe(false);
+    expect(needsAnswer(start, "afcd:F2", "Pear")).toBe(true);
+    expect(needsAnswer(start, "afcd:F9", "Plum")).toBe(true);
+    const { file: out, added, rejected, unanswered } = mergeProposals(start, [
+      answer("afcd:F1", "Apple", [{ label: "1 huge apple", grams: 300 }]),
+      answer("afcd:F2", "Pear", [{ label: "1 medium pear", grams: 178 }]),
+      answer("afcd:F4", "Rice", [{ label: "1 cup", grams: 185 }]),
+      { key: "afcd:F5", name: "Plum", by: "m", error: "timeout" },
+    ]);
+    expect(out.foods["afcd:F1"]!.servings).toEqual([["1 apple", 180]]);
+    expect(out.foods["afcd:F2"]).toMatchObject({ name: "Pear", servings: [["1 medium pear", 178]] });
+    expect(out.foods["afcd:F4"]).toBeUndefined();
+    expect([added, rejected.length, unanswered]).toEqual([1, 1, 1]);
   });
 });

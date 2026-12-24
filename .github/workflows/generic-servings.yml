@@ -99,6 +99,7 @@ jobs:
           npm run --silent propose:servings -- --merge proposals/*.jsonl 2> rejected.txt | tee -a "$GITHUB_STEP_SUMMARY"
           npm run --silent build:generics 2> skipped.txt | tee -a "$GITHUB_STEP_SUMMARY"
           npm test
+          npm run typecheck
           cat rejected.txt skipped.txt
       - name: Commit the results to the branch
         if: github.ref != 'refs/heads/main'
@@ -110,6 +111,8 @@ jobs:
           git diff --cached --quiet && exit 0
           git commit -m "Generic servings: answers from run $GITHUB_RUN_ID ($MODEL)"
           git push origin "HEAD:$GITHUB_REF_NAME"
+          # A push with GITHUB_TOKEN starts no other workflow, so CI does not run on this commit.
+          echo "Committed to $GITHUB_REF_NAME. CI does not run on that commit by itself: start it from the Actions tab before merging." | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: generic-servings

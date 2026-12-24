@@ -97,3 +97,47 @@ export function formatOverrides(file: ServingOverridesFile): string {
   const lines = keys.map((k) => `${JSON.stringify(k)}:${JSON.stringify(file.foods[k])}`);
   return `{"about":${JSON.stringify(file.about)},\n"foods":{\n${lines.join(",\n")}\n}}\n`;
 }
+
+/** One model answer, as `npm run propose:servings` writes it. */
+export interface Proposal {
+  readonly key: string;
+  readonly name: string;
+  readonly by: string;
+  readonly answer?: { has_natural_units: boolean; servings: { label: string; grams: number }[]; source: string; justification: string };
+  readonly error?: string;
+}
+
+export function toOverride(p: Proposal): ServingOverride | undefined {
+  if (!p.answer) return undefined;
+  const a = p.answer;
+  const servings = a.has_natural_units ? a.servings.map((s) => [s.label.trim().toLowerCase().slice(0, MAX_LABEL), Math.round(s.grams * 10) / 10] as const) : [];
+  const why = `${a.source.trim()}: ${a.justification.trim()}`.replace(/\s+/g, " ").slice(0, 240);
+  return { name: p.name, natural: a.has_natural_units, servings, why, by: p.by };
+}
+
+/** Whether a food needs asking about: it has no entry, or its entry was made under another name. */
+export const needsAnswer = (file: ServingOverridesFile, key: string, name: string) => file.foods[key]?.name !== name;
+
+/** Adds the usable answers. An entry stays unless it was made for a food since renamed; answers that fail validation are left out. */
+export function mergeProposals(file: ServingOverridesFile, proposals: readonly Proposal[]): { file: ServingOverridesFile; added: number; rejected: string[]; unanswered: number } {
+  const foods: Record<string, ServingOverride> = { ...file.foods };
+  let added = 0;
+  let unanswered = 0;
+  const rejected: string[] = [];
+  for (const p of proposals) {
+    if (!needsAnswer({ ...file, foods }, p.key, p.name)) continue;
+    const o = toOverride(p);
+    if (!o) {
+      unanswered++;
+      continue;
+    }
+    const problem = invalidOverride(o);
+    if (problem) {
+      rejected.push(`${p.key} ${p.name}: ${problem}`);
+      continue;
+    }
+    foods[p.key] = o;
+    added++;
+  }
+  return { file: { ...file, foods }, added, rejected, unanswered };
+}

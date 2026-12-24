@@ -802,7 +802,7 @@ Open Food Facts format.
 or "1 slice" was missing. `pipeline/generic-servings.json` holds the additions by food (`afcd:F000091`), apart from the
 generated file, and the build applies them every time (`pipeline/serving-overrides.ts`). Each entry says whether the
 food comes in natural units, the servings in grams of the food as named, where the sizes come from and who made it; an
-entry for a food that was renamed or dropped is skipped with a warning. Added servings come after the source's own and
+entry for a food that was renamed or dropped is skipped with a warning, and the next run asks about that food again. Added servings come after the source's own and
 never repeat one of its labels. Cups, spoons and plain weights are refused: they are not natural units.
 The entries were made by `npm run propose:servings` (`pipeline/propose-servings.ts`), which asks Claude Haiku about one
 food at a time, and checked on a sample. The "Generic servings" workflow runs it in GitHub Actions for every food

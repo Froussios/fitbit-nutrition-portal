@@ -7,14 +7,14 @@
  *
  * Each food gets its own small agent: a `claude -p` run with a short prompt, web search and nothing else, answering
  * in JSON. Answers go to the JSONL file as they come, so a stopped run carries on where it left off; foods that
- * already have an entry in pipeline/generic-servings.json are not asked again. `--merge` checks the answers and
+ * already have an entry in pipeline/generic-servings.json are not asked again, unless they were renamed since. `--merge` checks the answers and
  * adds the usable ones to that file; `npm run build:generics` then applies them (docs/FOOD_SEARCH.md section 13.2).
  * Needs Claude Code signed in (CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY). The "Generic servings" workflow runs it.
  */
 import { spawn } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import type { GenericRow, GenericsFile } from "../src/food/generics-format";
-import { formatOverrides, invalidOverride, overrideKey, type ServingOverride, type ServingOverridesFile } from "./serving-overrides";
+import { formatOverrides, mergeProposals, needsAnswer, overrideKey, type Proposal, type ServingOverridesFile } from "./serving-overrides";
 
 const GENERICS = "src/food/data/generics.json";
 const OVERRIDES = "pipeline/generic-servings.json";
@@ -45,14 +45,6 @@ const SCHEMA = {
 } as const;
 
 const SOURCE_NAMES: Record<string, string> = { afcd: "Australian Food Composition Database (AFCD)", fndds: "USDA FNDDS" };
-
-export interface Proposal {
-  readonly key: string;
-  readonly name: string;
-  readonly by: string;
-  readonly answer?: { has_natural_units: boolean; servings: { label: string; grams: number }[]; source: string; justification: string };
-  readonly error?: string;
-}
 
 function prompt(row: GenericRow): string {
   const existing = row[7].length ? row[7].map(([l, g]) => `${l} (${g} g)`).join("; ") : "none";
@@ -99,38 +91,12 @@ function readJsonl(path: string): Proposal[] {
   return readFileSync(path, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as Proposal);
 }
 
-function toOverride(p: Proposal): ServingOverride | undefined {
-  if (!p.answer) return undefined;
-  const a = p.answer;
-  const servings = a.has_natural_units ? a.servings.map((s) => [s.label.trim().toLowerCase().slice(0, 60), Math.round(s.grams * 10) / 10] as const) : [];
-  const why = `${a.source.trim()}: ${a.justification.trim()}`.replace(/\s+/g, " ").slice(0, 240);
-  return { name: p.name, natural: a.has_natural_units, servings, why, by: p.by };
-}
-
 function merge(paths: readonly string[]): void {
   const file = JSON.parse(readFileSync(OVERRIDES, "utf8")) as ServingOverridesFile;
-  const foods: Record<string, ServingOverride> = { ...file.foods };
-  let added = 0;
-  const rejected: string[] = [];
-  let failed = 0;
-  for (const p of paths.flatMap(readJsonl)) {
-    if (foods[p.key]) continue;
-    const o = toOverride(p);
-    if (!o) {
-      failed++;
-      continue;
-    }
-    const problem = invalidOverride(o);
-    if (problem) {
-      rejected.push(`${p.key} ${p.name}: ${problem}`);
-      continue;
-    }
-    foods[p.key] = o;
-    added++;
-  }
-  writeFileSync(OVERRIDES, formatOverrides({ ...file, foods }));
+  const { file: merged, added, rejected, unanswered } = mergeProposals(file, paths.flatMap(readJsonl));
+  writeFileSync(OVERRIDES, formatOverrides(merged));
   for (const r of rejected) process.stderr.write(`rejected ${r}\n`);
-  process.stdout.write(`${OVERRIDES}: added ${added}, rejected ${rejected.length}, unanswered ${failed}, ${Object.keys(foods).length} in all\n`);
+  process.stdout.write(`${OVERRIDES}: added ${added}, rejected ${rejected.length}, unanswered ${unanswered}, ${Object.keys(merged.foods).length} in all\n`);
 }
 
 async function propose(argv: readonly string[]): Promise<void> {
@@ -142,6 +108,7 @@ async function propose(argv: readonly string[]): Promise<void> {
   const model = opt("model") ?? "claude-haiku-5-5";
   const concurrency = Number(opt("concurrency") ?? 8);
   const limit = Number(opt("limit") ?? Infinity);
+  if (!(limit > 0) || !(concurrency > 0)) throw new Error("--limit and --concurrency take a number above 0");
   const ids = opt("ids")?.split(",").filter(Boolean);
   const [shard, shards] = (opt("shard") ?? "1/1").split("/").map(Number) as [number, number];
 
@@ -150,7 +117,7 @@ async function propose(argv: readonly string[]): Promise<void> {
   const done = new Set(readJsonl(out).filter((p) => p.answer).map((p) => p.key));
   const todo = generics.foods
     .filter((row, i) => (ids ? ids.includes(overrideKey(row)) : i % shards === shard - 1))
-    .filter((row) => !overrides.foods[overrideKey(row)] && !done.has(overrideKey(row)))
+    .filter((row) => needsAnswer(overrides, overrideKey(row), row[2]) && !done.has(overrideKey(row)))
     .slice(0, limit);
   process.stdout.write(`Asking ${model} about ${todo.length} foods, ${concurrency} at a time\n`);
 
