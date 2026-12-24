@@ -807,7 +807,8 @@ never repeat one of its labels. Cups, spoons and plain weights are refused: they
 The entries were made by `npm run propose:servings` (`pipeline/propose-servings.ts`), which asks Claude Haiku about one
 food at a time, and checked on a sample. The "Generic servings" workflow runs it in GitHub Actions for every food
 without an entry, so after a source update it asks only about new foods, and commits the results when run from a
-branch. Entries marked `checked` were compared with a reference by hand; edit any entry by hand and set `"by": "manual"`.
+branch; with "again" it asks about listed foods that have an entry too, to compare answers, and keeps the entries.
+Entries marked `checked` were compared with a reference by hand; edit any entry by hand and set `"by": "manual"`.
 
 **Sources are concatenated, never joined on names, and values are never combined.** Authorities really do disagree
 (white bread: 251 kcal in AFCD, 293 in FNDDS), so an average would describe no measurement. Names don't work as a

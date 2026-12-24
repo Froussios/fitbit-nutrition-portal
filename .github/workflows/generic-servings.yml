@@ -3,7 +3,8 @@ name: Generic servings
 # Asks a small model, one food at a time, for the natural serving sizes of generic foods (a medium apple, a slice of
 # bread) and rebuilds the generic foods file with them (docs/FOOD_SEARCH.md section 13.2). Foods that already have an
 # entry in pipeline/generic-servings.json are not asked again, so a run after a source update only asks about new
-# foods. Run from main, nothing is committed: the run's artifact holds the new pipeline/generic-servings.json and
+# foods. With "again", listed foods are asked again to compare the answers (printed in the build log); their entries
+# are kept, though answers for foods without an entry are still added. Run from main, nothing is committed: the run's artifact holds the new pipeline/generic-servings.json and
 # src/food/data/generics.json. Run from another branch, they are also committed to that branch, for its PR.
 #
 # Credentials: CLAUDE_CODE_OAUTH_TOKEN, the same secret the Claude review uses.
@@ -23,6 +24,10 @@ on:
         description: "Model"
         type: string
         default: claude-haiku-5-5
+      again:
+        description: "Ask again about foods that have an entry, to compare the answers (printed in the build log; entries are kept, new foods still added)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -35,6 +40,7 @@ env:
   IDS: ${{ inputs.ids }}
   LIMIT: ${{ inputs.limit }}
   MODEL: ${{ inputs.model || 'claude-haiku-5-5' }}
+  AGAIN: ${{ inputs.again }}
 
 jobs:
   propose:
@@ -67,6 +73,7 @@ jobs:
             args+=(--shard "${{ matrix.shard }}/4")
           fi
           if [ -n "$LIMIT" ]; then args+=(--limit "$LIMIT"); fi
+          if [ "$AGAIN" = true ]; then args+=(--again); fi
           npm run --silent propose:servings -- "${args[@]}"
       - uses: actions/upload-artifact@v4
         if: always()
@@ -96,6 +103,10 @@ jobs:
       - name: Add the answers to the override list and rebuild the generic foods
         run: |
           set -euo pipefail
+          if [ "$AGAIN" = true ]; then
+            echo "Answers:"
+            jq -c '{key, name, n: .answer.has_natural_units, s: [.answer.servings[]? | [.label, .grams]], e: .error}' proposals/*.jsonl
+          fi
           npm run --silent propose:servings -- --merge proposals/*.jsonl 2> rejected.txt | tee -a "$GITHUB_STEP_SUMMARY"
           npm run --silent build:generics 2> skipped.txt | tee -a "$GITHUB_STEP_SUMMARY"
           npm test
