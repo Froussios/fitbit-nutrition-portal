@@ -7,7 +7,8 @@
  *
  * Each food gets its own small agent: a `claude -p` run with a short prompt, web search and nothing else, answering
  * in JSON. Answers go to the JSONL file as they come, so a stopped run carries on where it left off; foods that
- * already have an entry in pipeline/generic-servings.json are not asked again, unless they were renamed since. `--merge` checks the answers and
+ * already have an entry in pipeline/generic-servings.json are not asked again, unless they were renamed since or
+ * `--again` is given, which asks again to compare the answers; `--merge` still keeps the entries. `--merge` checks the answers and
  * adds the usable ones to that file; `npm run build:generics` then applies them (docs/FOOD_SEARCH.md section 13.2).
  * Needs Claude Code signed in (CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY). The "Generic servings" workflow runs it.
  */
@@ -123,10 +124,15 @@ async function propose(argv: readonly string[]): Promise<void> {
   const generics = JSON.parse(readFileSync(GENERICS, "utf8")) as GenericsFile;
   const overrides = JSON.parse(readFileSync(OVERRIDES, "utf8")) as ServingOverridesFile;
   const done = new Set(readJsonl(out).filter((p) => p.answer).map((p) => p.key));
-  // The built file already holds the entries' servings: show the model only the source's own.
+  // The built file holds each entry's servings after the source's own: show the model the source's alone. Only an
+  // entry that the build applied (same name) added any, and only at the end. This matters for --again.
   const sourceOnly = (row: GenericRow): GenericRow => {
-    const added = new Set(overrides.foods[overrideKey(row)]?.servings.map(([label]) => label.toLowerCase()));
-    return [row[0], row[1], row[2], row[3], row[4], row[5], row[6], row[7].filter(([label]) => !added.has(label.toLowerCase()))];
+    const entry = overrides.foods[overrideKey(row)];
+    if (!entry || entry.name !== row[2]) return row;
+    const added = new Set(entry.servings.map(([label, grams]) => `${label.toLowerCase()}|${grams}`));
+    let end = row[7].length;
+    while (end > 0 && added.has(`${row[7][end - 1]![0].toLowerCase()}|${row[7][end - 1]![1]}`)) end--;
+    return [row[0], row[1], row[2], row[3], row[4], row[5], row[6], row[7].slice(0, end)];
   };
   const todo = generics.foods
     .map(sourceOnly)

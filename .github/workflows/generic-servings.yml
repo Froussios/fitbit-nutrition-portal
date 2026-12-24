@@ -3,7 +3,8 @@ name: Generic servings
 # Asks a small model, one food at a time, for the natural serving sizes of generic foods (a medium apple, a slice of
 # bread) and rebuilds the generic foods file with them (docs/FOOD_SEARCH.md section 13.2). Foods that already have an
 # entry in pipeline/generic-servings.json are not asked again, so a run after a source update only asks about new
-# foods. Run from main, nothing is committed: the run's artifact holds the new pipeline/generic-servings.json and
+# foods. With "again", listed foods are asked again to compare the answers (printed in the build log); their entries
+# are kept, though answers for foods without an entry are still added. Run from main, nothing is committed: the run's artifact holds the new pipeline/generic-servings.json and
 # src/food/data/generics.json. Run from another branch, they are also committed to that branch, for its PR.
 #
 # Credentials: CLAUDE_CODE_OAUTH_TOKEN, the same secret the Claude review uses.
@@ -24,7 +25,7 @@ on:
         type: string
         default: claude-haiku-5-5
       again:
-        description: "Ask again about foods that have an entry, to compare the answers (printed in the build log; entries are kept)"
+        description: "Ask again about foods that have an entry, to compare the answers (printed in the build log; entries are kept, new foods still added)"
         type: boolean
         default: false
 
