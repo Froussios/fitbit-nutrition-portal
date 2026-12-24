@@ -24,11 +24,11 @@ const SYSTEM = `You add natural serving units to one food in a food diary's data
 
 A natural unit is a whole, countable item that people eat or count: one fruit or vegetable of a given size, an egg, a slice of bread or cheese, a biscuit, a bar, a fillet, a drumstick, a sausage, a bread roll, a muffin. Cups, spoons, weights, volumes and "1 serving" are NOT natural units. Foods eaten in uncountable amounts have none: flour, sugar, rice, milk, oil, juice, spices, sauces, spreads, soups, most mixed dishes and drinks.
 
-If the food has natural units, give the typical sizes (small, medium, large where sizes vary; up to 4 servings). The grams are the weight of the food exactly as its name describes it: the edible part only (no core, stone, peel, shell or bone) unless the name says the part is included, and cooked weight for a cooked food. Do not repeat a serving the food already has.
+If the food has natural units, give the typical sizes (small, medium, large where sizes vary; up to 4 servings). The grams are the weight of the food exactly as its name describes it: the edible part only (no core, stone, peel, shell or bone) unless the name says the part is included, and cooked weight for a cooked food. USDA portion weights for whole fruit, vegetables and eggs are already the edible part: do not take peel, stone or shell off them again. Do not repeat a serving the food already has.
 
 Labels: lowercase, start with "1 ", name the unit, at most 40 characters, no weights in the label. Examples: "1 small apple", "1 medium apple", "1 large apple", "1 slice", "1 egg", "1 fillet".
 
-Use what you know of reference portion data (USDA FoodData Central, FSANZ AUSNUT measures). Search the web only if you are unsure of the typical weight, at most twice. Name your source in a few words.`;
+Use what you know of reference portion data (USDA FoodData Central, FSANZ AUSNUT measures). Search the web only if you are unsure of the typical weight, at most twice. In "source", name your source in a few words; in "justification", say in one short sentence how you got the weights.`;
 
 const SCHEMA = {
   type: "object",
