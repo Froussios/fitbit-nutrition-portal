@@ -80,7 +80,7 @@ export class Kitchen {
 
   async meal(id: string): Promise<SavedMeal> {
     const found = (await this.meals()).find((m) => m.id === id);
-    if (!found) throw new DiaryRefusal(`There is no saved meal ${id}. Use list_saved_meals to see them.`);
+    if (!found) throw new DiaryRefusal(`There is no saved meal ${id}. Use get_saved_meals to see them.`);
     return found;
   }
 
@@ -95,7 +95,7 @@ export class Kitchen {
 
   async prep(id: string): Promise<Prep> {
     const found = (await this.preps()).find((p) => p.id === id);
-    if (!found) throw new DiaryRefusal(`There is no meal prep ${id}. Use list_meal_preps to see them.`);
+    if (!found) throw new DiaryRefusal(`There is no meal prep ${id}. Use get_meal_preps to see them.`);
     return found;
   }
 
@@ -131,7 +131,7 @@ export class Kitchen {
       portion = await this.api.reserve(prep.id, { id: portionId, fraction, entryId, eatenAt: time.getTime() });
     } catch (e) {
       if (e instanceof PrepApiError && e.status === 409) throw new DiaryRefusal(e.left ? `Only ${leftText(e.left)} of ${prep.name} is left.` : `None of ${prep.name} is left.`);
-      if (e instanceof PrepApiError && e.connectionFailed) throw new DiaryRefusal("The meal prep service didn't answer, so the share may have been taken. Nothing was logged. Read list_meal_preps before trying again.");
+      if (e instanceof PrepApiError && e.connectionFailed) throw new DiaryRefusal("The meal prep service didn't answer, so the share may have been taken. Nothing was logged. Read get_meal_preps before trying again.");
       return refusal(e, "taking the share");
     }
     let entry: DiaryEntry;
@@ -152,10 +152,13 @@ export class Kitchen {
     return { entry, left: Math.max(0, left - portion.fraction), confirmed };
   }
 
-  /** Gives back the portion of a deleted share. False when no portion was found for it. */
-  async giveBack(entry: DiaryEntry): Promise<boolean> {
+  /**
+   * Gives back the portion of a deleted share. False when no portion was found for it. `listed` holds the IDs of the
+   * day's other entries, so that matching by name and time can't pick a portion whose own entry is still there.
+   */
+  async giveBack(entry: DiaryEntry, listed: ReadonlySet<string>): Promise<boolean> {
     const preps = await this.preps();
-    const found = portionOfEntry(preps, { id: entry.id, foodDisplayName: entry.point.nutritionLog?.foodDisplayName, start: entry.start.getTime() });
+    const found = portionOfEntry(preps, { id: entry.id, foodDisplayName: entry.point.nutritionLog?.foodDisplayName, start: entry.start.getTime() }, listed);
     if (!found) return false;
     try {
       await this.api.remove(found.portion.id);
@@ -165,9 +168,13 @@ export class Kitchen {
     return true;
   }
 
-  /** Whether an entry may be a share of a prep: logged as one, or named like one. */
+  /**
+   * Whether an entry may be a share of a prep: logged as one, or one of this app's entries with no food reference (Google
+   * may store an entry under its own ID) named like one. A saved meal never is, as in the app's giveBackDeleted.
+   */
   static mayBeShare(entry: DiaryEntry): boolean {
-    return entry.ref?.source === "prep" || (entry.own && PORTION_SUFFIX.test(entry.point.nutritionLog?.foodDisplayName ?? ""));
+    if (entry.ref?.source === "prep") return true;
+    return entry.own && !entry.ref && PORTION_SUFFIX.test(entry.point.nutritionLog?.foodDisplayName ?? "");
   }
 
   /** Saves a new saved meal or prep from catalogue foods. Returns its ID. */

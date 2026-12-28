@@ -422,23 +422,29 @@ export async function callTool(host: ToolHost, name: string, rawArgs: unknown): 
       case "delete_entry": {
         const reason = reasonOf(args);
         const day = diary.day(text(args, "day", true));
-        const entry = await diary.entry(day, text(args, "entry_id", true)!);
+        const entryId = text(args, "entry_id", true)!;
+        const onDay = await diary.entriesOn(day);
+        const entry = onDay.find((e) => e.id === entryId);
+        if (!entry) throw new DiaryRefusal(`There is no entry ${entryId} on ${day}. Use get_day to see that day's entries.`);
         const share = Kitchen.mayBeShare(entry);
+        const byRef = entry.ref?.source === "prep";
         // A share's portion is given back after the delete, as the app does, so the API must be reachable first.
-        if (share && entry.ref?.source === "prep") kitchenOf(host);
+        if (byRef) kitchenOf(host);
         await diary.remove(entry);
         await host.record({ tool: name, entryId: entry.id, food: entry.displayName, day: entry.day, note: reason });
         const done = `Deleted from ${entry.day}:\n${entryLine(entry)}`;
         if (!share || !host.kitchen) return ok(done);
         let givenBack: boolean;
         try {
-          givenBack = await host.kitchen.giveBack(entry);
+          givenBack = await host.kitchen.giveBack(entry, new Set(onDay.filter((e) => e.id !== entry.id).map((e) => e.id)));
         } catch (e) {
           if (!(e instanceof DiaryRefusal)) throw e;
+          // Only an entry logged as a share surely was one: a name that merely looks like a share isn't worth a warning.
+          if (!byRef) return ok(done);
           return ok(`${done}\nBut its share of the meal prep could not be given back (${e.message}), so it still counts as eaten. Tell the person: they can give it back from the prep's “Eaten so far” in the diary app.`);
         }
         if (givenBack) return ok(`${done}\nIts share of the meal prep was given back.`);
-        return ok(entry.ref?.source === "prep" ? `${done}\nNo share of a meal prep was found for it, so nothing was given back.` : done);
+        return ok(byRef ? `${done}\nNo share of a meal prep was found for it, so nothing was given back.` : done);
       }
       case "get_saved_meals": {
         const meals = await kitchenOf(host).meals();

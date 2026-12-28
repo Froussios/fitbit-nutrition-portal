@@ -448,6 +448,31 @@ describe("saved meals and meal preps", () => {
     expect((await call("get_meal_preps", {})).text).toMatch(/Soup, all left/);
   });
 
+  it("gives back the deleted share's own portion, not a twin logged at the same minute", async () => {
+    const { call, google } = setup();
+    await call("save_meal_prep", { name: "Soup", ingredients: [{ food_id: "fndds:9003", amount: "500 g" }], reason: "batch" });
+    const id = /^([a-z0-9]+): Soup/m.exec((await call("get_meal_preps", {})).text)![1];
+    await call("log_meal_prep", { prep_id: id, share: "1/4", time: "08:00", reason: "a quarter" });
+    await call("log_meal_prep", { prep_id: id, share: "1/4", time: "08:00", reason: "another quarter" });
+    // Google stores the second under its own ID, so its portion can only be found by name and time.
+    const [first, second] = [...google.points.values()];
+    google.points.delete(second!.name!);
+    google.add({ ...second!, name: "users/me/dataTypes/nutrition-log/dataPoints/9876543210" });
+    await call("delete_entry", { entry_id: "9876543210", day: "today", reason: "Chris didn't have the second" });
+    expect([...google.points.values()]).toEqual([expect.objectContaining({ name: first!.name })]);
+    expect((await call("get_meal_preps", {})).text).toMatch(/Soup, 3\/4 \(75%\) left/);
+  });
+
+  it("doesn't take a custom food named like a share for one", async () => {
+    const { call, meals } = setup();
+    await call("log_custom_food", { name: "Pizza (1/2)", per: "100 g", kcal: 250, amount: "200 g", reason: "Chris read the box" });
+    const id = /(a-[a-z0-9-]+)/.exec((await call("get_day", {})).text)![1];
+    meals.goDown();
+    const r = await call("delete_entry", { entry_id: id, day: "today", reason: "Chris asked" });
+    expect(r.isError).toBe(false);
+    expect(r.text).not.toMatch(/meal prep/);
+  });
+
   it("gives the share back when Google refuses the entry", async () => {
     const { call, google } = setup();
     await call("save_meal_prep", { name: "Soup", ingredients: [{ food_id: "fndds:9003", amount: "500 g" }], reason: "batch" });
