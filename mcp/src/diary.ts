@@ -5,7 +5,8 @@
  */
 
 import { readAmount } from "../../src/core/amount-text";
-import { canReload, type FoodItem } from "../../src/core/food";
+import { canReload, type FoodItem, type FoodRef } from "../../src/core/food";
+import type { NutrientProfile } from "../../src/core/nutrients";
 import { copiedEntryId, entryStep, newEntryId } from "../../src/core/ids";
 import { isCivilDate } from "../../src/core/day-url";
 import { selectableUnits, type BaseUnit, type Measurable } from "../../src/core/units";
@@ -17,6 +18,7 @@ import {
   asLoggedMeasure,
   basicMeasure,
   buildNutritionLogPoint,
+  buildPortionPoint,
   byTime,
   canConvertLogged,
   editedNutritionLogPoint,
@@ -77,8 +79,8 @@ export function readClaudeAmount(text: string, measure: Measurable, shownUnit: s
 /** Why Claude can't change or delete this entry, if it can't. */
 export function cannotChange(e: DiaryEntry, what: "change" | "delete"): string | undefined {
   if (!e.own) return `This entry was logged by ${e.sourceLabel ?? "another app"}, and Google only lets the app that logged an entry ${what} it.`;
-  // Deleting a share gives its portions back to the prep (main.ts), which needs the prep store: the app does it.
-  if (e.ref?.source === "prep") return `This entry is a share of a meal prep. ${what === "delete" ? "Delete it in the diary app, which gives the portion back to the prep." : "It can't be changed, only deleted in the diary app."}`;
+  // A share is changed from its batch, never as an entry. Deleting one gives its portion back (delete_entry, Kitchen).
+  if (e.ref?.source === "prep" && what === "change") return "This entry is a share of a meal prep, so it can't be changed. Delete it, which gives the portion back to the prep, and log the share again.";
   return undefined;
 }
 
@@ -121,6 +123,11 @@ export class Diary {
 
   today(): string {
     return todayIn(this.deps.zone, this.now());
+  }
+
+  /** The owner's day at a moment. */
+  dayOf(at: Date): string {
+    return todayIn(this.deps.zone, at);
   }
 
   context(): DiaryContext {
@@ -180,6 +187,21 @@ export class Diary {
       { id: newEntryId(food.ref, this.now().getTime(), undefined, undefined, "assistant"), servingUnits: this.servingUnits() },
     );
     return this.write(this.inZone(point));
+  }
+
+  /**
+   * Logs one entry under `name` with these nutrients and no amount of its own: a saved meal or a meal prep share
+   * (`buildPortionPoint`, as the app logs them). `id` is the entry's ID, chosen first so that a share can be reserved
+   * under it.
+   */
+  async logNamed(name: string, profile: NutrientProfile, id: string, opts: { time: Date; meal?: string }): Promise<DiaryEntry> {
+    const mealType = mealOf(opts.meal);
+    return this.write(this.inZone(buildPortionPoint({ name, profile, mealType, time: opts.time }, id)));
+  }
+
+  /** A new ID for an entry Claude logs of `ref`. */
+  newId(ref: FoodRef): string {
+    return newEntryId(ref, this.now().getTime(), undefined, undefined, "assistant");
   }
 
   /** Changes an entry: writes the changed copy, then deletes the original. Returns the copy. */

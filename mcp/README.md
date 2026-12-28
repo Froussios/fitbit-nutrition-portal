@@ -14,14 +14,19 @@ diary app's own client ID, so entries it logs are the app's and either side can 
 | `log_food` | Log a food from the catalogue, with amount, unit, meal and time. |
 | `log_custom_food` | Log a food that isn't in the catalogue, from its per-100 g or per-100 ml label. |
 | `change_entry` | Change the amount, meal, day or time of an entry the app or Claude logged. |
-| `delete_entry` | Delete an entry the app or Claude logged. |
+| `delete_entry` | Delete an entry the app or Claude logged. Deleting a meal prep share gives it back to the prep. |
+| `get_saved_meals`, `log_saved_meal` | Read the saved meals, and log one (or several servings) as one entry under its name. |
+| `save_meal` | Save a new saved meal from catalogue foods. |
+| `get_meal_preps`, `log_meal_prep` | Read the meal preps with what is left, and log a share of one (`1/6`, `25%`, `rest`). |
+| `save_meal_prep` | Save a new meal prep from catalogue foods and the raw amounts that went in. |
 
 Every write needs a `reason`, which is kept with the write. The server's instructions tell Claude to write only on
 your request, report every write, and never revise past entries unasked. Entries Claude logs have ids starting `a-`
 and show a "Claude" badge in the diary. The setup page lists everything Claude wrote in the last 180 days.
 
-Claude can't change another app's entries or a meal prep share (delete those in the app), and saved meals and preps
-aren't searchable yet.
+Claude can't change another app's entries or a meal prep share (a share is deleted and logged again), and can't edit,
+delete or discard a saved meal or prep: do that in the app. Saved meals and preps go through the app's meal prep API
+(DR-24) with the Google ID token that comes with each sign-in, so they need no setup of their own (DR-68).
 
 ## One-time setup
 

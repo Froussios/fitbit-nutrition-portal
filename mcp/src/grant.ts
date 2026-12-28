@@ -1,6 +1,6 @@
 /**
  * What a grant to Claude carries, encrypted by the OAuth library under Claude's own token: the Google account, the
- * owner's time zone and Google's tokens. Each access token gets only a Google access token, never the refresh token.
+ * owner's time zone and Google's tokens. Each access token gets only Google's access and ID tokens, never the refresh token.
  */
 
 import { GoogleGrantGone, refreshTokens, type GoogleClient, type GoogleTokens } from "./google";
@@ -17,6 +17,8 @@ export interface AccessProps {
   readonly sub: string;
   readonly zone: string;
   readonly googleAccessToken: string;
+  /** For the meal prep and saved meal API. Missing in grants made before it was kept, until Claude next refreshes. */
+  readonly googleIdToken?: string;
 }
 
 /** Claude's tokens. Its access token never outlives Google's, which lasts an hour. */
@@ -33,7 +35,7 @@ export function accessTtl(google: GoogleTokens, now: number): number {
 }
 
 export function accessProps(props: GrantProps): AccessProps {
-  return { sub: props.sub, zone: props.zone, googleAccessToken: props.google.accessToken };
+  return { sub: props.sub, zone: props.zone, googleAccessToken: props.google.accessToken, ...(props.google.idToken ? { googleIdToken: props.google.idToken } : {}) };
 }
 
 /** Why Claude's refresh was refused: the connection has ended for good, or Google is briefly unavailable. */

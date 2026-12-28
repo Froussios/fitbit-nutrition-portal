@@ -940,8 +940,7 @@ stateless broker avoids for the app. Per-user pre-registered clients and our own
 Claude from being handed a user's diary (the confused-deputy finding of the design's security review).
 **Consequence.** An exception to DR-01: this Worker holds user credentials at rest. The OAuth app must be in Production
 or every refresh token dies after 7 days. Until the OAuth app is verified, the allowlist `ALLOWED_SUBS` keeps it to known
-accounts. Saved meals and preps are not searchable from Claude, and Claude can't change a prep share or another app's
-entry. #24 is still to build; the Worker's Google code is separate from the app's so #24's routes can join it later.
+accounts. Claude can't change a prep share or another app's entry (saved meals and preps: revised by DR-68). #24 is still to build; the Worker's Google code is separate from the app's so #24's routes can join it later.
 **Reopen if.** The app opens to the public (then the allowlist goes and verification is due), or Google lets a client
 edit other clients' entries.
 
@@ -1094,3 +1093,19 @@ rebuilt, so the fix must live outside it. AFCD has no portions at all, so its 1,
 right, not exact. Most are US sizes from USDA; Australian eggs and fruit can run larger.
 **Reopen if.** Users find sizes off often, or a source with Australian measures (AUSNUT) becomes usable.
 
+### DR-68 Claude reaches saved meals and meal preps through the app's own API, with the grant's ID token
+**Decision.** The Claude connector (DR-60) reads the saved meals and meal preps, logs a saved meal (any number of
+servings, as one entry under its name, `Name (×2)` when not one) or a share of a prep, and saves new ones from catalogue
+foods. It calls the meal prep API (DR-24) at `FOOD_INDEX_URL` + `api/` with the app's own client (`PrepApi`), and the
+Google ID token from the grant: Google sends one with the code and with every refresh, because the grant includes
+`openid`, and the API accepts it because it is for the same client ID. A share follows the app's steps: reserve, log,
+confirm; a clear refusal from Google gives it back. Deleting a share through `delete_entry` gives its portion back.
+Editing, deleting or discarding a saved meal or a prep stays in the app.
+**Why.** Owner request (28 December 2026): the connector should expose meal prep and saved meals. Reusing the API and
+its client keeps one set of rules for what is left of a batch, and the ID token proves who the person is without the
+API ever seeing a token that can use the diary, as DR-24 requires. Leaving edits and deletes to the app keeps Claude's
+writes to ones that add, as DR-60's rules ask.
+**Consequence.** The Worker now holds a Google ID token in each grant's props and passes it with Claude's access token;
+it lasts an hour, like the access token. Grants made before this have none until Claude next refreshes (within the
+hour), and the tools say so meanwhile.
+**Reopen if.** Claude should edit or delete saved meals and preps, or the meal prep API moves off Google ID tokens.

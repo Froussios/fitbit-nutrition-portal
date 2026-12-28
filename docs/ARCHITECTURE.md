@@ -433,10 +433,13 @@ A separate Cloudflare Worker in `mcp/`, at its workers.dev address, lets Claude 
 * **Stored in Workers KV** (`OAUTH_KV`): the library's clients, grants and tokens, with the Google tokens and time zone
   encrypted inside each grant's props (30 days idle, 180 days at most); who made each client (`owner:`, `clients:`); each
   user's serving unit IDs (`units:`, 30 days); and a log of Claude's writes (`writes:`, 180 days), listed on `/setup`.
-* **Token flow:** Claude's access token lasts 55 minutes and carries a Google access token. When Claude refreshes, the
+* **Token flow:** Claude's access token lasts 55 minutes and carries Google's access and ID tokens. When Claude refreshes, the
   Worker refreshes Google's token if it has under an hour left; if Google refuses for good, the grant ends.
 * **Diary code** is the app's: `HealthClient`, the food catalogues (one per request over a shared generic index), and
   the entry mapping, with offsets fixed from the stored time zone because the Worker runs in UTC.
+* **Saved meals and meal preps** go through the app's meal prep API client, at `FOOD_INDEX_URL` + `api/`, with the
+  Google ID token kept beside the access token and renewed with it (DR-68). Logging a share reserves it, logs it and
+  confirms it, as the app does; deleting a share gives its portion back.
 * Disconnecting deletes the grant only. It never revokes at Google, which would sign the app out too.
 
 ## 5. Authentication
