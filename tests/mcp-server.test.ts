@@ -118,13 +118,13 @@ function idToken(sub = "alice"): string {
 function mealApi(db: D1Database = localD1(), token = idToken()) {
   const env = { DB: db, GOOGLE_CLIENT_IDS: OWN, ALLOWED_ORIGINS: "" };
   const deps = { keys: async (kid: string) => (kid === "k1" ? verifyKey : undefined), now: () => NOW.getTime() };
-  let down = false;
+  let down: ((method: string) => boolean) | undefined;
   const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    if (down) throw new TypeError("network down");
+    if (down?.(init?.method ?? "GET")) throw new TypeError("network down");
     return handle(new Request(input, init), env, deps);
   }) as typeof fetch;
   const api = new PrepApi("https://food-index.test/api/", () => token, fetchImpl);
-  return { api, db, goDown: () => (down = true) };
+  return { api, db, goDown: (when: (method: string) => boolean = () => true) => (down = when) };
 }
 
 function setup(opts: { kitchen?: boolean } = {}) {
@@ -471,6 +471,19 @@ describe("saved meals and meal preps", () => {
     const r = await call("delete_entry", { entry_id: id, day: "today", reason: "Chris asked" });
     expect(r.isError).toBe(false);
     expect(r.text).not.toMatch(/meal prep/);
+  });
+
+  it("logs nothing when taking a share gets no answer, or another device took it first", async () => {
+    const { call, google, diary, meals } = setup();
+    await call("save_meal_prep", { name: "Soup", ingredients: [{ food_id: "fndds:9003", amount: "500 g" }], reason: "batch" });
+    const id = /^([a-z0-9]+): Soup/m.exec((await call("get_meal_preps", {})).text)![1]!;
+    const stale = await new Kitchen(meals.api, diary).prep(id);
+    await call("log_meal_prep", { prep_id: id, share: "3/4", reason: "another device" });
+    await expect(new Kitchen(meals.api, diary).eat(stale, "1/2", { day: "2026-12-13" })).rejects.toThrow(/Only 1\/4 \(25%\) of Soup is left/);
+    meals.goDown((method) => method === "POST");
+    const r = await call("log_meal_prep", { prep_id: id, share: "1/4", reason: "the rest" });
+    expect(r.text).toMatch(/may have been taken. Nothing was logged/);
+    expect(google.points.size).toBe(1);
   });
 
   it("gives the share back when Google refuses the entry", async () => {
