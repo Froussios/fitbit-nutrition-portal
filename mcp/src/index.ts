@@ -18,6 +18,8 @@ import { DIARY_SCOPE, handleWeb } from "./web";
 import type { FoodCatalog } from "../../src/food/catalog";
 import { HealthClient } from "../../src/health/client";
 import { findServingUnits } from "../../src/health/mapping";
+import { PrepApi } from "../../src/prep/api-client";
+import { Kitchen } from "./kitchen";
 
 const keys = new GoogleKeys();
 /** Built once per isolate and shared: it holds settled data only (catalog.ts). */
@@ -50,8 +52,12 @@ const api = {
     return handleMcp(request, async () => {
       const health = new HealthClient(async () => props.googleAccessToken);
       const diary = new Diary({ health, catalog: catalogFor(env), zone: props.zone, ownClientId: env.GOOGLE_CLIENT_ID, servingUnits: await servingUnits(env, health, props.sub) });
+      // The meal prep API is served beside the food index (DR-24), and knows the person by their Google ID token.
+      const idToken = props.googleIdToken;
+      const kitchen = idToken ? new Kitchen(new PrepApi(new URL("api/", env.FOOD_INDEX_URL).href, () => idToken), diary) : undefined;
       return {
         diary,
+        ...(kitchen ? { kitchen } : {}),
         async record(write) {
           try {
             await recordWrite(env.OAUTH_KV, props.sub, { ...write, at: Date.now() });

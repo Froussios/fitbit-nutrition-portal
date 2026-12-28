@@ -161,6 +161,16 @@ describe("refreshing Claude's connection", () => {
     expect(r.accessTokenTTL).toBe(ACCESS_TOKEN_TTL_S);
   });
 
+  it("passes on the ID token Google sends with a refresh, for the meal prep API, and drops the old one", async () => {
+    const google = { clientId: CLIENT, clientSecret: "s", fetchImpl: (async () => Response.json({ access_token: "new", expires_in: 3600, id_token: "idt" })) as typeof fetch };
+    const withOld = { ...props, google: { ...props.google, idToken: "old-idt" } };
+    const r = await onTokenExchange("refresh_token", withOld, google, NOW);
+    expect(r.accessTokenProps).toEqual({ sub: "alice", zone: "UTC", googleAccessToken: "new", googleIdToken: "idt" });
+    expect(r.newProps?.google.idToken).toBe("idt");
+    const none = { clientId: CLIENT, clientSecret: "s", fetchImpl: (async () => Response.json({ access_token: "new", expires_in: 3600 })) as typeof fetch };
+    expect((await onTokenExchange("refresh_token", withOld, none, NOW)).accessTokenProps.googleIdToken).toBeUndefined();
+  });
+
   it("ends the connection when Google has ended its grant, and not when Google is briefly down", async () => {
     const gone = { clientId: CLIENT, clientSecret: "s", fetchImpl: (async () => Response.json({ error: "invalid_grant" }, { status: 400 })) as typeof fetch };
     await expect(onTokenExchange("refresh_token", props, gone, NOW)).rejects.toMatchObject({ permanent: true });

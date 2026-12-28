@@ -27,6 +27,11 @@ export interface GoogleTokens {
   /** Epoch ms. */
   readonly expiresAt: number;
   readonly refreshToken?: string;
+  /**
+   * Google's ID token, which proves who the person is to the meal prep and saved meal API (DR-24). It lasts as long as
+   * the access token, and comes back with each refresh because the grant includes openid.
+   */
+  readonly idToken?: string;
 }
 
 /** Google refused the refresh token: it was revoked, or expired. The person has to connect again. */
@@ -123,6 +128,7 @@ export async function exchangeCode(
       accessToken: answer.access_token,
       expiresAt: now + (answer.expires_in ?? 3600) * 1000,
       ...(answer.refresh_token ? { refreshToken: answer.refresh_token } : {}),
+      idToken: answer.id_token,
     },
     sub,
     scopes: new Set((answer.scope ?? "").split(" ").filter(Boolean)),
@@ -139,6 +145,8 @@ export async function refreshTokens(client: GoogleClient, refreshToken: string, 
     expiresAt: now + (answer.expires_in ?? 3600) * 1000,
     // Google rarely sends a new one; when it does, it replaces the old.
     refreshToken: answer.refresh_token ?? refreshToken,
+    // The old one ends with the old access token, so it is not kept.
+    ...(answer.id_token ? { idToken: answer.id_token } : {}),
   };
 }
 
