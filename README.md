@@ -14,7 +14,11 @@ This is the MVP, a proof of concept (milestone M0):
    suggests a spelling for the food search ("Did you mean cappuccino?"). An experimental
    **Chat** beside the diary, hidden unless "Show the chat" is ticked in the settings, answers questions about your diary
    and proposes logs, changes and deletes, each one shown in full for you to accept or reject (DR-41, DR-50). A button on
-   each row opens the chat about that entry.
+   each row opens the chat about that entry. The **Claude** button opens a chat run by Claude Sonnet on the
+   connector's Worker instead (DR-69): it reads the diary, searches foods and the web, and logs, changes or deletes
+   entries when asked, showing each write as a card (a log can be undone). Chats are kept per Google account, and a
+   daily cap limits what it spends. It needs the `CHAT_URL` build variable and the Worker's `ANTHROPIC_API_KEY` secret
+   ([`mcp/README.md`](mcp/README.md)).
 3. See a day's whole Google Health nutrition diary, whichever app logged each entry, with amounts and
    totals. The week in the header picks a day (each day a small column of energy eaten against calories burnt), arrows beside it step a day at a time, a calendar button jumps to any day, a Today button jumps back, and new entries go on the day shown: the log button turns lilac and names the day when it isn't today. Today is amber wherever it shows.
    Each meal heads its entries with its glyph (sunrise, sun, moon, apple), its energy, and a slim bar of its protein,

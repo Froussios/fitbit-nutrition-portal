@@ -107,6 +107,10 @@ export async function spentOn(kv: KvStore, sub: string, day: string): Promise<nu
   return Number.isFinite(n) ? n : 0;
 }
 
+/**
+ * Adds to a day's spending. A read and a write, not atomic, and KV is eventually consistent: two messages sent at once
+ * from two tabs can both pass the cap, or one addition can be lost. Fine for a chat used by one person at a time.
+ */
 export async function addSpend(kv: KvStore, sub: string, day: string, usd: number): Promise<number> {
   const total = (await spentOn(kv, sub, day)) + usd;
   await kv.put(spendKey(sub, day), String(total), { expirationTtl: SPEND_TTL_S });

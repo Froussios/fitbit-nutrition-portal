@@ -143,6 +143,8 @@ export async function handleChat(request: Request, env: Env, deps: ChatDeps): Pr
         charge: async (usd) => {
           spent = await addSpend(kv, sub, day, usd);
         },
+        // Cloudflare keeps a Worker only briefly after the browser goes, so each step is saved as it ends.
+        checkpoint: () => saveChat(kv, sub, { ...chat, updatedAt: now().getTime() }),
       });
     } catch (e) {
       emit({ kind: "notice", text: `Something went wrong: ${e instanceof Error ? e.message.slice(0, 200) : "unknown error"}` });

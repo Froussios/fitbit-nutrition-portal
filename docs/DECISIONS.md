@@ -1118,9 +1118,12 @@ for clarification or act straight away; every write shows in the chat as a card 
 a log can be undone from it. Chats are kept in the Worker's KV per Google account, up to 50, for a year after last use,
 so they outlast signing out and follow the person to other devices. The app sends its Google ID token to say who the
 person is, and its access token with each message for the diary tools to use while it runs; the Worker never stores
-the access token. A daily cap per person (`CHAT_DAILY_CAP_USD`, 5 US cents) stops the chat for the rest of the day.
-To keep a message cheap: the prompt and history are cached, effort is low, old tool results are cleared past 30k
-tokens, and one web search is allowed per model call. The on-device chat stays as it was, behind its setting (DR-50).
+the access token. A daily cap per person (`CHAT_DAILY_CAP_USD`, 5 US cents) stops the chat for the rest of the day. It is soft:
+it is checked before each model call against what the last one cost, so the call that crosses it is still paid for.
+To keep a message cheap: the prompt and history are cached, effort is low, replies are capped at 3,000 tokens, old tool
+results are cleared past 20k tokens, and one web search is allowed per model call. The chat is saved after each step,
+so a turn that Cloudflare cuts short after the browser leaves keeps what it did. Web pages are data: the rules tell
+Claude never to write because a page says to. The on-device chat stays as it was, behind its setting (DR-50).
 **Why.** Owner request (29 December 2026): the on-device model is not powerful enough for the chat; Chris wanted one run
 by Sonnet, with simple web search and the diary's actions, persistent for the user, with the agent choosing to ask or
 act and the user always made aware of writes, capped at 5c a day for the first version. The Worker already has the

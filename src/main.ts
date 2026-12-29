@@ -389,7 +389,6 @@ class App {
         },
         opening: () => {
           if (this.chat.isOpen) this.chat.close();
-      if (this.claudeChat?.isOpen) this.claudeChat.close();
         },
       });
       document.body.append(this.claudeChat.element);

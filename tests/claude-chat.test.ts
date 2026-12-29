@@ -4,7 +4,7 @@ import type { BetaMessage, MessageCreateParamsNonStreaming } from "@anthropic-ai
 import type { Env, KvStore } from "../mcp/src/env";
 import { CAP_REACHED, CHAT_TOOLS, costOf, reportingWrites, requestFor, runTurn, userMessage, type CreateMessage } from "../mcp/src/chat";
 import { capOf, handleChat, type ChatDeps } from "../mcp/src/chat-http";
-import { listChats, loadChat, MAX_CHATS, saveChat, spentOn, titleOf, type ChatItem, type ChatWrite } from "../mcp/src/chat-store";
+import { deleteChat, listChats, loadChat, MAX_CHATS, saveChat, spentOn, titleOf, type ChatItem, type ChatWrite } from "../mcp/src/chat-store";
 import type { ToolHost } from "../mcp/src/tools";
 import { jsonLines } from "../src/ai/claude-chat";
 
@@ -72,7 +72,7 @@ const host = { diary: {} as ToolHost["diary"], record: async () => undefined } a
 describe("the chat's cost", () => {
   it("prices tokens and searches at Sonnet 5.6's rates", () => {
     expect(costOf({ input_tokens: 1_000_000, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, server_tool_use: null })).toBeCloseTo(2);
-    expect(costOf({ input_tokens: 0, output_tokens: 100_000, cache_read_input_tokens: 1_000_000, cache_creation_input_tokens: 0, server_tool_use: { web_search_requests: 2, web_fetch_requests: 0 } })).toBeCloseTo(1 + 0.2 + 0.02);
+    expect(costOf({ input_tokens: 0, output_tokens: 100_000, cache_read_input_tokens: 1_000_000, cache_creation_input_tokens: 0, server_tool_use: { web_search_requests: 2, web_fetch_requests: 0 } })).toBeCloseTo(1 + 0.1 + 0.02);
   });
 
   it("caps at 5 cents unless told otherwise", () => {
@@ -123,6 +123,37 @@ describe("a turn", () => {
     expect(seen).toEqual([{ kind: "notice", text: CAP_REACHED }]);
   });
 
+  it("answers a tool call cut off by max_tokens with an error, so the chat can go on", async () => {
+    const create = scripted(reply([{ type: "tool_use", id: "t1", name: "save_meal_prep", input: {} }], "max_tokens"));
+    const messages = [userMessage("save my prep", "UTC", NOW)];
+    const seen: ChatItem[] = [];
+    await runTurn({ create, messages, host, emit: (i) => seen.push(i), budgetLeft: () => 1, charge: async () => undefined });
+    expect(messages.map((m) => m.role)).toEqual(["user", "assistant", "user"]);
+    expect(messages[2]!.content).toEqual([{ type: "tool_result", tool_use_id: "t1", content: "Not run: the reply was cut off.", is_error: true }]);
+    expect(seen.at(-1)?.kind).toBe("notice");
+  });
+
+  it("carries on after a paused turn, and saves after each step", async () => {
+    const create = scripted(
+      reply([{ type: "tool_use", id: "t1", name: "nope", input: {} }], "tool_use"),
+      reply([{ type: "server_tool_use", id: "s1", name: "web_search", input: { query: "q" } }], "pause_turn"),
+      reply([{ type: "text", text: "Done." }], "end_turn"),
+    );
+    let saves = 0;
+    await runTurn({ create, messages: [userMessage("q", "UTC", NOW)], host, emit: () => undefined, budgetLeft: () => 1, charge: async () => undefined, checkpoint: async () => void saves++ });
+    expect(create.asked).toHaveLength(3);
+    expect(saves).toBe(1);
+  });
+
+  it("stops before a step that would likely pass the cap", async () => {
+    const create = scripted(reply([{ type: "tool_use", id: "t1", name: "nope", input: {} }], "tool_use"));
+    const seen: ChatItem[] = [];
+    let left = costOf(usage) * 1.5;
+    await runTurn({ create, messages: [userMessage("q", "UTC", NOW)], host, emit: (i) => seen.push(i), budgetLeft: () => left, charge: async (u) => void (left -= u) });
+    expect(create.asked).toHaveLength(1);
+    expect(seen.at(-1)).toEqual({ kind: "notice", text: CAP_REACHED });
+  });
+
   it("shows web searches and the sources Claude cites", async () => {
     const create = scripted(
       reply(
@@ -161,6 +192,9 @@ describe("the chat's records", () => {
     expect(list[0]!.title).toBe(String(MAX_CHATS));
     expect(await loadChat(kv, "alice", "chat-0000")).toBeUndefined();
     expect(await listChats(kv, "bob")).toEqual([]);
+    await deleteChat(kv, "alice", list[0]!.id);
+    expect(await listChats(kv, "alice")).toHaveLength(MAX_CHATS - 1);
+    expect(await loadChat(kv, "alice", list[0]!.id)).toBeUndefined();
   });
 
   it("titles a chat by its first message", () => {

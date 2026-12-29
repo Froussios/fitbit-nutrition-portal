@@ -127,7 +127,7 @@ export function createClaudeChatPanel(api: ClaudeChatApi, host: ClaudeChatHost):
       case "assistant": {
         const bubble = el("div", { class: "msg msg-assistant" }, item.text);
         if (item.sources?.length) {
-          bubble.append(el("p", { class: "msg-activity" }, "Sources: ", ...item.sources.flatMap((s, i) => [i ? ", " : "", el("a", { href: s.url, target: "_blank", rel: "noopener noreferrer" }, s.title)])));
+          bubble.append(el("p", { class: "msg-activity" }, "Sources: ", ...item.sources.filter((s) => /^https?:\/\//i.test(s.url)).flatMap((s, i) => [i ? ", " : "", el("a", { href: s.url, target: "_blank", rel: "noopener noreferrer" }, s.title)])));
         }
         add(bubble);
         break;
@@ -225,7 +225,7 @@ export function createClaudeChatPanel(api: ClaudeChatApi, host: ClaudeChatHost):
       if (end) showSpend(end.spentToday, end.capUsd);
       if (g === generation) status.textContent = "";
     } catch (e) {
-      if (g === generation) status.textContent = controller.signal.aborted ? "Stopped. Claude finishes that message on its own, and it shows when you open the chat again." : failure(e);
+      if (g === generation) status.textContent = controller.signal.aborted ? "Stopped. Claude may still finish that message: open the chat again in a moment to see what it did." : failure(e);
     }
     if (running === controller) running = undefined;
     refresh();
