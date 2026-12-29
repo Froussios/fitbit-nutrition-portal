@@ -581,22 +581,60 @@ button.on-hand-item > .glyph { width: 17px; height: 17px; flex: none; color: var
 .prep-left { font-weight: 600; font-variant-numeric: tabular-nums; }
 .prep-age { color: var(--muted); font-size: 0.85rem; }
 
-/* The Meal prep tab: one line per batch. */
+/*
+ * The Meal prep tab: a tile per batch. The jar on the left is the batch itself, filled to what is left in the lilac of
+ * a meal; the name and its facts stack beside it; Log a portion leads the actions on the right, Edit and Discard quiet
+ * under it. What was eaten opens under the name, across the tile.
+ */
 .prep-card-head { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
-.prep-card .prep-list { display: grid; margin-top: 12px; }
-.prep { border-top: 1px solid var(--border); padding: 8px 0; }
-.prep:first-child { border-top: none; }
-.prep-line { display: grid; grid-template-columns: minmax(0, 1fr) 8rem 5rem auto; align-items: center; gap: 4px 12px; }
+.prep-card .prep-list { display: grid; gap: 10px; margin-top: 12px; }
+.prep {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr) auto;
+  grid-template-areas: "jar main actions" "jar more more" "jar portions portions";
+  align-items: center;
+  gap: 2px 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--raised);
+}
+.prep-jar { grid-area: jar; align-self: start; display: grid; justify-items: center; width: 2.25rem; }
+.prep-jar-lid { width: 70%; height: 5px; border-radius: 2px 2px 0 0; background: var(--muted); }
+.prep-jar-body {
+  position: relative;
+  width: 100%;
+  height: 2.75rem;
+  border: 2px solid var(--muted);
+  border-radius: 4px 4px 9px 9px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.prep-jar-body::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--level, 0%);
+  background: var(--meal-lunch);
+  border-top: 2px solid var(--meal-dinner);
+}
+.prep-main { grid-area: main; min-width: 0; display: grid; gap: 2px; }
 .prep-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; min-width: 0; }
-.prep-line meter { width: 100%; height: 0.6rem; }
-.prep-line .prep-left { text-align: right; }
-.prep-line .actions button { padding: 4px 10px; font-size: 0.9rem; }
-.prep.discarded { color: var(--muted); }
-.prep .status { margin-top: 4px; }
-.prep-portions { margin: 4px 0 0; }
-.prep-portions summary { margin-bottom: 0; font-size: 0.85rem; }
-.prep-portions ul { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 4px; }
-.prep-portions li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.prep .prep-name strong { font-size: 1.05rem; line-height: 1.25; overflow-wrap: anywhere; }
+.prep-facts { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; }
+.prep-facts .prep-left { font-size: 0.9rem; }
+.prep-actions { grid-area: actions; display: grid; justify-items: end; gap: 4px; }
+.prep-actions > button { padding: 5px 14px; font-size: 0.9rem; white-space: nowrap; }
+.prep-minor { display: flex; gap: 2px; }
+.prep-minor button { padding: 2px 8px; font-size: 0.85rem; border-color: transparent; background: none; color: var(--muted); }
+.prep-minor button:not(:disabled):hover { color: var(--text); background: var(--surface); }
+.prep.discarded { color: var(--muted); background: none; border-style: dashed; }
+.prep.discarded .prep-jar { opacity: 0.5; }
+.prep .prep-message { grid-area: more; margin: 4px 0 0; }
+.prep-portions { grid-area: portions; margin: 6px 0 0; }
+.prep-portions summary { margin-bottom: 0; font-size: 0.85rem; color: var(--muted); cursor: pointer; }
+.prep-portions ul { list-style: none; padding: 0; margin: 6px 0 0; display: grid; gap: 4px; }
+.prep-portions li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 0.9rem; }
 .prep-builder { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; margin: 12px 0; background: var(--raised); }
 .prep-builder[hidden] { display: none; }
 .prep-builder h3 { margin: 0 0 8px; }
@@ -1081,10 +1119,10 @@ dialog.note-sheet::backdrop { background: rgb(10 14 28 / 0.45); }
   /* A meal's or a batch's name across the line, and the rest under it. */
   .meal-line { grid-template-columns: minmax(0, 1fr) auto; }
   .meal-line .meal-energy { text-align: left; }
-  .meal-line .prep-name, .prep-line .prep-name { grid-column: 1 / -1; }
-  /* A batch's buttons get their own line, under what is left of it. */
-  .prep-line { grid-template-columns: minmax(3rem, 1fr) auto; }
-  .prep-line .actions { grid-column: 1 / -1; }
+  .meal-line .prep-name { grid-column: 1 / -1; }
+  /* A batch's buttons get their own line, under its name, beside the jar. */
+  .prep { grid-template-areas: "jar main" "jar actions" "jar more" "jar portions"; grid-template-columns: 2.25rem minmax(0, 1fr); padding: 10px 12px; }
+  .prep-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; margin-top: 6px; }
   /* Quick notes: the sheet comes up from the bottom, the header button is its glyph, and a pinned photo is smaller. */
   dialog.note-sheet { width: 100vw; max-width: none; margin: auto 0 0; border-radius: var(--radius-card) var(--radius-card) 0 0; }
   .quick-note-button { padding-inline: 10px; }

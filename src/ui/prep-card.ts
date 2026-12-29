@@ -29,7 +29,7 @@ export interface PrepCardActions {
 }
 
 /**
- * The Meal prep tab (#55): each batch the user made on one line, with what is left. Portions are logged from the log
+ * The Meal prep tab (#55): each batch the user made as a tile, with what is left shown as a jar. Portions are logged from the log
  * form, which "Log a portion" opens with the batch chosen. Here a batch is made, edited and discarded, and the
  * portions eaten so far can be given back.
  */
@@ -72,26 +72,43 @@ export function createPrepCard(actions: PrepCardActions, builder: HTMLElement) {
     const discarded = prep.discardedAt !== null;
     const left = leftOf(prep.portions);
     const message = s.messages.get(prep.id);
-    const name = el("div", { class: "prep-name" }, el("strong", {}, prep.name), el("span", { class: "prep-age" }, madeAgo(prep.createdAt, now)));
+    const name = el("div", { class: "prep-name" }, el("strong", {}, prep.name));
+    const facts = el(
+      "div",
+      { class: "prep-facts" },
+      el("span", { class: "prep-left" }, discarded ? "discarded" : `${percent(left)} left`),
+      el("span", { class: "prep-age" }, madeAgo(prep.createdAt, now)),
+    );
+    // What is left, as the level in a jar: the batch's own picture, beside its name. Screen readers have the text beside it.
+    const jar = el(
+      "div",
+      { class: "prep-jar", style: `--level: ${discarded ? 0 : Math.round(left * 100)}%`, "aria-hidden": "true" },
+      el("span", { class: "prep-jar-lid" }),
+      el("span", { class: "prep-jar-body" }),
+    );
     const buttons = discarded
       ? [el("button", { type: "button", disabled: off, onclick: () => actions.onRestore(prep) }, "Undo discard")]
       : [
           el("button", { type: "button", class: "primary", disabled: busy, onclick: () => actions.onLog(prep) }, "Log a portion"),
-          el("button", { type: "button", disabled: off, onclick: () => actions.onEdit(prep) }, "Edit"),
-          el("button", { type: "button", disabled: off, onclick: () => actions.onDiscard(prep) }, "Discard"),
+          el(
+            "div",
+            { class: "prep-minor" },
+            el("button", { type: "button", disabled: off, onclick: () => actions.onEdit(prep) }, "Edit"),
+            el("button", { type: "button", disabled: off, onclick: () => actions.onDiscard(prep) }, "Discard"),
+          ),
         ];
     return el(
       "article",
       { class: discarded ? "prep discarded" : "prep", "data-prep": prep.id },
+      jar,
       el(
         "div",
-        { class: "prep-line" },
+        { class: "prep-main" },
         name,
-        discarded ? el("span", { class: "prep-left" }, "discarded") : el("meter", { min: 0, max: 1, value: left, "aria-label": `${percent(left)} of ${prep.name} left` }),
-        el("span", { class: "prep-left" }, discarded ? "" : `${percent(left)} left`),
-        el("div", { class: "actions" }, ...buttons),
+        facts,
       ),
-      message && el("p", { class: message.error ? "status error" : "status", role: message.error ? "alert" : "status" }, message.text),
+      el("div", { class: "actions prep-actions" }, ...buttons),
+      message && el("p", { class: message.error ? "status error prep-message" : "status prep-message", role: message.error ? "alert" : "status" }, message.text),
       !discarded &&
         prep.portions.length > 0 &&
         el(
