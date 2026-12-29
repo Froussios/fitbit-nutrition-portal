@@ -20,7 +20,7 @@ function fakeApi(items: ChatItem[]): ClaudeChatApi {
 
 function hostWith(undo: ClaudeChatHost["undo"]): ClaudeChatHost & { days: string[] } {
   const days: string[] = [];
-  return { today: () => "2026-12-29", undo, written: (d) => days.push(d), opening: () => undefined, days };
+  return { today: () => "2026-12-29", undo, written: (d) => days.push(d), days };
 }
 
 const flush = () => new Promise((r) => setTimeout(r, 0));

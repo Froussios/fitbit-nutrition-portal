@@ -27,6 +27,8 @@ const PATHS = {
   // A quick note (#164): a page with a folded corner and two lines of writing.
   note: "M6 3.5h8.5l3.5 3.5v13.5H6zM14.5 3.5V7H18M9 11.5h6M9 15h4",
   camera: "M4 8h3l1.5-2.5h7L17 8h3v11H4zM12 10.5a3.5 3.5 0 1 1 0 7a3.5 3.5 0 1 1 0-7z",
+  // The chat: a speech bubble.
+  chat: "M5 5.5h14v10H10l-4 3.5v-3.5H5z",
   cross: "M6.5 6.5l11 11M17.5 6.5l-11 11",
 } as const;
 

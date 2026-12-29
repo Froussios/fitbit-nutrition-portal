@@ -3,60 +3,84 @@ import { el } from "./dom";
 
 const STORAGE_KEY = "foodDiary.chat";
 
-const ABOUT = "Shows the chat beside the diary (DR-41). It is experimental and may be removed: the model built into Chrome is too small for it to work well. It also needs “Use AI processing of input”.";
+/** What runs the chat: Claude on the connector's Worker (DR-69), Chrome's on-device model (DR-41), or nothing. */
+export type ChatEngine = "off" | "claude" | "device";
+
+const ABOUT =
+  "Which model runs the Chat beside the diary. Claude reads and changes the diary and searches the web; the model built into Chrome is experimental, too small to work well, and needs “Use AI processing of input”.";
 
 export interface ChatSetting {
-  /** The tickbox, for the settings panel. Kept for the life of the page. */
+  /** The choice, for the settings panel. Kept for the life of the page. */
   readonly element: HTMLElement;
-  /** Whether the user has asked for the chat, and it can run here. Off until they ask (DR-50). */
+  /** What runs the chat now: the saved choice, or off where that choice can't run here. */
+  engine(): ChatEngine;
+  /** Whether there is a chat at all. */
   isOn(): boolean;
-  /** `listener` runs when the user ticks or unticks it. */
+  /** `listener` runs when the user changes the choice. */
   onChange(listener: () => void): void;
 }
 
-function readStored(storage: Pick<Storage, "getItem"> | undefined): boolean {
+function readStored(storage: Pick<Storage, "getItem"> | undefined): ChatEngine | undefined {
   try {
-    return storage?.getItem(STORAGE_KEY) === "on";
+    const v = storage?.getItem(STORAGE_KEY);
+    // "on" was the on-device chat's tickbox (DR-50).
+    if (v === "on" || v === "device") return "device";
+    if (v === "off" || v === "claude") return v;
   } catch {
-    return false;
+    // Storage blocked: the default.
   }
+  return undefined;
 }
 
 /**
- * The tickbox that shows the chat (DR-50), kept on each device. Off by default. It is separate from the AI setting
- * (DR-26), which also reads amounts the rules refuse: that use stays whatever this one says. Where the model can't run
- * at all, it is disabled, as the AI setting is.
+ * The choice of what runs the Chat (DR-50, DR-69), kept on each device. Claude by default where the build has it,
+ * otherwise off. The on-device model is offered as before, and counts as off where Chrome can't run it.
  */
-export function createChatSetting(ai: { getState(): AiState; onChange(listener: () => void): void }, storage: Pick<Storage, "getItem" | "setItem"> | undefined): ChatSetting {
-  let on = readStored(storage);
+export function createChatSetting(
+  ai: { getState(): AiState; onChange(listener: () => void): void },
+  storage: Pick<Storage, "getItem" | "setItem"> | undefined,
+  opts: { readonly claude?: boolean } = {},
+): ChatSetting {
+  const claude = Boolean(opts.claude);
+  let chosen: ChatEngine = readStored(storage) ?? (claude ? "claude" : "off");
+  if (chosen === "claude" && !claude) chosen = "off";
   const listeners: (() => void)[] = [];
-  const box = el("input", {
-    type: "checkbox",
-    onchange: () => {
-      on = box.checked;
-      try {
-        storage?.setItem(STORAGE_KEY, on ? "on" : "off");
-      } catch {
-        // Storage blocked: the choice lasts until the page is reloaded.
-      }
-      for (const listener of listeners) listener();
+  const option = (value: ChatEngine, text: string) => el("option", { value, selected: chosen === value }, text);
+  const deviceOption = option("device", "Chrome's model (experimental)");
+  const select = el(
+    "select",
+    {
+      "aria-label": "Chat",
+      onchange: () => {
+        chosen = select.value as ChatEngine;
+        try {
+          storage?.setItem(STORAGE_KEY, chosen);
+        } catch {
+          // Storage blocked: the choice lasts until the page is reloaded.
+        }
+        for (const listener of listeners) listener();
+      },
     },
-  });
-  box.checked = on;
-  const label = el("label", { class: "ai-setting chat-setting", title: ABOUT }, box, "Show the chat (experimental)");
+    option("off", "Off"),
+    ...(claude ? [option("claude", "Claude")] : []),
+    deviceOption,
+  );
+  select.value = chosen;
+  const label = el("label", { class: "energy-setting chat-setting", title: ABOUT }, "Chat", select);
 
   const show = () => {
     const unsupported = ai.getState().kind === "unsupported";
-    box.disabled = unsupported;
-    label.title = unsupported ? "The chat needs the model built into Chrome, which this browser or computer can't run." : ABOUT;
+    deviceOption.disabled = unsupported && chosen !== "device";
+    deviceOption.title = unsupported ? "The model built into Chrome can't run in this browser or on this computer." : "";
   };
   ai.onChange(show);
   show();
 
+  const engine = (): ChatEngine => (chosen === "device" && ai.getState().kind === "unsupported" ? "off" : chosen);
   return {
     element: el("div", { class: "ai-control" }, label),
-    // A choice saved where the model could run means nothing where it can't, as the disabled tickbox shows.
-    isOn: () => on && ai.getState().kind !== "unsupported",
+    engine,
+    isOn: () => engine() !== "off",
     onChange(listener) {
       listeners.push(listener);
     },

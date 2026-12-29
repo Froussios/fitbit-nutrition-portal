@@ -278,3 +278,19 @@ test("the quick note sheet", async ({ page }) => {
   await expect(sheet).toBeHidden();
   await expect(page.locator(".toast")).toContainText("Quick note saved");
 });
+
+test("the chat, open on a phone: over the diary, inside the screen", async ({ page }) => {
+  await expect(page.locator(".top .chat-toggle")).toHaveCount(1);
+  await page.locator(".top .chat-toggle").click();
+  const panel = page.locator(".chat-panel:not([hidden])");
+  await panel.locator("textarea").fill("I had a banana");
+  await panel.getByRole("button", { name: "Send" }).click();
+  await expect(panel.locator(".msg-assistant").last()).toContainText("Logged a medium banana");
+  await page.waitForTimeout(400);
+  const box = (await panel.boundingBox())!;
+  const width = page.viewportSize()!.width;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(width + 1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  await expect(page).toHaveScreenshot("chat-open.png");
+});

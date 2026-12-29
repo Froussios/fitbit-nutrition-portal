@@ -5,6 +5,7 @@
  * Opened from the header, it is a plain chat. Opened from a diary row, it starts a new chat about that entry.
  */
 
+import { glyph } from "./glyphs";
 import type { AiState } from "../ai/amount-ai";
 import { ChatAgent, type ChatEvent, type TurnEnd } from "../ai/chat-agent";
 import type { ChatModel, ChatSession } from "../ai/chat-model";
@@ -110,7 +111,7 @@ export function createChatPanel(model: ChatModel, ai: AiSwitch, host: ChatPanelH
     messages,
     form,
   );
-  const toggle = el("button", { type: "button", class: "chat-toggle", "aria-expanded": "false", onclick: () => (open ? close() : show()) }, "Chat");
+  const toggle = el("button", { type: "button", class: "chat-toggle", "aria-expanded": "false", title: "Chat", "aria-label": "Chat", onclick: () => (open ? close() : show()) }, glyph("chat"), el("span", { class: "chat-toggle-label", "aria-hidden": "true" }, "Chat"));
 
   const available = () => ai.getState().kind === "ready";
 

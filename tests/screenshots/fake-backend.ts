@@ -243,6 +243,25 @@ export async function fakeBackend(page: Page): Promise<void> {
     return route.fulfill(json({ error: { code: 404, message: `Not faked: ${route.request().method()} ${path}` } }, 404));
   });
 
+  // The Claude chat (DR-69): no earlier chats, and a reply that logs one food.
+  await page.route("https://chat.test/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" } });
+    const cors = { "access-control-allow-origin": "*" };
+    if (path === "/chat/chats") return route.fulfill({ ...json({ chats: [], spentToday: 0.012, capUsd: 0.05, available: true }), headers: cors });
+    if (path.endsWith("/messages")) {
+      const lines = [
+        { kind: "user", text: "I had a banana" },
+        { kind: "activity", text: "Searched foods for “banana”" },
+        { kind: "write", write: { tool: "log_food", entryId: "a-1", food: "Banana, raw (120 g)", day: TODAY, note: "You said you had a banana: one medium, 120 g." } },
+        { kind: "assistant", text: "Logged a medium banana, 120 g and 107 kcal, as a snack today." },
+        { kind: "done", spentToday: 0.018, capUsd: 0.05 },
+      ];
+      return route.fulfill({ status: 200, headers: { ...cors, "content-type": "application/x-ndjson" }, body: lines.map((l) => JSON.stringify(l)).join("\n") + "\n" });
+    }
+    return route.fulfill({ ...json({ error: "Not faked" }, 404), headers: cors });
+  });
+
   // Each page starts with the same notes; logging or dismissing one changes that page's only.
   let notes = [...NOTES];
   await page.route("**/food-index/api/**", async (route) => {
