@@ -25,6 +25,8 @@ jobs:
           VITE_GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID || vars.GOOGLE_CLIENT_ID }}
           # Where the food index is served (Cloudflare Pages, built by food-index.yml): https://food-index.froussios.com/
           VITE_FOOD_INDEX_URL: ${{ vars.FOOD_INDEX_URL }}
+          # The Claude connector's address, for the Claude chat (DR-69). Unset: no Claude chat in the build.
+          VITE_CHAT_URL: ${{ vars.CHAT_URL }}
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:

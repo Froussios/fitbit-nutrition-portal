@@ -115,6 +115,22 @@ sign-in needs `http://localhost:8787/callback` as a redirect URI on the client.
 
 Tests run with the rest of the repo (`npm test`): `tests/mcp-server.test.ts` and `tests/mcp-auth.test.ts`.
 
+## The Claude chat in the app
+
+The same Worker runs the diary app's Claude chat (DR-69) at `/chat/`: Claude Sonnet with the tools above and web search,
+with chats kept per Google account in the Worker's KV. It is off until both of these are set:
+
+1. **The API key.** Make an API key in the [Claude Console](https://platform.claude.com/) (Settings, API keys) and buy
+   some credits there: a Pro plan includes none (Max and Ultra include monthly credits, claimed by linking the Console
+   organization in claude.ai's billing settings; the key must come from that organization). Add it as the secret
+   `ANTHROPIC_API_KEY` of the `diary-mcp` environment and run **Claude connector** again. If the Console has web
+   search turned off for the organization, turn it on there, or the chat answers without it.
+2. **The app's build.** Add a repository variable `CHAT_URL` with the Worker's address
+   (`https://food-diary-mcp.<subdomain>.workers.dev/`, as the deploy's summary shows it) and re-run CI on main.
+
+Each person may spend `CHAT_DAILY_CAP_USD` (in `wrangler.jsonc`, 0.05 US dollars) a day; past it the chat stops until
+the next day. The browser origins it answers are `CHAT_ORIGINS`.
+
 ## Notes and limits
 
 - **Who can connect:** only accounts in `ALLOWED_SUBS`, and only to a client they made. Opening this to the public

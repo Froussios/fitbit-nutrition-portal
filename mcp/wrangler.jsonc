@@ -24,7 +24,11 @@
     "ALLOWED_SUBS": "",
     "FOOD_INDEX_URL": "https://food-index.froussios.com/",
     "HOME_COUNTRY": "AU",
-    "DEFAULT_TIME_ZONE": "Australia/Sydney"
+    "DEFAULT_TIME_ZONE": "Australia/Sydney",
+    // The in-app Sonnet chat (DR-69): the app's origins, and what each person's chat may spend a day, in US dollars.
+    // Its API key is the secret ANTHROPIC_API_KEY, which the workflow sets from the diary-mcp environment.
+    "CHAT_ORIGINS": "https://froussios.github.io,http://localhost:5173,http://localhost:4173",
+    "CHAT_DAILY_CAP_USD": "0.05"
   },
   "observability": { "enabled": true }
 }

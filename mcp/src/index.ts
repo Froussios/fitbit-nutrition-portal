@@ -20,6 +20,10 @@ import { HealthClient } from "../../src/health/client";
 import { findServingUnits } from "../../src/health/mapping";
 import { PrepApi } from "../../src/prep/api-client";
 import { Kitchen } from "./kitchen";
+import Anthropic from "@anthropic-ai/sdk";
+import type { CreateMessage } from "./chat";
+import { handleChat } from "./chat-http";
+import type { ToolHost } from "./tools";
 
 const keys = new GoogleKeys();
 /** Built once per isolate and shared: it holds settled data only (catalog.ts). */
@@ -46,29 +50,44 @@ async function servingUnits(env: Env, health: HealthClient, sub: string): Promis
   }
 }
 
+/** The diary tools for one person, over their Google tokens. */
+async function toolHost(env: Env, o: { sub: string; zone: string; accessToken: string; idToken: string | undefined }): Promise<ToolHost> {
+  const health = new HealthClient(async () => o.accessToken);
+  const diary = new Diary({ health, catalog: catalogFor(env), zone: o.zone, ownClientId: env.GOOGLE_CLIENT_ID, servingUnits: await servingUnits(env, health, o.sub) });
+  // The meal prep API is served beside the food index (DR-24), and knows the person by their Google ID token.
+  const idToken = o.idToken;
+  const kitchen = idToken ? new Kitchen(new PrepApi(new URL("api/", env.FOOD_INDEX_URL).href, () => idToken), diary) : undefined;
+  return {
+    diary,
+    ...(kitchen ? { kitchen } : {}),
+    async record(write) {
+      try {
+        await recordWrite(env.OAUTH_KV, o.sub, { ...write, at: Date.now() });
+      } catch {
+        // The log is a convenience: the write itself has happened, and Claude reports it.
+      }
+    },
+  };
+}
+
 const api = {
   async fetch(request: Request, env: Env, ctx: ExecutionContext & { props?: unknown }): Promise<Response> {
     const props = ctx.props as AccessProps;
-    return handleMcp(request, async () => {
-      const health = new HealthClient(async () => props.googleAccessToken);
-      const diary = new Diary({ health, catalog: catalogFor(env), zone: props.zone, ownClientId: env.GOOGLE_CLIENT_ID, servingUnits: await servingUnits(env, health, props.sub) });
-      // The meal prep API is served beside the food index (DR-24), and knows the person by their Google ID token.
-      const idToken = props.googleIdToken;
-      const kitchen = idToken ? new Kitchen(new PrepApi(new URL("api/", env.FOOD_INDEX_URL).href, () => idToken), diary) : undefined;
-      return {
-        diary,
-        ...(kitchen ? { kitchen } : {}),
-        async record(write) {
-          try {
-            await recordWrite(env.OAUTH_KV, props.sub, { ...write, at: Date.now() });
-          } catch {
-            // The log is a convenience: the write itself has happened, and Claude reports it.
-          }
-        },
-      };
-    });
+    return handleMcp(request, () => toolHost(env, { sub: props.sub, zone: props.zone, accessToken: props.googleAccessToken, idToken: props.googleIdToken }));
   },
 };
+
+/** Claude for the in-app chat (DR-69), when the Worker has an API key. One client per key, kept for the isolate. */
+let anthropic: { key: string; create: CreateMessage } | undefined;
+function claudeFor(env: Env): CreateMessage | undefined {
+  const key = env.ANTHROPIC_API_KEY;
+  if (!key) return undefined;
+  if (anthropic?.key !== key) {
+    const client = new Anthropic({ apiKey: key });
+    anthropic = { key, create: (params) => client.beta.messages.create(params) };
+  }
+  return anthropic.create;
+}
 
 function makeProvider(publicUrl: string): OAuthProvider<Env> {
   const resource = new URL("/mcp", publicUrl).href;
@@ -107,6 +126,10 @@ export default {
   fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     // The resource is the Worker's public address, which only the settings know, so the provider is made on first use.
     if (!env.PUBLIC_URL) return Promise.resolve(new Response("PUBLIC_URL isn't set (mcp/README.md).", { status: 500 }));
+    // The in-app chat signs in with the app's own Google tokens, not through Claude's OAuth.
+    if (new URL(request.url).pathname.startsWith("/chat/")) {
+      return handleChat(request, env, { keys: keys.lookup, create: claudeFor(env), host: (o) => toolHost(env, o), waitUntil: (p) => ctx.waitUntil(p) });
+    }
     if (provider?.url !== env.PUBLIC_URL) provider = { url: env.PUBLIC_URL, instance: makeProvider(env.PUBLIC_URL) };
     return provider.instance.fetch(request, env, ctx);
   },

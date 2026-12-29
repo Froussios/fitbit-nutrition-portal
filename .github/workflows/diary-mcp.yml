@@ -10,6 +10,8 @@ name: Claude connector
 #                            Storage: Edit), for the account. No zone is needed.
 #     CLOUDFLARE_ACCOUNT_ID  The Cloudflare account to deploy to. It needs a workers.dev subdomain.
 #     GOOGLE_CLIENT_SECRET   The secret of the app's Web client in Google Cloud.
+#     ANTHROPIC_API_KEY      Optional. The Anthropic API key the in-app chat runs on (DR-69). Without it the chat
+#                            says it isn't set up; the connector works either way.
 #   Variable:
 #     ALLOWED_SUBS           Google account IDs allowed to connect, comma-separated. The setup page shows yours.
 #                            Kept out of the repo, which is public. Empty means nobody can connect yet.
@@ -47,6 +49,7 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       ALLOWED_SUBS: ${{ vars.ALLOWED_SUBS }}
       # A KV namespace made by hand earlier can be reused by naming it in the KV_TITLE variable.
       KV_TITLE: ${{ vars.KV_TITLE || 'food-diary-mcp-OAUTH_KV' }}
@@ -142,6 +145,12 @@ jobs:
             jq -n --arg g "$GOOGLE_CLIENT_SECRET" --arg c "$(openssl rand -base64 48)" \
               '{GOOGLE_CLIENT_SECRET: $g, COOKIE_KEY: $c}' > secrets.json
             echo "Made a new COOKIE_KEY." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          # The chat's key is optional, and written on every run when it is set, so rotating it is a re-run.
+          if [ -n "${ANTHROPIC_API_KEY:-}" ]; then
+            jq --arg a "$ANTHROPIC_API_KEY" '. + {ANTHROPIC_API_KEY: $a}' secrets.json > secrets.tmp && mv secrets.tmp secrets.json
+          else
+            echo "::notice::No ANTHROPIC_API_KEY secret, so the in-app chat stays off (mcp/README.md)." | tee -a "$GITHUB_STEP_SUMMARY"
           fi
           args=(--secrets-file secrets.json --var "PUBLIC_URL:$PUBLIC_URL")
           if [ -n "$ALLOWED_SUBS" ]; then

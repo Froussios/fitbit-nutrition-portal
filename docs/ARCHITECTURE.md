@@ -66,7 +66,7 @@ flowchart LR
 | Auth | `src/auth/`, `public/auth-callback.*` | Popup sign-in returning an access token and an ID token (section 5). |
 | On-device AI | `src/ai/` | Chrome's built-in model, used only if the user ticks the setting. Its answers about amounts are checked by rules in `src/core/amount-answer.ts` (DR-26), and its spelling suggestions for the food search by `src/core/spelling-answer.ts` (DR-52). It also runs the chat (section 4.7, DR-41). |
 | UI | `src/ui/`, `src/main.ts` | Plain TypeScript and DOM. Three screens; no framework yet. |
-| Claude connector | `mcp/` | A separate Cloudflare Worker: an MCP server and OAuth server for Claude, reusing the health client and food catalogues (section 4.9, DR-60). |
+| Claude connector | `mcp/` | A separate Cloudflare Worker: an MCP server and OAuth server for Claude, reusing the health client and food catalogues (section 4.9, DR-60). It also runs the app's Claude Sonnet chat at `/chat/` (`src/ui/claude-chat-panel.ts`, DR-69). |
 
 Hosting is the static build (`vite build`), deployed to GitHub Pages by `.github/workflows/ci.yml`.
 
@@ -432,7 +432,13 @@ A separate Cloudflare Worker in `mcp/`, at its workers.dev address, lets Claude 
   made the client, the exact scopes, and that a refresh token came back.
 * **Stored in Workers KV** (`OAUTH_KV`): the library's clients, grants and tokens, with the Google tokens and time zone
   encrypted inside each grant's props (30 days idle, 180 days at most); who made each client (`owner:`, `clients:`); each
-  user's serving unit IDs (`units:`, 30 days); and a log of Claude's writes (`writes:`, 180 days), listed on `/setup`.
+  user's serving unit IDs (`units:`, 30 days); a log of Claude's writes (`writes:`, 180 days), listed on `/setup`; and
+  for the in-app chat, each account's chats (`chat:`, `chatindex:`; 50 at most, a year after last use) and what it spent
+  each day (`spend:`, 3 days).
+* **For the app** it runs the Claude chat at `/chat/` (DR-69): the app's Google ID token is the bearer token, checked
+  against `ALLOWED_SUBS`; each message also carries the app's access token for the diary tools, used for that message
+  only and never stored. Only the origins in `CHAT_ORIGINS` get CORS answers. A daily cap per account
+  (`CHAT_DAILY_CAP_USD`) stops the chat for the rest of the day.
 * **Token flow:** Claude's access token lasts 55 minutes and carries Google's access and ID tokens. When Claude refreshes, the
   Worker refreshes Google's token if it has under an hour left; if Google refuses for good, the grant ends.
 * **Diary code** is the app's: `HealthClient`, the food catalogues (one per request over a shared generic index), and
@@ -451,7 +457,9 @@ about an hour (V11). The app asks directly because Google's token client never r
 recommends its library for this flow (DR-24). Google answers on `auth-callback.html`, a page with no other scripts, which
 removes the tokens from its URL and passes them to the window that opened it. The app accepts the answer only from that
 window on its own origin with the right `state`, and checks the ID token's `aud`, `iss`, `exp` and `nonce`. It keeps the
-tokens in `sessionStorage`. The access token is only ever sent to Google, and the ID token only to our own API.
+tokens in `sessionStorage`. The access token is only ever sent to Google, and the ID token only to our own API, with
+one exception: a message to the Claude chat sends the access token to the connector's Worker, which uses it for that
+message's diary tools and never stores it (DR-69).
 
 When they expire the user clicks **Continue**. The app passes the account's `sub` as `login_hint`, kept in `localStorage`
 until the user signs out, so that Google should not ask which account to use. Consent is remembered. After sign-in the app

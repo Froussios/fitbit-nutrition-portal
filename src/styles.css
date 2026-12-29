@@ -987,6 +987,13 @@ body.chat-open main { margin-right: calc(var(--chat-width) + 16px); }
 .chat-form textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .chat-form .actions { margin-top: 8px; }
 .chat-status { margin: 6px 0 0; min-height: 1.45em; color: var(--muted); font-size: 0.85rem; }
+/* The Claude chat (DR-69): earlier chats in a select under the title, and a card for each write it made. */
+.claude-chat-picker { margin-top: 6px; max-width: 100%; }
+.claude-chat-picker[hidden] { display: none; }
+.claude-chat-write { border-left: 3px solid var(--accent); }
+.claude-chat-write p { margin: 2px 0 0; }
+.claude-chat-spend { margin: 2px 0 0; }
+.msg-assistant a { overflow-wrap: anywhere; }
 /* A proposal in the colour of what it does: amber to log, as the Log button; lilac to change; red to delete. */
 .proposal { --tint: var(--accent); padding: 10px 12px; border: 1px solid var(--tint); border-left-width: 4px; border-radius: var(--radius); background: color-mix(in srgb, var(--tint) 6%, var(--surface)); }
 .proposal-log { --tint: var(--accent); }
