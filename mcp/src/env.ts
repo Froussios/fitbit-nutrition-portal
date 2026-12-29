@@ -30,6 +30,12 @@ export interface Env {
   HOME_COUNTRY?: string;
   /** Used when the browser that connected Claude didn't say its time zone. */
   DEFAULT_TIME_ZONE?: string;
+  /** Secret, optional. The Anthropic API key the in-app chat runs on (DR-69). Without it the chat says it isn't set up. */
+  ANTHROPIC_API_KEY?: string;
+  /** Where the diary app runs, comma-separated: the only browser origins the chat answers. */
+  CHAT_ORIGINS?: string;
+  /** US dollars each person's chat may spend a day, such as "0.05". */
+  CHAT_DAILY_CAP_USD?: string;
 }
 
 /** Google account IDs on the allow list. */

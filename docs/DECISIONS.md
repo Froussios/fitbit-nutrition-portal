@@ -1109,3 +1109,27 @@ writes to ones that add, as DR-60's rules ask.
 it lasts an hour, like the access token. Grants made before this have none until Claude next refreshes (within the
 hour), and the tools say so meanwhile.
 **Reopen if.** Claude should edit or delete saved meals and preps, or the meal prep API moves off Google ID tokens.
+
+### DR-69 A Claude Sonnet chat beside the diary, run by the connector's Worker, with chats kept per account
+**Decision.** A "Claude" button in the page header opens a chat in the place of the on-device one (DR-41). It runs on
+the Claude connector's Worker (DR-60) at `/chat/`: Claude Sonnet 5.6 through the Messages API, with the connector's own
+tools (`mcp/src/tools.ts`, called in the Worker, not over MCP) and Anthropic's web search. Claude decides whether to ask
+for clarification or act straight away; every write shows in the chat as a card (what, which day, Claude's reason), and
+a log can be undone from it. Chats are kept in the Worker's KV per Google account, up to 50, for a year after last use,
+so they outlast signing out and follow the person to other devices. The app sends its Google ID token to say who the
+person is, and its access token with each message for the diary tools to use while it runs; the Worker never stores
+the access token. A daily cap per person (`CHAT_DAILY_CAP_USD`, 5 US cents) stops the chat for the rest of the day.
+To keep a message cheap: the prompt and history are cached, effort is low, old tool results are cleared past 30k
+tokens, and one web search is allowed per model call. The on-device chat stays as it was, behind its setting (DR-50).
+**Why.** Owner request (29 December 2026): the on-device model is not powerful enough for the chat; Chris wanted one run
+by Sonnet, with simple web search and the diary's actions, persistent for the user, with the agent choosing to ask or
+act and the user always made aware of writes, capped at 5c a day for the first version. The Worker already has the
+Google Health client, the food catalogues, the tools and the allowlist, so a second service would duplicate them.
+Keeping chats ourselves rather than in Managed Agents avoids a beta surface, session billing and handing Anthropic a
+credential for the connector.
+**Consequence.** An exception to DR-24: the app sends its access token to our own Worker, for the length of one
+message. The Worker needs the `ANTHROPIC_API_KEY` secret and the app the `CHAT_URL` build variable; without either there
+is no Claude chat. At 5c a day there is room for a handful of messages (fewer with web searches, which cost a cent each
+plus their results as input). Only accounts in `ALLOWED_SUBS` can use it. Changes and deletes made by the chat show as
+cards without Undo.
+**Reopen if.** The cap or the model changes, the app opens to the public, or Claude should undo changes and deletes too.

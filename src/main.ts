@@ -51,6 +51,8 @@ import { DiaryReadError } from "./ai/chat-agent";
 import { chatModel } from "./ai/chat-model";
 import type { Proposal } from "./ai/chat-tools";
 import { createChatPanel, type ApplyResult, type ChatPanel } from "./ui/chat-panel";
+import { ClaudeChatApi, type ChatWrite } from "./ai/claude-chat";
+import { createClaudeChatPanel, type ClaudeChatPanel } from "./ui/claude-chat-panel";
 
 /** Refetch interval while the tab is visible: the client-only stand-in for webhook pushes. */
 const POLL_MS = 5 * 60_000;
@@ -211,6 +213,8 @@ class App {
   private readonly chatSetting = createChatSetting(amountAi, typeof localStorage === "undefined" ? undefined : localStorage);
   /** The chat on the right of the page (DR-41). Kept for the life of the page, outside the redrawn root. */
   private readonly chat: ChatPanel;
+  /** The Claude chat (DR-69), in builds that know the connector's address. */
+  private readonly claudeChat?: ClaudeChatPanel;
   /** The gear in the header and its panel of settings (DR-40). */
   private readonly settings = createSettingsMenu();
   /** Made on first use, then kept, so that a redraw never replaces the select while it is in use. */
@@ -375,6 +379,23 @@ class App {
       apply: (proposal) => this.applyFromChat(proposal),
     });
     document.body.append(this.chat.element);
+    if (CHAT_URL) {
+      const chatApi = new ClaudeChatApi(CHAT_URL, { idToken: () => this.auth.getIdToken(), accessToken: () => this.auth.getAccessToken() });
+      this.claudeChat = createClaudeChatPanel(chatApi, {
+        today: () => civilDate(new Date()),
+        undo: (write) => this.undoChatWrite(write),
+        written: (day) => {
+          if (day === this.day()) void this.loadDay();
+        },
+        opening: () => {
+          if (this.chat.isOpen) this.chat.close();
+      if (this.claudeChat?.isOpen) this.claudeChat.close();
+        },
+      });
+      document.body.append(this.claudeChat.element);
+      // The two chats share the right of the page: opening the on-device one closes this one first.
+      this.chat.toggle.addEventListener("click", () => this.claudeChat?.isOpen && this.claudeChat.close(), { capture: true });
+    }
     // The rows' chat buttons come and go with the model.
     let chatAvailable = this.chat.available;
     amountAi.onChange(() => {
@@ -500,6 +521,7 @@ class App {
       this.dayChoices.clear();
       this.dayChoicesSaved.clear();
       this.chat.reset();
+      this.claudeChat?.reset();
     }
     this.prepUser = this.auth.subject;
     void this.loadPreps();
@@ -1124,6 +1146,19 @@ class App {
     if (!now) return `${entry.displayName} is no longer in the diary, so nothing was changed. It may have been changed or deleted since.`;
     const same = now.displayName === entry.displayName && now.amount === entry.amount && now.mealType === entry.mealType && now.start.getTime() === entry.start.getTime() && now.profile.energyKcal === entry.profile.energyKcal;
     return same ? now : `${entry.displayName} has changed since the chat read it, so nothing was changed. Ask again.`;
+  }
+
+  /** Undoes a log the Claude chat made (DR-69): deletes the entry, as the row's own delete does. */
+  private async undoChatWrite(write: ChatWrite): Promise<string | undefined> {
+    let entries: DiaryEntry[];
+    try {
+      entries = await this.entriesOn(write.day, new AbortController().signal);
+    } catch (e) {
+      return e instanceof Error ? e.message : String(e);
+    }
+    const entry = entries.find((e) => e.id === write.entryId);
+    if (!entry) return `${write.food} is no longer in the diary, so there was nothing to undo.`;
+    return this.remove(entry, true);
   }
 
   /** Writes a change the user accepted in the chat, the same way as the diary's own buttons. Never rejects. */
@@ -2030,6 +2065,8 @@ class App {
     this.stopEditing();
     // The chat holds this user's diary.
     this.chat.reset();
+    // The Claude chat's chats stay on the Worker, for the next sign-in.
+    this.claudeChat?.reset();
     this.pending.clear();
     this.pendingSince.clear();
     this.deleted.clear();
@@ -2113,6 +2150,7 @@ class App {
         { class: "account" },
         signedIn && this.ready && this.quickNoteButton,
         signedIn && this.ready && this.chatSetting.isOn() && this.chat.toggle,
+        signedIn && this.ready && this.claudeChat?.toggle,
         signedIn && el("button", { type: "button", onclick: () => this.signOut() }, "Sign out"),
         this.settings.element,
       ),
@@ -2492,6 +2530,12 @@ function renderSetup(canCancel = false) {
   appLog.info("No client ID built in; showing developer setup");
   replaceChildren(root, el("header", { class: "top" }, el("h1", {}, "Food Diary")), form, debugPanel);
 }
+
+/**
+ * The Claude connector's Worker, which runs the Claude chat (DR-69): VITE_CHAT_URL, such as
+ * https://food-diary-mcp.<subdomain>.workers.dev/. Without it the build has no Claude chat.
+ */
+const CHAT_URL = ((import.meta.env.VITE_CHAT_URL as string | undefined)?.trim() || "").replace(/^(.+?)\/?$/, "$1/") || undefined;
 
 /**
  * Where the static food index lives: Cloudflare Pages in production (VITE_FOOD_INDEX_URL), else next to the app
