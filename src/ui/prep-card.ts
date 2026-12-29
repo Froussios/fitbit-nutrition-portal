@@ -79,7 +79,7 @@ export function createPrepCard(actions: PrepCardActions, builder: HTMLElement) {
       el("span", { class: "prep-left" }, discarded ? "discarded" : `${percent(left)} left`),
       el("span", { class: "prep-age" }, madeAgo(prep.createdAt, now)),
     );
-    // What is left, as the level in a jar: the batch's own picture, beside its name. The meter is for screen readers.
+    // What is left, as the level in a jar: the batch's own picture, beside its name. Screen readers have the text beside it.
     const jar = el(
       "div",
       { class: "prep-jar", style: `--level: ${discarded ? 0 : Math.round(left * 100)}%`, "aria-hidden": "true" },
@@ -106,7 +106,6 @@ export function createPrepCard(actions: PrepCardActions, builder: HTMLElement) {
         { class: "prep-main" },
         name,
         facts,
-        !discarded && el("meter", { class: "visually-hidden", min: 0, max: 1, value: left, "aria-label": `${percent(left)} of ${prep.name} left` }),
       ),
       el("div", { class: "actions prep-actions" }, ...buttons),
       message && el("p", { class: message.error ? "status error prep-message" : "status prep-message", role: message.error ? "alert" : "status" }, message.text),
