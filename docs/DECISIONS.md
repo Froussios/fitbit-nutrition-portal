@@ -743,6 +743,7 @@ as with a saved meal's ingredients, stretched them over the whole height; the sp
 the week.
 
 ### DR-50 The chat is hidden behind its own setting, off by default, and is likely to be removed
+Revised by DR-70: the tickbox is now the Chat select (Off / Claude / Chrome's model), and Claude is the default where the build has `CHAT_URL`.
 **Decision.** A "Show the chat (experimental)" tickbox in the settings panel (DR-40), kept on each device and off by
 default, shows the chat (DR-41): its Chat button in the header and its button on each diary row. Unticking it ends any
 chat and hides both. The chat still needs the AI setting (DR-26) and a ready model as well. The AI setting is
