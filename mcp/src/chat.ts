@@ -161,6 +161,12 @@ export const CAP_REACHED = "Today's chat budget is used up. The chat is back tom
 export function closeOpenToolCalls(messages: BetaMessageParam[]): void {
   const last = messages.at(-1);
   if (!last || last.role !== "assistant" || typeof last.content === "string") return;
+  // A paused web search has no result yet, and only resending it carries it on: a turn ending there drops it.
+  const answered = new Set(last.content.flatMap((b) => ("tool_use_id" in b && typeof b.tool_use_id === "string" ? [b.tool_use_id] : [])));
+  if (last.content.some((b) => b.type === "server_tool_use" && !answered.has(b.id))) {
+    messages.pop();
+    return;
+  }
   const open = last.content.filter((b) => b.type === "tool_use");
   if (!open.length) return;
   messages.push({ role: "user", content: open.map((b) => ({ type: "tool_result", tool_use_id: (b as { id: string }).id, content: "Not run: the reply was cut off.", is_error: true })) });

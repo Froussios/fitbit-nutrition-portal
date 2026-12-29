@@ -145,6 +145,14 @@ describe("a turn", () => {
     expect(saves).toBe(1);
   });
 
+  it("drops a paused web search when the turn ends on it", async () => {
+    const create = scripted(reply([{ type: "server_tool_use", id: "s1", name: "web_search", input: { query: "q" } }], "pause_turn"));
+    const messages = [userMessage("q", "UTC", NOW)];
+    let left = 1;
+    await runTurn({ create, messages, host, emit: () => undefined, budgetLeft: () => left, charge: async () => void (left = 0) });
+    expect(messages.map((m) => m.role)).toEqual(["user"]);
+  });
+
   it("stops before a step that would likely pass the cap", async () => {
     const create = scripted(reply([{ type: "tool_use", id: "t1", name: "nope", input: {} }], "tool_use"));
     const seen: ChatItem[] = [];
