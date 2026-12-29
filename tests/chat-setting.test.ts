@@ -21,40 +21,57 @@ function memoryStorage(initial: Record<string, string> = {}) {
   return { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v), data };
 }
 
-const box = (element: HTMLElement) => element.querySelector("input")!;
+const select = (element: HTMLElement) => element.querySelector("select")!;
+const options = (element: HTMLElement) => [...select(element).options].map((o) => o.value);
 
-/** Ticks or unticks the box as a click does: the browser flips it, then says it changed. */
-function toggle(element: HTMLElement) {
-  const input = box(element);
-  input.checked = !input.checked;
-  input.dispatchEvent(new Event("change"));
+/** Picks an engine as the user does: the browser sets the value, then says it changed. */
+function choose(element: HTMLElement, value: string) {
+  select(element).value = value;
+  select(element).dispatchEvent(new Event("change"));
 }
 
 describe("chat setting", () => {
-  it("is off until the user ticks it, whether or not the AI setting is on", () => {
-    const setting = createChatSetting(ai("ready"), memoryStorage());
-    expect(setting.isOn()).toBe(false);
-    expect(box(setting.element).checked).toBe(false);
+  it("is Claude by default where the build has it, and off where it doesn't", () => {
+    const withClaude = createChatSetting(ai("ready"), memoryStorage(), { claude: true });
+    expect(withClaude.engine()).toBe("claude");
+    expect(options(withClaude.element)).toEqual(["off", "claude", "device"]);
+    const without = createChatSetting(ai("ready"), memoryStorage());
+    expect(without.engine()).toBe("off");
+    expect(without.isOn()).toBe(false);
+    expect(options(without.element)).toEqual(["off", "device"]);
   });
 
   it("remembers the choice on this device, and says when it changes", () => {
     const storage = memoryStorage();
-    const setting = createChatSetting(ai("off"), storage);
+    const setting = createChatSetting(ai("ready"), storage, { claude: true });
     const listener = vi.fn();
     setting.onChange(listener);
-    toggle(setting.element);
-    expect(setting.isOn()).toBe(true);
-    expect(storage.data.get("foodDiary.chat")).toBe("on");
+    choose(setting.element, "device");
+    expect(setting.engine()).toBe("device");
+    expect(storage.data.get("foodDiary.chatEngine")).toBe("device");
     expect(listener).toHaveBeenCalledTimes(1);
-    expect(createChatSetting(ai("off"), storage).isOn()).toBe(true);
+    expect(createChatSetting(ai("ready"), storage, { claude: true }).engine()).toBe("device");
   });
 
-  it("is disabled where the model can't run", () => {
+  it("reads the old tickbox's on as the on-device model", () => {
+    expect(createChatSetting(ai("ready"), memoryStorage({ "foodDiary.chat": "on" }), { claude: true }).engine()).toBe("device");
+  });
+
+  it("ignores the old tickbox's off, which predates Claude", () => {
+    expect(createChatSetting(ai("ready"), memoryStorage({ "foodDiary.chat": "off" }), { claude: true }).engine()).toBe("claude");
+  });
+
+  it("falls back to off when Claude was saved but this build has no Claude", () => {
+    expect(createChatSetting(ai("ready"), memoryStorage({ "foodDiary.chatEngine": "claude" })).engine()).toBe("off");
+  });
+
+  it("disables the on-device option where the model can't run", () => {
     const state = ai("ready");
-    const setting = createChatSetting(state, memoryStorage());
-    expect(box(setting.element).disabled).toBe(false);
+    const setting = createChatSetting(state, memoryStorage(), { claude: true });
+    const device = () => select(setting.element).querySelector<HTMLOptionElement>('option[value="device"]')!;
+    expect(device().disabled).toBe(false);
     state.set("unsupported");
-    expect(box(setting.element).disabled).toBe(true);
+    expect(device().disabled).toBe(true);
   });
 
   it("counts as off where the model can't run, even if it was saved as on", () => {
@@ -67,9 +84,9 @@ describe("chat setting", () => {
 
   it("works without storage, for the page's life", () => {
     const throwing = { getItem: () => { throw new Error("blocked"); }, setItem: () => { throw new Error("blocked"); } };
-    const setting = createChatSetting(ai("ready"), throwing);
+    const setting = createChatSetting(ai("ready"), throwing, { claude: true });
+    expect(setting.engine()).toBe("claude");
+    choose(setting.element, "off");
     expect(setting.isOn()).toBe(false);
-    toggle(setting.element);
-    expect(setting.isOn()).toBe(true);
   });
 });

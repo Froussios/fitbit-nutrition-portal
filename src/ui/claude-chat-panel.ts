@@ -3,11 +3,14 @@
  * searches foods and the web, and logs, changes or deletes entries when asked. Each write shows as a card, and a log
  * can be undone from it. Chats are kept on the Worker, so they are there again after signing out or on another device.
  *
- * It sits where the on-device chat (DR-41) does and looks the same; opening one closes the other.
+ * It sits where the on-device chat (DR-41) does and looks the same; the Chat setting picks which one the page has (DR-70).
  */
 
+import { glyph } from "./glyphs";
 import { ChatApiError, newChatId, type ChatItem, type ChatSummary, type ChatWrite, type ClaudeChatApi } from "../ai/claude-chat";
 import { dayLabel } from "../core/time";
+import type { DiaryEntry } from "../health/mapping";
+import { entryLine } from "./chat-panel";
 import { describeError, logger } from "../debug/log";
 import { el } from "./dom";
 
@@ -19,15 +22,14 @@ export interface ClaudeChatHost {
   undo(write: ChatWrite): Promise<string | undefined>;
   /** The chat wrote to `day`: the diary shows it again if that day is on screen. */
   written(day: string): void;
-  /** Opening this chat closes the other one. */
-  opening(): void;
 }
 
 export interface ClaudeChatPanel {
   readonly element: HTMLElement;
   readonly toggle: HTMLElement;
   readonly isOpen: boolean;
-  open(): void;
+  /** Opens the panel. With an entry, starts a new chat with a message about it ready to finish. */
+  open(about?: DiaryEntry): void;
   close(): void;
   /** Forgets what is on screen, as on signing out. The chats themselves stay on the Worker. */
   reset(): void;
@@ -70,13 +72,13 @@ export function createClaudeChatPanel(api: ClaudeChatApi, host: ClaudeChatHost):
   const closeButton = el("button", { type: "button", class: "icon", "aria-label": "Close the chat", title: "Close the chat", onclick: () => close() }, "✕");
   const element = el(
     "aside",
-    { class: "chat-panel claude-chat", "aria-label": "Claude chat", hidden: true },
-    el("div", { class: "chat-head" }, el("h2", {}, "Claude"), newChat, deleteButton, closeButton),
+    { class: "chat-panel claude-chat", "aria-label": "Chat", hidden: true },
+    el("div", { class: "chat-head" }, el("h2", {}, "Chat"), newChat, deleteButton, closeButton),
     picker,
     messages,
     form,
   );
-  const toggle = el("button", { type: "button", class: "chat-toggle", "aria-expanded": "false", onclick: () => (open ? close() : show()) }, "Claude");
+  const toggle = el("button", { type: "button", class: "chat-toggle", "aria-expanded": "false", title: "Chat", "aria-label": "Chat", onclick: () => (open ? close() : show()) }, glyph("chat"), el("span", { class: "chat-toggle-label", "aria-hidden": "true" }, "Chat"));
 
   const add = (node: HTMLElement) => {
     messages.append(node);
@@ -234,7 +236,6 @@ export function createClaudeChatPanel(api: ClaudeChatApi, host: ClaudeChatHost):
   };
 
   const show = () => {
-    host.opening();
     open = true;
     element.hidden = false;
     document.body.classList.add("chat-open");
@@ -272,7 +273,14 @@ export function createClaudeChatPanel(api: ClaudeChatApi, host: ClaudeChatHost):
     get isOpen() {
       return open;
     },
-    open: show,
+    open(about) {
+      show();
+      if (about) {
+        startNew();
+        input.value = `About ${entryLine(about, host.today())}: `;
+        input.setSelectionRange(input.value.length, input.value.length);
+      }
+    },
     close,
     reset() {
       running?.abort();

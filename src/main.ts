@@ -52,6 +52,7 @@ import { chatModel } from "./ai/chat-model";
 import type { Proposal } from "./ai/chat-tools";
 import { createChatPanel, type ApplyResult, type ChatPanel } from "./ui/chat-panel";
 import { ClaudeChatApi, type ChatWrite } from "./ai/claude-chat";
+import { fitHeader } from "./ui/header-fit";
 import { createClaudeChatPanel, type ClaudeChatPanel } from "./ui/claude-chat-panel";
 
 /** Refetch interval while the tab is visible: the client-only stand-in for webhook pushes. */
@@ -209,8 +210,8 @@ class App {
   /** The diary row being edited. Its controls outlive redraws of the table, so a refresh keeps what the user typed. */
   private editor?: RowEditor;
   private readonly aiSetting = createAiSetting(amountAi);
-  /** Whether the chat is shown at all (DR-50). Off by default, and separate from the AI setting, which also reads amounts. */
-  private readonly chatSetting = createChatSetting(amountAi, typeof localStorage === "undefined" ? undefined : localStorage);
+  /** What runs the Chat (DR-50, DR-69): Claude by default where the build has it, else off. Separate from the AI setting. */
+  private readonly chatSetting = createChatSetting(amountAi, typeof localStorage === "undefined" ? undefined : localStorage, { claude: Boolean(CHAT_URL) });
   /** The chat on the right of the page (DR-41). Kept for the life of the page, outside the redrawn root. */
   private readonly chat: ChatPanel;
   /** The Claude chat (DR-69), in builds that know the connector's address. */
@@ -263,7 +264,11 @@ class App {
    * (focus, an alert) clear of it. The header is redrawn with the page, so each new one is watched in its place.
    */
   private readonly headerSize = new ResizeObserver(([entry]) => {
-    if (entry) document.documentElement.style.setProperty("--top-height", `${Math.ceil(entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height)}px`);
+    if (!entry) return;
+    const header = entry.target as HTMLElement;
+    document.documentElement.style.setProperty("--top-height", `${Math.ceil(entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height)}px`);
+    // Refitting changes the header's height, which would loop this observer within one frame: it waits a frame.
+    requestAnimationFrame(() => header.isConnected && fitHeader(header));
   });
   private readonly diaryStatus = el("p", { class: "status", role: "status" });
   /**
@@ -387,13 +392,8 @@ class App {
         written: (day) => {
           if (day === this.day()) void this.loadDay();
         },
-        opening: () => {
-          if (this.chat.isOpen) this.chat.close();
-        },
       });
       document.body.append(this.claudeChat.element);
-      // The two chats share the right of the page: opening the on-device one closes this one first.
-      this.chat.toggle.addEventListener("click", () => this.claudeChat?.isOpen && this.claudeChat.close(), { capture: true });
     }
     // The rows' chat buttons come and go with the model.
     let chatAvailable = this.chat.available;
@@ -402,11 +402,13 @@ class App {
       chatAvailable = this.chat.available;
       this.renderDiary();
     });
-    // Hiding the chat ends it, so the model is not left holding the diary; showing it puts its buttons back.
+    // Switching what runs the chat ends the other one, so the on-device model is not left holding the diary.
     this.chatSetting.onChange(() => {
-      // Closing an open chat moves focus to its header button, which the redraw then removes: the tickbox gets it back.
+      // Closing an open chat moves focus to its header button, which the redraw then removes: the setting gets it back.
       const focused = document.activeElement;
-      if (!this.chatSetting.isOn()) this.chat.reset();
+      const engine = this.chatSetting.engine();
+      if (engine !== "device") this.chat.reset();
+      if (engine !== "claude") this.claudeChat?.reset();
       this.render();
       if (focused instanceof HTMLElement && focused.isConnected && document.activeElement !== focused) focused.focus();
     });
@@ -1145,6 +1147,21 @@ class App {
     if (!now) return `${entry.displayName} is no longer in the diary, so nothing was changed. It may have been changed or deleted since.`;
     const same = now.displayName === entry.displayName && now.amount === entry.amount && now.mealType === entry.mealType && now.start.getTime() === entry.start.getTime() && now.profile.energyKcal === entry.profile.energyKcal;
     return same ? now : `${entry.displayName} has changed since the chat read it, so nothing was changed. Ask again.`;
+  }
+
+  /** The header's one Chat button, for whichever model runs the chat (DR-69). */
+  private chatToggle(): HTMLElement | false {
+    const engine = this.chatSetting.engine();
+    if (engine === "claude" && this.claudeChat) return this.claudeChat.toggle;
+    return engine === "device" && this.chat.toggle;
+  }
+
+  /** The diary rows' chat button, opening the chat on that entry. */
+  private askAbout(): { onAsk?: (e: DiaryEntry) => void } {
+    const engine = this.chatSetting.engine();
+    const claude = this.claudeChat;
+    if (engine === "claude" && claude) return { onAsk: (e) => claude.open(e) };
+    return engine === "device" && this.chat.available ? { onAsk: (e) => this.chat.open(e) } : {};
   }
 
   /** Undoes a log the Claude chat made (DR-69): deletes the entry, as the row's own delete does. */
@@ -2148,8 +2165,7 @@ class App {
         "div",
         { class: "account" },
         signedIn && this.ready && this.quickNoteButton,
-        signedIn && this.ready && this.chatSetting.isOn() && this.chat.toggle,
-        signedIn && this.ready && this.claudeChat?.toggle,
+        signedIn && this.ready && this.chatToggle(),
         signedIn && el("button", { type: "button", onclick: () => this.signOut() }, "Sign out"),
         this.settings.element,
       ),
@@ -2157,6 +2173,8 @@ class App {
     queueMicrotask(() => settingsFocus?.isConnected && settingsFocus.focus());
     this.headerSize.disconnect();
     this.headerSize.observe(header);
+    // Fitted once it is on the page, before it is first drawn, so a new header never shows on one line and then two.
+    queueMicrotask(() => header.isConnected && fitHeader(header));
 
     if (!signedIn) {
       this.stopEditing();
@@ -2354,7 +2372,7 @@ class App {
           onRepeat: (e) => void this.repeatToday(e),
           today: day === today,
           onIncrement: (e) => void this.increment(e),
-          ...(this.chatSetting.isOn() && this.chat.available ? { onAsk: (e: DiaryEntry) => this.chat.open(e) } : {}),
+          ...this.askAbout(),
           notes: {
             list: this.notesOn(day),
             photos: this.notePhotos,

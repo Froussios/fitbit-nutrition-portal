@@ -1111,7 +1111,7 @@ hour), and the tools say so meanwhile.
 **Reopen if.** Claude should edit or delete saved meals and preps, or the meal prep API moves off Google ID tokens.
 
 ### DR-69 A Claude Sonnet chat beside the diary, run by the connector's Worker, with chats kept per account
-**Decision.** A "Claude" button in the page header opens a chat in the place of the on-device one (DR-41). It runs on
+**Decision.** A button in the page header opens a chat in the place of the on-device one (DR-41); since DR-70 it is the one Chat button. It runs on
 the Claude connector's Worker (DR-60) at `/chat/`: Claude Sonnet 5.6 through the Messages API, with the connector's own
 tools (`mcp/src/tools.ts`, called in the Worker, not over MCP) and Anthropic's web search. Claude decides whether to ask
 for clarification or act straight away; every write shows in the chat as a card (what, which day, Claude's reason), and
@@ -1136,3 +1136,21 @@ is no Claude chat. At 5c a day there is room for a handful of messages (fewer wi
 plus their results as input). Only accounts in `ALLOWED_SUBS` can use it. Changes and deletes made by the chat show as
 cards without Undo.
 **Reopen if.** The cap or the model changes, the app opens to the public, or Claude should undo changes and deletes too.
+
+### DR-70 One Chat: the setting picks the model, and the open chat never re-lays out the page
+**Decision.** The header has one Chat button and the page one chat panel. The Chat setting is a choice of what runs it:
+Off, Claude (DR-69, the default where the build has `CHAT_URL`) or Chrome's model (DR-41, experimental). The choice is saved
+under a new key: the old tickbox's "on" reads as Chrome's model, and its "off", which predates Claude, is ignored. Opening the chat slides the page left by the room the panel needs, up to
+centring it in what is left, so the header and cards keep their widths; between 901 and 1279px, where sliding can't
+clear the panel, the page narrows beside it, and on a phone the panel covers the page. The panel is
+`clamp(320px, 100vw - 960px, 420px)` wide. The header measures itself (`src/ui/header-fit.ts`) and moves the day to its
+own line whenever its one line would overlap, not only below the 900px container width. On phones Chat is a glyph,
+like Quick note, and below 400px Refresh moves to the day's line so the name keeps one line. Playwright tests at
+1280px and 1600px (`tests/screenshots/desktop.spec.ts`) and on phones check that nothing in the header overlaps, that
+there is one Chat button, and that opening the chat keeps the page's width.
+**Why.** Owner request (29 December 2026): after DR-69 the header's parts overlapped at laptop widths, opening the chat
+jumped the page, and "Claude IS chat, backed by a different thing": one button, with the setting choosing the model.
+Chris asked for screenshot tests to catch this.
+**Consequence.** Only the chosen chat exists at a time; switching the setting closes and clears the other. CI regenerates
+the screenshots, so only the layout checks gate it; compare screenshots locally.
+**Reopen if.** A third model is offered, or the chat should sit beside the page on narrow laptops too.
