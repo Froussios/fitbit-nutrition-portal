@@ -1,7 +1,9 @@
 import type { AiState } from "../ai/amount-ai";
 import { el } from "./dom";
 
-const STORAGE_KEY = "foodDiary.chat";
+const STORAGE_KEY = "foodDiary.chatEngine";
+/** The on-device chat's old tickbox (DR-50): "on" carries over as Chrome's model; its "off" predates Claude, so it isn't read. */
+const LEGACY_KEY = "foodDiary.chat";
 
 /** What runs the chat: Claude on the connector's Worker (DR-69), Chrome's on-device model (DR-41), or nothing. */
 export type ChatEngine = "off" | "claude" | "device";
@@ -23,9 +25,8 @@ export interface ChatSetting {
 function readStored(storage: Pick<Storage, "getItem"> | undefined): ChatEngine | undefined {
   try {
     const v = storage?.getItem(STORAGE_KEY);
-    // "on" was the on-device chat's tickbox (DR-50).
-    if (v === "on" || v === "device") return "device";
-    if (v === "off" || v === "claude") return v;
+    if (v === "off" || v === "claude" || v === "device") return v;
+    if (storage?.getItem(LEGACY_KEY) === "on") return "device";
   } catch {
     // Storage blocked: the default.
   }

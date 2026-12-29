@@ -3,7 +3,7 @@
  * searches foods and the web, and logs, changes or deletes entries when asked. Each write shows as a card, and a log
  * can be undone from it. Chats are kept on the Worker, so they are there again after signing out or on another device.
  *
- * It sits where the on-device chat (DR-41) does and looks the same; opening one closes the other.
+ * It sits where the on-device chat (DR-41) does and looks the same; the Chat setting picks which one the page has (DR-70).
  */
 
 import { glyph } from "./glyphs";

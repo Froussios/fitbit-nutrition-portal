@@ -1139,8 +1139,8 @@ cards without Undo.
 
 ### DR-70 One Chat: the setting picks the model, and the open chat never re-lays out the page
 **Decision.** The header has one Chat button and the page one chat panel. The Chat setting is a choice of what runs it:
-Off, Claude (DR-69, the default where the build has `CHAT_URL`) or Chrome's model (DR-41, experimental). The old
-tickbox's "on" reads as Chrome's model. Opening the chat slides the page left by the room the panel needs, up to
+Off, Claude (DR-69, the default where the build has `CHAT_URL`) or Chrome's model (DR-41, experimental). The choice is saved
+under a new key: the old tickbox's "on" reads as Chrome's model, and its "off", which predates Claude, is ignored. Opening the chat slides the page left by the room the panel needs, up to
 centring it in what is left, so the header and cards keep their widths; between 901 and 1279px, where sliding can't
 clear the panel, the page narrows beside it, and on a phone the panel covers the page. The panel is
 `clamp(320px, 100vw - 960px, 420px)` wide. The header measures itself (`src/ui/header-fit.ts`) and moves the day to its

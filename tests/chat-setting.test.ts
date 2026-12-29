@@ -48,7 +48,7 @@ describe("chat setting", () => {
     setting.onChange(listener);
     choose(setting.element, "device");
     expect(setting.engine()).toBe("device");
-    expect(storage.data.get("foodDiary.chat")).toBe("device");
+    expect(storage.data.get("foodDiary.chatEngine")).toBe("device");
     expect(listener).toHaveBeenCalledTimes(1);
     expect(createChatSetting(ai("ready"), storage, { claude: true }).engine()).toBe("device");
   });
@@ -57,8 +57,12 @@ describe("chat setting", () => {
     expect(createChatSetting(ai("ready"), memoryStorage({ "foodDiary.chat": "on" }), { claude: true }).engine()).toBe("device");
   });
 
+  it("ignores the old tickbox's off, which predates Claude", () => {
+    expect(createChatSetting(ai("ready"), memoryStorage({ "foodDiary.chat": "off" }), { claude: true }).engine()).toBe("claude");
+  });
+
   it("falls back to off when Claude was saved but this build has no Claude", () => {
-    expect(createChatSetting(ai("ready"), memoryStorage({ "foodDiary.chat": "claude" })).engine()).toBe("off");
+    expect(createChatSetting(ai("ready"), memoryStorage({ "foodDiary.chatEngine": "claude" })).engine()).toBe("off");
   });
 
   it("disables the on-device option where the model can't run", () => {

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ChatItem, ChatList, ChatWrite, ClaudeChatApi } from "../src/ai/claude-chat";
+import type { DiaryEntry } from "../src/health/mapping";
 import { createClaudeChatPanel, type ClaudeChatHost } from "../src/ui/claude-chat-panel";
 
 const write: ChatWrite = { tool: "log_food", entryId: "a-1", food: "Rolled oats (40 g)", day: "2026-12-29", note: "You said you had oats" };
@@ -48,6 +49,18 @@ describe("the Claude chat panel", () => {
     await flush();
     expect(undo).toHaveBeenCalledWith(write);
     expect(card.textContent).toContain("Undone");
+  });
+
+  it("opens a new chat about a diary entry, with the entry in the message box", async () => {
+    const api = fakeApi([]);
+    const panel = createClaudeChatPanel(api, hostWith(async () => undefined));
+    document.body.append(panel.element);
+    const about = { displayName: "Rolled oats", amount: "40 g", mealType: "BREAKFAST", day: "2026-12-29", start: new Date(2026, 11, 29, 8, 5), point: {} } as unknown as DiaryEntry;
+    panel.open(about);
+    await flush();
+    const input = panel.element.querySelector("textarea")!;
+    expect(input.value).toMatch(/^About Rolled oats · 40 g · Breakfast · Today, 8:05 am: $/);
+    expect(api.load).not.toHaveBeenCalled();
   });
 
   it("offers no undo for a change or delete", async () => {
