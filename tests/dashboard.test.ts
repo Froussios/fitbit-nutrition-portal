@@ -196,7 +196,7 @@ describe("dashboard view", () => {
     const rows = [...charts[1]!.querySelectorAll("tbody tr")].map((r) => [...r.children].map((c) => c.textContent));
     expect(rows[6]).toEqual(["Thursday, 19 Nov 2026", "400 kcal", "0 kcal", "800 kcal", "0 kcal", "0 kcal", "1,200 kcal"]);
     // Today is left out of the average until it is over (DR-66), so the 15th alone makes it.
-    expect(view.querySelector(".dash-summary")?.textContent).toBe("Average 600 kcal a day.");
+    expect(view.querySelector(".dash-summary")?.textContent).toBe("Ate an average of 600 kcal a day over 1 day.");
     expect(view.querySelector(".dash-summary")?.getAttribute("title")).toBe("Averaged over 1 day.\nThu 19: Left out of averages until the day is over\nNothing logged: Fri 13, Sat 14, Mon 16, Tue 17, Wed 18");
   });
 
@@ -367,7 +367,7 @@ describe("dashboard view", () => {
 
     it("averages the week over the days that count, as the user chose", () => {
       const view = renderDashboard({ day, today: past, dayEntries, weekEntries: week, weekStatus: "", choices: new Map([["2026-11-15", false]]) });
-      expect(view.querySelector(".dash-summary")?.textContent).toBe("Average 1,200 kcal a day.");
+      expect(view.querySelector(".dash-summary")?.textContent).toBe("Ate an average of 1,200 kcal a day over 1 day.");
       const energy = view.querySelectorAll(".chart.columns")[1]!;
       expect(energy.querySelectorAll(".chart-column.left-out")).toHaveLength(1);
       expect(energy.querySelectorAll("pattern")).toHaveLength(1);
