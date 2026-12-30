@@ -141,7 +141,7 @@ function weekSection(day: string, today: string, entries: readonly DashboardEntr
         ? `Nothing logged from ${formatCivilDate(first)}.`
         : average === undefined
           ? "No complete day to average yet."
-          : `Average ${energy(average)} a day.`,
+          : `Ate an average of ${energy(average)} a day over ${counted.length === 1 ? "1 day" : `${counted.length} days`}.`,
       burntAverage !== undefined && ` Burnt ${energy(burntAverage)} a day.`,
     ),
     burntStatus && el("p", { class: "hint dash-summary" }, burntStatus),
